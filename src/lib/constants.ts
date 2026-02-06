@@ -1,0 +1,103 @@
+// Indian States and Districts
+export const INDIAN_STATES = [
+  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+  "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand",
+  "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
+  "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
+  "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+  "Uttar Pradesh", "Uttarakhand", "West Bengal",
+  "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"
+] as const;
+
+export const DISTRICTS_BY_STATE: Record<string, string[]> = {
+  "Maharashtra": [
+    "Mumbai", "Mumbai Suburban", "Thane", "Pune", "Nagpur", "Nashik",
+    "Aurangabad", "Solapur", "Kolhapur", "Sangli", "Satara", "Ratnagiri",
+    "Sindhudurg", "Ahmednagar", "Jalgaon", "Dhule", "Nandurbar", "Buldhana",
+    "Akola", "Washim", "Amravati", "Yavatmal", "Wardha", "Chandrapur",
+    "Bhandara", "Gondia", "Gadchiroli", "Parbhani", "Hingoli", "Nanded",
+    "Osmanabad", "Latur", "Beed", "Jalna", "Raigad", "Palghar"
+  ],
+  "Delhi": [
+    "Central Delhi", "East Delhi", "New Delhi", "North Delhi", "North East Delhi",
+    "North West Delhi", "Shahdara", "South Delhi", "South East Delhi",
+    "South West Delhi", "West Delhi"
+  ],
+  "Karnataka": [
+    "Bangalore Urban", "Bangalore Rural", "Mysore", "Mangalore", "Hubli-Dharwad",
+    "Belgaum", "Gulbarga", "Davangere", "Bellary", "Shimoga", "Tumkur",
+    "Raichur", "Bidar", "Hassan", "Mandya", "Chikmagalur", "Udupi"
+  ],
+  "Tamil Nadu": [
+    "Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Salem",
+    "Tirunelveli", "Erode", "Vellore", "Thoothukudi", "Thanjavur",
+    "Kancheepuram", "Tiruppur", "Dindigul", "Cuddalore", "Nagercoil"
+  ],
+  "Gujarat": [
+    "Ahmedabad", "Surat", "Vadodara", "Rajkot", "Bhavnagar",
+    "Jamnagar", "Junagadh", "Gandhinagar", "Anand", "Bharuch",
+    "Morbi", "Mehsana", "Valsad", "Navsari", "Patan"
+  ],
+  "Uttar Pradesh": [
+    "Lucknow", "Kanpur", "Ghaziabad", "Agra", "Varanasi",
+    "Meerut", "Allahabad", "Bareilly", "Aligarh", "Moradabad",
+    "Saharanpur", "Gorakhpur", "Noida", "Firozabad", "Jhansi"
+  ],
+  "West Bengal": [
+    "Kolkata", "Howrah", "Darjeeling", "Siliguri", "Durgapur",
+    "Asansol", "Bardhaman", "Malda", "Jalpaiguri", "Cooch Behar",
+    "Purulia", "Bankura", "Midnapore", "Hooghly", "Nadia"
+  ],
+  "Rajasthan": [
+    "Jaipur", "Jodhpur", "Udaipur", "Kota", "Bikaner",
+    "Ajmer", "Alwar", "Bhilwara", "Sikar", "Pali",
+    "Bharatpur", "Sri Ganganagar", "Nagaur", "Chittorgarh", "Jhunjhunu"
+  ],
+  "Andhra Pradesh": [
+    "Visakhapatnam", "Vijayawada", "Guntur", "Nellore", "Kurnool",
+    "Kadapa", "Tirupati", "Rajahmundry", "Kakinada", "Anantapur",
+    "Eluru", "Ongole", "Srikakulam", "Vizianagaram", "Machilipatnam"
+  ],
+  "Telangana": [
+    "Hyderabad", "Warangal", "Nizamabad", "Karimnagar", "Khammam",
+    "Mahbubnagar", "Nalgonda", "Adilabad", "Sangareddy", "Medak"
+  ],
+  "Kerala": [
+    "Thiruvananthapuram", "Kochi", "Kozhikode", "Thrissur", "Kollam",
+    "Alappuzha", "Palakkad", "Malappuram", "Kannur", "Kottayam",
+    "Kasaragod", "Pathanamthitta", "Idukki", "Wayanad"
+  ]
+};
+
+// Add default districts for states not explicitly listed
+Object.keys(INDIAN_STATES).forEach(state => {
+  if (!DISTRICTS_BY_STATE[state]) {
+    DISTRICTS_BY_STATE[state] = ["District 1", "District 2", "District 3"];
+  }
+});
+
+export const NEWS_CATEGORIES = [
+  { value: "crime", label: "Crime", color: "badge-crime" },
+  { value: "sports", label: "Sports", color: "badge-sports" },
+  { value: "national", label: "National", color: "badge-national" },
+  { value: "international", label: "International", color: "badge-international" },
+  { value: "entertainment", label: "Entertainment", color: "badge-entertainment" },
+  { value: "politics", label: "Politics", color: "badge-politics" },
+  { value: "technology", label: "Technology", color: "badge-technology" },
+  { value: "business", label: "Business", color: "badge-business" },
+  { value: "health", label: "Health", color: "badge-national" },
+  { value: "education", label: "Education", color: "badge-sports" },
+  { value: "environment", label: "Environment", color: "badge-technology" },
+  { value: "local", label: "Local", color: "badge-entertainment" },
+] as const;
+
+export type NewsCategory = typeof NEWS_CATEGORIES[number]["value"];
+
+export const USER_ROLES = [
+  { value: "free", label: "Free User", description: "Watch news with ads, explore content", price: 0 },
+  { value: "paid", label: "Paid User", description: "Ad-free experience", price: 30, period: "month" },
+  { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", price: 1000, period: "year" },
+] as const;
+
+export type UserRole = "free" | "paid" | "reporter" | "bureau" | "admin";
