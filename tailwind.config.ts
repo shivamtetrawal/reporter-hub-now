@@ -7,7 +7,7 @@ export default {
   theme: {
     container: {
       center: true,
-      padding: "2rem",
+      padding: "1rem",
       screens: {
         "2xl": "1400px",
       },
@@ -57,6 +57,18 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // News brand colors
+        news: {
+          red: "hsl(var(--news-red))",
+          blue: "hsl(var(--news-blue))",
+          purple: "hsl(var(--news-purple))",
+          orange: "hsl(var(--news-orange))",
+          gold: "hsl(var(--news-gold))",
+        },
+      },
+      fontFamily: {
+        sans: ["Inter", "system-ui", "sans-serif"],
+        headline: ["Bebas Neue", "Impact", "sans-serif"],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -65,25 +77,60 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "slide-up": {
+          from: { transform: "translateY(100%)", opacity: "0" },
+          to: { transform: "translateY(0)", opacity: "1" },
+        },
+        "slide-down": {
+          from: { transform: "translateY(-100%)", opacity: "0" },
+          to: { transform: "translateY(0)", opacity: "1" },
+        },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+        "scale-in": {
+          from: { transform: "scale(0.95)", opacity: "0" },
+          to: { transform: "scale(1)", opacity: "1" },
+        },
+        shimmer: {
+          "0%": { backgroundPosition: "-200% 0" },
+          "100%": { backgroundPosition: "200% 0" },
+        },
+        pulse: {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.5" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "slide-up": "slide-up 0.3s ease-out",
+        "slide-down": "slide-down 0.3s ease-out",
+        "fade-in": "fade-in 0.3s ease-out",
+        "scale-in": "scale-in 0.2s ease-out",
+        shimmer: "shimmer 2s linear infinite",
+        pulse: "pulse 2s ease-in-out infinite",
+      },
+      backgroundImage: {
+        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+        "gradient-breaking": "linear-gradient(135deg, hsl(0 84% 55%) 0%, hsl(25 95% 55%) 100%)",
+        "gradient-news": "linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(270 70% 50%) 100%)",
+        "gradient-live": "linear-gradient(90deg, hsl(0 84% 55%) 0%, hsl(0 84% 45%) 100%)",
+        "gradient-dark": "linear-gradient(180deg, hsl(222 47% 8%) 0%, hsl(222 47% 5%) 100%)",
+      },
+      boxShadow: {
+        glow: "0 0 20px hsl(0 84% 55% / 0.3)",
+        "glow-blue": "0 0 20px hsl(217 91% 55% / 0.3)",
+        card: "0 4px 20px hsl(0 0% 0% / 0.1)",
+        elevated: "0 8px 32px hsl(0 0% 0% / 0.2)",
       },
     },
   },
