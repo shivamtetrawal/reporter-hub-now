@@ -10,6 +10,8 @@ import Explore from "./pages/Explore";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import Upload from "./pages/Upload";
+import AdminPanel from "./pages/AdminPanel";
+import BureauPanel from "./pages/BureauPanel";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,6 +30,8 @@ const App = () => (
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/upload" element={<Upload />} />
+            <Route path="/admin" element={<AdminPanel />} />
+            <Route path="/bureau" element={<BureauPanel />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

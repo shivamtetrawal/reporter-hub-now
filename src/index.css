@@ -2,16 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-/* MSS Newz Design System - Breaking News Aesthetic
-   Dark mode by default with vibrant red/blue gradients
-   All colors in HSL */
+/* MSS Newz Design System
+   Clean news app aesthetic inspired by Public/Inshorts
+   Dark mode default with vibrant red accents */
 
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 
 @layer base {
   :root {
-    /* Light mode - rarely used */
-    --background: 210 20% 98%;
+    --background: 0 0% 100%;
     --foreground: 222 47% 11%;
 
     --card: 0 0% 100%;
@@ -20,16 +19,16 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 0 84% 60%;
+    --primary: 0 84% 50%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 210 40% 96%;
+    --muted: 210 20% 96%;
     --muted-foreground: 215 16% 47%;
 
-    --accent: 217 91% 60%;
+    --accent: 217 91% 55%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 60%;
@@ -37,28 +36,22 @@
 
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 0 84% 60%;
+    --ring: 0 84% 50%;
 
     --radius: 0.75rem;
 
     /* News brand colors */
-    --news-red: 0 84% 55%;
+    --news-red: 0 84% 50%;
     --news-blue: 217 91% 55%;
     --news-purple: 270 70% 50%;
     --news-orange: 25 95% 55%;
     --news-gold: 45 93% 47%;
+    --news-green: 142 71% 45%;
 
     /* Gradients */
-    --gradient-breaking: linear-gradient(135deg, hsl(0 84% 55%) 0%, hsl(25 95% 55%) 100%);
-    --gradient-live: linear-gradient(90deg, hsl(0 84% 55%) 0%, hsl(0 84% 45%) 100%);
+    --gradient-breaking: linear-gradient(135deg, hsl(0 84% 50%) 0%, hsl(25 95% 55%) 100%);
+    --gradient-live: linear-gradient(90deg, hsl(0 84% 50%) 0%, hsl(0 84% 40%) 100%);
     --gradient-news: linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(270 70% 50%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(222 47% 11% / 0.9) 0%, hsl(222 47% 8% / 0.95) 100%);
-    --gradient-overlay: linear-gradient(0deg, hsl(0 0% 0% / 0.8) 0%, transparent 50%);
-
-    /* Shadows */
-    --shadow-glow: 0 0 20px hsl(0 84% 55% / 0.3);
-    --shadow-card: 0 4px 20px hsl(0 0% 0% / 0.1);
-    --shadow-elevated: 0 8px 32px hsl(0 0% 0% / 0.2);
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5% 26%;
@@ -71,7 +64,6 @@
   }
 
   .dark {
-    /* Dark mode - default for news app */
     --background: 222 47% 5%;
     --foreground: 210 40% 98%;
 
@@ -81,13 +73,13 @@
     --popover: 222 47% 8%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 0 84% 55%;
+    --primary: 0 84% 50%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 217 33% 17%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 217 33% 17%;
+    --muted: 217 33% 14%;
     --muted-foreground: 215 20% 65%;
 
     --accent: 217 91% 55%;
@@ -98,16 +90,16 @@
 
     --border: 217 33% 17%;
     --input: 217 33% 17%;
-    --ring: 0 84% 55%;
+    --ring: 0 84% 50%;
 
     --sidebar-background: 222 47% 8%;
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 0 84% 55%;
+    --sidebar-primary: 0 84% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 217 33% 17%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 217 33% 17%;
-    --sidebar-ring: 0 84% 55%;
+    --sidebar-ring: 0 84% 50%;
   }
 }
 
@@ -122,7 +114,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
   }
 
   h1, h2, h3, .headline {
@@ -132,7 +124,7 @@
 }
 
 @layer components {
-  /* Breaking news ticker animation */
+  /* Breaking news ticker */
   .ticker-scroll {
     animation: ticker 20s linear infinite;
   }
@@ -148,25 +140,23 @@
   }
 
   @keyframes pulse-live {
-    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 hsl(0 84% 55% / 0.7); }
-    50% { opacity: 0.8; box-shadow: 0 0 0 8px hsl(0 84% 55% / 0); }
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 hsl(0 84% 50% / 0.7); }
+    50% { opacity: 0.8; box-shadow: 0 0 0 8px hsl(0 84% 50% / 0); }
   }
 
-  /* Glass morphism effect */
+  /* Glass morphism */
   .glass {
     @apply bg-card/80 backdrop-blur-xl;
     border: 1px solid hsl(var(--border) / 0.3);
   }
 
-  /* News card hover effect */
+  /* News card style */
   .news-card {
-    @apply relative overflow-hidden rounded-xl transition-all duration-300;
-    background: var(--gradient-card);
+    @apply relative overflow-hidden transition-all duration-200;
   }
 
   .news-card:hover {
-    @apply scale-[1.02];
-    box-shadow: var(--shadow-glow);
+    @apply shadow-lg;
   }
 
   /* Breaking news banner */
@@ -185,30 +175,28 @@
     @apply absolute inset-0 pointer-events-none z-10;
     background: linear-gradient(
       0deg,
-      hsl(0 0% 0% / 0.9) 0%,
-      hsl(0 0% 0% / 0.5) 20%,
-      transparent 40%,
+      hsl(0 0% 0% / 0.7) 0%,
+      hsl(0 0% 0% / 0.3) 30%,
+      transparent 50%,
       transparent 80%,
-      hsl(0 0% 0% / 0.3) 100%
+      hsl(0 0% 0% / 0.2) 100%
     );
   }
 
   /* Bottom navigation */
   .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 z-50;
-    background: linear-gradient(180deg, hsl(222 47% 5% / 0.9) 0%, hsl(222 47% 5%) 100%);
-    backdrop-filter: blur(20px);
+    @apply fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border;
   }
 
   /* Category badges */
-  .badge-crime { @apply bg-red-500/20 text-red-400 border-red-500/30; }
-  .badge-sports { @apply bg-green-500/20 text-green-400 border-green-500/30; }
-  .badge-national { @apply bg-blue-500/20 text-blue-400 border-blue-500/30; }
-  .badge-international { @apply bg-purple-500/20 text-purple-400 border-purple-500/30; }
-  .badge-entertainment { @apply bg-pink-500/20 text-pink-400 border-pink-500/30; }
-  .badge-politics { @apply bg-orange-500/20 text-orange-400 border-orange-500/30; }
-  .badge-technology { @apply bg-cyan-500/20 text-cyan-400 border-cyan-500/30; }
-  .badge-business { @apply bg-yellow-500/20 text-yellow-400 border-yellow-500/30; }
+  .badge-crime { @apply bg-red-500/15 text-red-500 border-red-500/20; }
+  .badge-sports { @apply bg-green-500/15 text-green-500 border-green-500/20; }
+  .badge-national { @apply bg-blue-500/15 text-blue-500 border-blue-500/20; }
+  .badge-international { @apply bg-purple-500/15 text-purple-500 border-purple-500/20; }
+  .badge-entertainment { @apply bg-pink-500/15 text-pink-500 border-pink-500/20; }
+  .badge-politics { @apply bg-orange-500/15 text-orange-500 border-orange-500/20; }
+  .badge-technology { @apply bg-cyan-500/15 text-cyan-500 border-cyan-500/20; }
+  .badge-business { @apply bg-yellow-500/15 text-yellow-500 border-yellow-500/20; }
 
   /* Gradient text */
   .gradient-text {
@@ -216,41 +204,38 @@
     background-image: var(--gradient-breaking);
   }
 
-  /* Feed scroll snap */
-  .feed-scroll {
-    scroll-snap-type: y mandatory;
-  }
-
-  .feed-item {
-    scroll-snap-align: start;
-  }
-
   /* Skeleton loading */
   .skeleton {
     @apply bg-muted animate-pulse rounded;
   }
 
+  /* Active category tab */
+  .category-tab-active {
+    @apply text-primary border-b-2 border-primary font-semibold;
+  }
+
+  /* WhatsApp share button */
+  .whatsapp-btn {
+    background-color: hsl(var(--news-green));
+    @apply text-white rounded-full px-4 py-1.5 text-sm font-medium flex items-center gap-1.5;
+  }
+
   /* Custom scrollbar */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
 
   ::-webkit-scrollbar-track {
-    @apply bg-background;
+    @apply bg-transparent;
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-muted-foreground/30 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/50;
+    @apply bg-muted-foreground/20 rounded-full;
   }
 }
 
 @layer utilities {
-  /* Hide scrollbar */
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -260,12 +245,18 @@
     display: none;
   }
 
-  /* Safe area padding for mobile */
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom, 16px);
+    padding-bottom: env(safe-area-inset-bottom, 8px);
   }
 
   .safe-top {
-    padding-top: env(safe-area-inset-top, 16px);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }
