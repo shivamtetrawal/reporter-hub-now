@@ -1,15 +1,15 @@
-import { Home, Search, Bell, User, Upload, Shield } from "lucide-react";
+import { Home, Search, PlusCircle, Bell, User, Shield } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 
 const navItems = [
-  { icon: Home, label: "Home", path: "/" },
-  { icon: Search, label: "Explore", path: "/explore" },
-  { icon: Upload, label: "Upload", path: "/upload", roles: ["reporter", "bureau", "admin"] },
-  { icon: Bell, label: "Alerts", path: "/notifications" },
-  { icon: User, label: "Profile", path: "/profile" },
+  { icon: Home, label: "होम", labelEn: "Home", path: "/" },
+  { icon: Search, label: "डिस्कवर", labelEn: "Explore", path: "/explore" },
+  { icon: PlusCircle, label: "बनाएं", labelEn: "Create", path: "/upload", roles: ["reporter", "bureau", "admin"] },
+  { icon: Bell, label: "नोटिफिकेशन", labelEn: "Alerts", path: "/notifications" },
+  { icon: User, label: "प्रोफ़ाइल", labelEn: "Profile", path: "/profile" },
 ];
 
 export function BottomNav() {
@@ -22,19 +22,18 @@ export function BottomNav() {
     return item.roles.includes(profile.role);
   });
 
-  // Add admin/bureau panel link if user has that role
   const adminItems = [];
   if (profile?.role === "admin") {
-    adminItems.push({ icon: Shield, label: "Admin", path: "/admin" });
+    adminItems.push({ icon: Shield, label: "एडमिन", labelEn: "Admin", path: "/admin" });
   } else if (profile?.role === "bureau") {
-    adminItems.push({ icon: Shield, label: "Bureau", path: "/bureau" });
+    adminItems.push({ icon: Shield, label: "ब्यूरो", labelEn: "Bureau", path: "/bureau" });
   }
 
   const allItems = [...visibleItems, ...adminItems];
 
   return (
-    <nav className="bottom-nav safe-bottom border-t border-border/50">
-      <div className="flex items-center justify-around px-2 py-2">
+    <nav className="bottom-nav safe-bottom">
+      <div className="flex items-center justify-around px-1 py-1.5">
         {allItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
@@ -44,19 +43,19 @@ export function BottomNav() {
               key={item.path}
               to={item.path}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-colors",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                "relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg transition-colors min-w-[52px]",
+                isActive ? "text-primary" : "text-muted-foreground"
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="nav-indicator"
-                  className="absolute inset-0 bg-primary/10 rounded-xl"
+                  className="absolute -top-1.5 w-5 h-0.5 bg-primary rounded-full"
                   transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                 />
               )}
-              <Icon className="w-5 h-5 relative z-10" />
-              <span className="text-[10px] font-medium relative z-10">{item.label}</span>
+              <Icon className={cn("w-5 h-5", isActive && "text-primary")} />
+              <span className="text-[9px] font-medium leading-tight">{item.label}</span>
             </NavLink>
           );
         })}

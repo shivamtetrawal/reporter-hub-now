@@ -64,6 +64,7 @@ export default {
           purple: "hsl(var(--news-purple))",
           orange: "hsl(var(--news-orange))",
           gold: "hsl(var(--news-gold))",
+          green: "hsl(var(--news-green))",
         },
       },
       fontFamily: {

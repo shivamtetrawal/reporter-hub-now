@@ -1,11 +1,9 @@
-import { useRef, useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Play, Pause, Volume2, VolumeX, Heart, MessageCircle, Share2, Bookmark, MoreVertical } from "lucide-react";
+import { useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { Play, Heart, MessageCircle, Share2, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LiveBadge } from "@/components/ui/LiveBadge";
-import { CategoryBadge } from "@/components/ui/CategoryBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 
 interface NewsCardProps {
@@ -24,6 +22,7 @@ interface NewsCardProps {
     name: string;
     username: string;
     avatarUrl?: string;
+    verified?: boolean;
   };
   isLiked?: boolean;
   isSaved?: boolean;
@@ -33,6 +32,7 @@ interface NewsCardProps {
   onShare?: () => void;
   onSave?: () => void;
   onReporterClick?: () => void;
+  variant?: "feed" | "grid";
 }
 
 export function NewsCard({
@@ -48,37 +48,28 @@ export function NewsCard({
   createdAt,
   reporter,
   isLiked = false,
-  isSaved = false,
   isLive = false,
   onLike,
   onComment,
   onShare,
-  onSave,
   onReporterClick,
+  variant = "feed",
 }: NewsCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
-  const [progress, setProgress] = useState(0);
-  const [showControls, setShowControls] = useState(true);
 
-  useEffect(() => {
+  const formatCount = (count: number) => {
+    if (count >= 100000) return `${(count / 100000).toFixed(1)} lakh`;
+    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+    return count.toString();
+  };
+
+  const location = [city, state].filter(Boolean).join(", ");
+  const timeAgo = formatDistanceToNow(new Date(createdAt), { addSuffix: false });
+
+  const handlePlayClick = () => {
     const video = videoRef.current;
     if (!video) return;
-
-    const handleTimeUpdate = () => {
-      const progress = (video.currentTime / video.duration) * 100;
-      setProgress(progress);
-    };
-
-    video.addEventListener("timeupdate", handleTimeUpdate);
-    return () => video.removeEventListener("timeupdate", handleTimeUpdate);
-  }, []);
-
-  const togglePlay = () => {
-    const video = videoRef.current;
-    if (!video) return;
-
     if (isPlaying) {
       video.pause();
     } else {
@@ -87,175 +78,180 @@ export function NewsCard({
     setIsPlaying(!isPlaying);
   };
 
-  const toggleMute = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = !isMuted;
-    setIsMuted(!isMuted);
+  const handleWhatsAppShare = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const url = `${window.location.origin}/news/${id}`;
+    const text = encodeURIComponent(`${caption}\n\n${url}`);
+    window.open(`https://wa.me/?text=${text}`, "_blank");
   };
 
-  const formatCount = (count: number) => {
-    if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
-    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
-    return count.toString();
-  };
+  if (variant === "grid") {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="news-card group cursor-pointer"
+        onClick={handlePlayClick}
+      >
+        <div className="flex gap-3">
+          {/* Thumbnail */}
+          <div className="relative w-28 h-20 rounded-lg overflow-hidden shrink-0 bg-muted">
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              poster={thumbnailUrl}
+              className="w-full h-full object-cover"
+              muted
+              playsInline
+              preload="metadata"
+            />
+            <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+              <div className="w-8 h-8 rounded-full bg-primary/90 flex items-center justify-center">
+                <Play className="w-4 h-4 text-primary-foreground ml-0.5" fill="currentColor" />
+              </div>
+            </div>
+            {isLive && (
+              <div className="absolute top-1 left-1">
+                <LiveBadge variant="live" />
+              </div>
+            )}
+          </div>
 
+          {/* Text content */}
+          <div className="flex-1 min-w-0 py-0.5">
+            <p className="text-sm font-medium text-foreground line-clamp-3 leading-snug">
+              {caption}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1.5">
+              {location && `${location} | `}{timeAgo}
+            </p>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // Feed variant - full card like Image 1 reference
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      className="relative w-full aspect-[9/16] max-h-[calc(100vh-140px)] bg-card rounded-2xl overflow-hidden news-card"
+      className="news-card border-b border-border bg-card"
     >
-      {/* Video Container */}
-      <div 
-        className="absolute inset-0 video-frame cursor-pointer"
-        onClick={togglePlay}
-      >
+      {/* Reporter Header */}
+      <div className="flex items-center justify-between px-4 py-2.5">
+        <button
+          onClick={onReporterClick}
+          className="flex items-center gap-2.5"
+        >
+          <Avatar className="w-9 h-9 border border-border">
+            <AvatarImage src={reporter.avatarUrl} />
+            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+              {reporter.name.charAt(0)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="text-left">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-semibold text-foreground">{reporter.name}</span>
+              {reporter.verified && (
+                <svg className="w-4 h-4 text-accent" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+                </svg>
+              )}
+            </div>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button className="px-4 py-1 bg-primary text-primary-foreground text-sm font-semibold rounded-md">
+            Follow
+          </button>
+          <button className="p-1 text-muted-foreground">
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Video / Image */}
+      <div className="relative aspect-video bg-muted cursor-pointer" onClick={handlePlayClick}>
         <video
           ref={videoRef}
           src={videoUrl}
           poster={thumbnailUrl}
           className="w-full h-full object-cover"
-          loop
-          muted={isMuted}
+          muted
           playsInline
           preload="metadata"
+          loop
         />
 
-        {/* Play/Pause Overlay */}
-        <AnimatePresence>
-          {!isPlaying && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="absolute inset-0 flex items-center justify-center bg-black/30 z-20"
-            >
-              <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                <Play className="w-8 h-8 text-white ml-1" fill="white" />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {!isPlaying && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+            <div className="w-14 h-14 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
+              <Play className="w-7 h-7 text-white ml-0.5" fill="white" />
+            </div>
+          </div>
+        )}
 
-        {/* Progress Bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20 z-20">
-          <motion.div
-            className="h-full bg-primary"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
+        {isLive && (
+          <div className="absolute top-3 left-3">
+            <LiveBadge variant="live" />
+          </div>
+        )}
       </div>
 
-      {/* Breaking News Frame Overlay */}
-      <div className="absolute inset-0 pointer-events-none z-10">
-        {/* Top Frame */}
-        <div className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-black/80 to-transparent">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {isLive && <LiveBadge variant="live" />}
-              <CategoryBadge category={category} size="sm" />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); toggleMute(); }}
-                className="pointer-events-auto p-2 rounded-full bg-black/40 backdrop-blur-sm"
-              >
-                {isMuted ? <VolumeX className="w-4 h-4 text-white" /> : <Volume2 className="w-4 h-4 text-white" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Frame - Breaking News Style */}
-        <div className="absolute bottom-0 left-0 right-0">
-          {/* Location ticker */}
-          <div className="bg-primary/90 px-3 py-1">
-            <p className="text-xs text-white font-medium tracking-wide uppercase">
-              {city && state ? `${city}, ${state}` : state || "India"} • {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}
-            </p>
-          </div>
-          
-          {/* Caption area */}
-          <div className="bg-gradient-to-t from-black via-black/95 to-black/80 p-4">
-            {/* Reporter info */}
-            <button
-              onClick={(e) => { e.stopPropagation(); onReporterClick?.(); }}
-              className="pointer-events-auto flex items-center gap-3 mb-3"
-            >
-              <Avatar className="w-10 h-10 border-2 border-primary">
-                <AvatarImage src={reporter.avatarUrl} />
-                <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                  {reporter.name.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="text-left">
-                <p className="text-white font-medium text-sm">{reporter.name}</p>
-                <p className="text-white/60 text-xs">@{reporter.username}</p>
-              </div>
-            </button>
-
-            {/* Caption */}
-            <p className="text-white text-sm leading-relaxed line-clamp-2 mb-2">
-              {caption}
-            </p>
-
-            {/* Stats */}
-            <div className="flex items-center gap-4 text-white/60 text-xs">
-              <span>{formatCount(views)} views</span>
-              <span>{formatCount(likes)} likes</span>
-            </div>
-          </div>
-        </div>
+      {/* Caption */}
+      <div className="px-4 pt-3 pb-1">
+        <p className="text-base font-semibold text-foreground leading-snug line-clamp-3">
+          {caption}
+        </p>
       </div>
 
-      {/* Action Buttons (Right Side) */}
-      <div className="absolute right-3 bottom-40 flex flex-col items-center gap-4 z-30">
-        <button
-          onClick={(e) => { e.stopPropagation(); onLike?.(); }}
-          className="flex flex-col items-center gap-1 pointer-events-auto"
-        >
-          <div className={cn(
-            "w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-sm transition-all",
-            isLiked ? "bg-primary" : "bg-white/10 hover:bg-white/20"
-          )}>
-            <Heart className={cn("w-6 h-6", isLiked ? "text-white fill-white" : "text-white")} />
-          </div>
-          <span className="text-white text-xs font-medium">{formatCount(likes)}</span>
-        </button>
+      {/* Location & Time */}
+      <div className="px-4 pt-1 pb-2">
+        <p className="text-xs text-muted-foreground">
+          {location && `${location} | `}
+          {new Date(createdAt).toLocaleDateString("en-IN", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </p>
+      </div>
 
-        <button
-          onClick={(e) => { e.stopPropagation(); onComment?.(); }}
-          className="flex flex-col items-center gap-1 pointer-events-auto"
-        >
-          <div className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center backdrop-blur-sm transition-all">
-            <MessageCircle className="w-6 h-6 text-white" />
-          </div>
-          <span className="text-white text-xs font-medium">Comment</span>
-        </button>
+      {/* Actions */}
+      <div className="flex items-center justify-between px-4 py-2 border-t border-border/50">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={(e) => { e.stopPropagation(); onLike?.(); }}
+            className="flex items-center gap-1.5"
+          >
+            <Heart
+              className={cn("w-5 h-5", isLiked ? "text-primary fill-primary" : "text-muted-foreground")}
+            />
+            <span className={cn("text-sm", isLiked ? "text-primary font-medium" : "text-muted-foreground")}>
+              {formatCount(likes)}
+            </span>
+          </button>
 
-        <button
-          onClick={(e) => { e.stopPropagation(); onShare?.(); }}
-          className="flex flex-col items-center gap-1 pointer-events-auto"
-        >
-          <div className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center backdrop-blur-sm transition-all">
-            <Share2 className="w-6 h-6 text-white" />
-          </div>
-          <span className="text-white text-xs font-medium">Share</span>
-        </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onComment?.(); }}
+            className="flex items-center gap-1.5"
+          >
+            <MessageCircle className="w-5 h-5 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">0</span>
+          </button>
+        </div>
 
+        {/* WhatsApp Share */}
         <button
-          onClick={(e) => { e.stopPropagation(); onSave?.(); }}
-          className="flex flex-col items-center gap-1 pointer-events-auto"
+          onClick={handleWhatsAppShare}
+          className="whatsapp-btn"
         >
-          <div className={cn(
-            "w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-sm transition-all",
-            isSaved ? "bg-news-gold" : "bg-white/10 hover:bg-white/20"
-          )}>
-            <Bookmark className={cn("w-6 h-6", isSaved ? "text-white fill-white" : "text-white")} />
-          </div>
-          <span className="text-white text-xs font-medium">Save</span>
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+          </svg>
+          शेयर
         </button>
       </div>
     </motion.div>
