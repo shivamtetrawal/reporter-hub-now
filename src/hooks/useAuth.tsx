@@ -21,6 +21,7 @@ export interface Profile {
   monthly_sub_active: boolean | null;
   total_earnings: number | null;
   pending_payout: number | null;
+  created_at: string | null;
 }
 
 interface AuthContextType {

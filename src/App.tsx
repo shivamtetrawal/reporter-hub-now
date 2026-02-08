@@ -12,6 +12,7 @@ import Profile from "./pages/Profile";
 import Upload from "./pages/Upload";
 import AdminPanel from "./pages/AdminPanel";
 import BureauPanel from "./pages/BureauPanel";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/upload" element={<Upload />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
