@@ -1,34 +1,60 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Settings,
-  LogOut,
-  Edit,
-  Share2,
-  Gift,
-  TrendingUp,
-  Video,
-  Heart,
-  Users,
-  ChevronRight,
-  Crown,
-  Shield,
+  Settings, LogOut, Edit, Share2, Gift, TrendingUp, Video, Heart, Users,
+  ChevronRight, Crown, Shield, MapPin, Calendar, Star, Eye, Bookmark,
+  Award, Wallet, Copy, Check, BadgeCheck
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { NewsFeed } from "@/components/news/NewsFeed";
+import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
-  const [showPosts, setShowPosts] = useState(true);
+  const [activeTab, setActiveTab] = useState<"posts" | "liked" | "saved">("posts");
+  const [stats, setStats] = useState({ posts: 0, likes: 0, followers: 0, following: 0, views: 0 });
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchStats = async () => {
+      const [postsRes, likesRes, followersRes, followingRes] = await Promise.all([
+        supabase.from("news").select("id", { count: "exact", head: true }).eq("reporter_id", user.id),
+        supabase.from("news_likes").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("follows").select("id", { count: "exact", head: true }).eq("following_id", user.id),
+        supabase.from("follows").select("id", { count: "exact", head: true }).eq("follower_id", user.id),
+      ]);
+      setStats({
+        posts: postsRes.count || 0,
+        likes: likesRes.count || 0,
+        followers: followersRes.count || 0,
+        following: followingRes.count || 0,
+        views: 0,
+      });
+    };
+    fetchStats();
+  }, [user]);
+
+  const handleCopyReferral = () => {
+    if (profile?.referral_code) {
+      navigator.clipboard.writeText(profile.referral_code);
+      setCopied(true);
+      toast.success("Referral code copied!");
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -48,207 +74,292 @@ export default function ProfilePage() {
 
   const isReporter = ["reporter", "bureau", "admin"].includes(profile.role);
 
-  const stats = [
-    { label: "Posts", value: 0, icon: Video },
-    { label: "Likes", value: 0, icon: Heart },
-    { label: "Followers", value: 0, icon: Users },
-  ];
-
-  const roleColors: Record<string, string> = {
-    free: "bg-muted text-muted-foreground",
-    paid: "bg-gradient-news text-white",
-    reporter: "bg-gradient-breaking text-white",
-    bureau: "bg-news-purple text-white",
-    admin: "bg-news-gold text-black",
+  const roleConfig: Record<string, { gradient: string; label: string; icon: React.ElementType }> = {
+    free: { gradient: "from-muted to-muted", label: "Free User", icon: Users },
+    paid: { gradient: "from-accent to-news-purple", label: "Premium", icon: Crown },
+    reporter: { gradient: "from-primary to-news-orange", label: "Reporter", icon: Video },
+    bureau: { gradient: "from-news-purple to-accent", label: "Bureau Chief", icon: Shield },
+    admin: { gradient: "from-news-gold to-news-orange", label: "Admin", icon: Star },
   };
 
-  const roleLabels: Record<string, string> = {
-    free: "Free User",
-    paid: "Premium",
-    reporter: "Reporter",
-    bureau: "Bureau Chief",
-    admin: "Admin",
-  };
+  const config = roleConfig[profile.role] || roleConfig.free;
+  const RoleIcon = config.icon;
+  const memberSince = profile.created_at
+    ? formatDistanceToNow(new Date(profile.created_at), { addSuffix: true })
+    : "recently";
+
+  // Monthly quota progress for reporters
+  const adVideosMonth = (profile as any).ad_videos_month || 0;
+  const quotaProgress = Math.min((adVideosMonth / 30) * 100, 100);
 
   return (
     <AppLayout headerTitle="Profile" showSearch={false}>
-      <div className="pb-8">
-        {/* Profile Header */}
-        <div className="relative">
-          {/* Cover */}
-          <div className="h-24 bg-gradient-breaking" />
-
-          {/* Avatar */}
-          <div className="px-4">
-            <div className="relative -mt-12 flex items-end gap-4">
-              <Avatar className="w-24 h-24 border-4 border-background">
-                <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback className="bg-primary/20 text-primary text-2xl font-headline">
-                  {profile.full_name.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-
-              <div className="flex-1 pb-2">
-                <div className="flex items-center gap-2">
-                  <h1 className="font-headline text-xl">{profile.full_name}</h1>
-                  <span className={cn("px-2 py-0.5 rounded-full text-xs font-medium", roleColors[profile.role])}>
-                    {roleLabels[profile.role]}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">@{profile.username}</p>
-              </div>
-
-              <Button variant="outline" size="sm" className="mb-2">
-                <Edit className="w-4 h-4 mr-1" />
-                Edit
-              </Button>
-            </div>
-
-            {/* Location & Category */}
-            {profile.state && (
-              <div className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
-                <span>{profile.district}, {profile.state}</span>
-                {profile.category && (
-                  <>
-                    <span>•</span>
-                    <CategoryBadge category={profile.category} size="sm" />
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Stats */}
-            <div className="flex items-center gap-6 mt-4">
-              {stats.map((stat) => (
-                <div key={stat.label} className="text-center">
-                  <p className="font-headline text-xl">{stat.value}</p>
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                </div>
-              ))}
-            </div>
+      <div className="pb-24">
+        {/* Hero Cover with Gradient */}
+        <div className={cn("relative h-32 bg-gradient-to-br", config.gradient)}>
+          <div className="absolute inset-0 bg-black/20" />
+          <div className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-sm">
+            <RoleIcon className="w-3.5 h-3.5 text-white" />
+            <span className="text-[11px] font-semibold text-white">{config.label}</span>
           </div>
         </div>
 
-        <Separator className="my-6" />
+        {/* Profile Info */}
+        <div className="px-4 -mt-14 relative z-10">
+          <div className="flex items-end gap-4">
+            <Avatar className="w-24 h-24 border-4 border-background shadow-elevated">
+              <AvatarImage src={profile.avatar_url || undefined} />
+              <AvatarFallback className="bg-primary/20 text-primary text-2xl font-headline">
+                {profile.full_name.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 pb-1">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-headline text-2xl text-foreground">{profile.full_name}</h1>
+                {isReporter && <BadgeCheck className="w-5 h-5 text-accent" />}
+              </div>
+              <p className="text-sm text-muted-foreground">@{profile.username}</p>
+            </div>
+          </div>
+
+          {/* Location & Member */}
+          <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
+            {profile.state && (
+              <span className="flex items-center gap-1">
+                <MapPin className="w-3 h-3" />
+                {profile.district ? `${profile.district}, ` : ""}{profile.state}
+              </span>
+            )}
+            <span className="flex items-center gap-1">
+              <Calendar className="w-3 h-3" />
+              Joined {memberSince}
+            </span>
+            {profile.category && <CategoryBadge category={profile.category} size="sm" />}
+          </div>
+
+          {/* Stats Row */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="grid grid-cols-4 gap-2 mt-5"
+          >
+            {[
+              { label: "Posts", value: stats.posts, icon: Video },
+              { label: "Followers", value: stats.followers, icon: Users },
+              { label: "Following", value: stats.following, icon: Heart },
+              { label: "Likes", value: stats.likes, icon: Star },
+            ].map((stat) => (
+              <div key={stat.label} className="text-center p-3 rounded-xl bg-card border border-border">
+                <stat.icon className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
+                <p className="font-headline text-xl text-foreground">{stat.value}</p>
+                <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
+              </div>
+            ))}
+          </motion.div>
+
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2 mt-4">
+            <Button variant="outline" size="sm" className="flex-1" onClick={() => navigate("/settings")}>
+              <Edit className="w-3.5 h-3.5 mr-1.5" /> Edit Profile
+            </Button>
+            <Button variant="outline" size="sm" className="flex-1" onClick={() => {
+              const url = `${window.location.origin}/profile/${profile.username}`;
+              navigator.clipboard.writeText(url);
+              toast.success("Profile link copied!");
+            }}>
+              <Share2 className="w-3.5 h-3.5 mr-1.5" /> Share
+            </Button>
+          </div>
+        </div>
+
+        <Separator className="my-5" />
 
         {/* Reporter Dashboard */}
         {isReporter && (
-          <div className="px-4 mb-6">
-            <h2 className="font-headline text-lg mb-3">Reporter Dashboard</h2>
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="px-4 mb-5"
+          >
+            <h2 className="font-headline text-lg mb-3 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-news-gold" />
+              Reporter Dashboard
+            </h2>
             <div className="grid grid-cols-2 gap-3">
-              <Card className="glass border-border/50">
+              <Card className="border-border bg-card">
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-news-gold/20 flex items-center justify-center">
-                      <TrendingUp className="w-5 h-5 text-news-gold" />
+                    <div className="w-10 h-10 rounded-xl bg-news-gold/15 flex items-center justify-center">
+                      <Wallet className="w-5 h-5 text-news-gold" />
                     </div>
                     <div>
-                      <p className="text-2xl font-headline">₹{profile.total_earnings || 0}</p>
-                      <p className="text-xs text-muted-foreground">Total Earnings</p>
+                      <p className="text-xl font-headline text-foreground">₹{profile.total_earnings || 0}</p>
+                      <p className="text-[10px] text-muted-foreground">Total Earnings</p>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="glass border-border/50">
+              <Card className="border-border bg-card">
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                      <Gift className="w-5 h-5 text-primary" />
+                    <div className="w-10 h-10 rounded-xl bg-news-green/15 flex items-center justify-center">
+                      <Award className="w-5 h-5 text-news-green" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium truncate">{profile.referral_code}</p>
-                      <p className="text-xs text-muted-foreground">Referral Code</p>
+                      <p className="text-xl font-headline text-foreground">₹{profile.pending_payout || 0}</p>
+                      <p className="text-[10px] text-muted-foreground">Pending Payout</p>
                     </div>
                   </div>
                 </CardContent>
               </Card>
             </div>
-          </div>
+
+            {/* Monthly Quota */}
+            <Card className="border-border bg-card mt-3">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium">Monthly Ad Quota</span>
+                  <span className="text-xs text-muted-foreground">{adVideosMonth}/30 videos</span>
+                </div>
+                <Progress value={quotaProgress} className="h-2" />
+                <p className="text-[10px] text-muted-foreground mt-1.5">
+                  Upload 30 "with ad" videos per month to maintain upload rights
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Referral Code */}
+            {profile.referral_code && (
+              <Card className="border-border bg-card mt-3">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center">
+                        <Gift className="w-5 h-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">Referral Code</p>
+                        <p className="text-xs text-muted-foreground font-mono">{profile.referral_code}</p>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleCopyReferral}>
+                      {copied ? <Check className="w-4 h-4 text-news-green" /> : <Copy className="w-4 h-4" />}
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-2">
+                    Earn ₹300 for every reporter who joins with your code
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </motion.div>
         )}
 
-        {/* Menu Items */}
-        <div className="px-4 space-y-2">
+        {/* Quick Links */}
+        <div className="px-4 space-y-1.5 mb-5">
+          {profile.role === "free" && (
+            <motion.button
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              onClick={() => navigate("/auth?upgrade=true")}
+              className="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-accent to-news-purple"
+            >
+              <div className="flex items-center gap-3">
+                <Crown className="w-5 h-5 text-white" />
+                <div className="text-left">
+                  <span className="font-semibold text-white text-sm">Upgrade to Premium</span>
+                  <p className="text-[10px] text-white/70">Ad-free experience for ₹30/month</p>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-white/70" />
+            </motion.button>
+          )}
+
           {profile.role === "admin" && (
             <button
               onClick={() => navigate("/admin")}
-              className="w-full flex items-center justify-between p-4 rounded-xl bg-card hover:bg-card/80 transition-colors"
+              className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <Shield className="w-5 h-5 text-news-gold" />
-                <span className="font-medium">Admin Panel</span>
+                <div className="w-9 h-9 rounded-lg bg-news-gold/15 flex items-center justify-center">
+                  <Shield className="w-4.5 h-4.5 text-news-gold" />
+                </div>
+                <span className="font-medium text-sm">Admin Panel</span>
               </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
           )}
 
           {profile.role === "bureau" && (
             <button
               onClick={() => navigate("/bureau")}
-              className="w-full flex items-center justify-between p-4 rounded-xl bg-card hover:bg-card/80 transition-colors"
+              className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <Shield className="w-5 h-5 text-news-purple" />
-                <span className="font-medium">Bureau Panel</span>
+                <div className="w-9 h-9 rounded-lg bg-news-purple/15 flex items-center justify-center">
+                  <Shield className="w-4.5 h-4.5 text-news-purple" />
+                </div>
+                <span className="font-medium text-sm">Bureau Panel</span>
               </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground" />
-            </button>
-          )}
-
-          {profile.role === "free" && (
-            <button
-              onClick={() => navigate("/auth?mode=register")}
-              className="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-news hover:opacity-90 transition-opacity"
-            >
-              <div className="flex items-center gap-3">
-                <Crown className="w-5 h-5 text-white" />
-                <span className="font-medium text-white">Upgrade to Premium</span>
-              </div>
-              <ChevronRight className="w-5 h-5 text-white/70" />
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
           )}
 
           <button
-            onClick={() => {}}
-            className="w-full flex items-center justify-between p-4 rounded-xl bg-card hover:bg-card/80 transition-colors"
+            onClick={() => navigate("/settings")}
+            className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Share2 className="w-5 h-5 text-muted-foreground" />
-              <span className="font-medium">Share Profile</span>
+              <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center">
+                <Settings className="w-4.5 h-4.5 text-muted-foreground" />
+              </div>
+              <span className="font-medium text-sm">Settings</span>
             </div>
-            <ChevronRight className="w-5 h-5 text-muted-foreground" />
-          </button>
-
-          <button
-            onClick={() => {}}
-            className="w-full flex items-center justify-between p-4 rounded-xl bg-card hover:bg-card/80 transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              <Settings className="w-5 h-5 text-muted-foreground" />
-              <span className="font-medium">Settings</span>
-            </div>
-            <ChevronRight className="w-5 h-5 text-muted-foreground" />
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
           </button>
 
           <button
             onClick={handleSignOut}
-            className="w-full flex items-center justify-between p-4 rounded-xl bg-destructive/10 hover:bg-destructive/20 transition-colors"
+            className="w-full flex items-center justify-between p-4 rounded-xl bg-destructive/5 border border-destructive/10 hover:bg-destructive/10 transition-colors"
           >
             <div className="flex items-center gap-3">
-              <LogOut className="w-5 h-5 text-destructive" />
-              <span className="font-medium text-destructive">Sign Out</span>
+              <div className="w-9 h-9 rounded-lg bg-destructive/10 flex items-center justify-center">
+                <LogOut className="w-4.5 h-4.5 text-destructive" />
+              </div>
+              <span className="font-medium text-sm text-destructive">Sign Out</span>
             </div>
           </button>
         </div>
 
-        {/* User's Posts */}
+        {/* Posts Tabs */}
         {isReporter && (
-          <div className="mt-6">
-            <div className="px-4 mb-4">
-              <h2 className="font-headline text-lg">Your Posts</h2>
+          <>
+            <div className="flex border-b border-border">
+              {[
+                { key: "posts" as const, label: "Posts", icon: Video },
+                { key: "liked" as const, label: "Liked", icon: Heart },
+                { key: "saved" as const, label: "Saved", icon: Bookmark },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium transition-colors border-b-2",
+                    activeTab === tab.key
+                      ? "text-primary border-primary"
+                      : "text-muted-foreground border-transparent hover:text-foreground"
+                  )}
+                >
+                  <tab.icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <NewsFeed reporterId={profile.id} />
-          </div>
+            <NewsFeed reporterId={activeTab === "posts" ? profile.id : undefined} />
+          </>
         )}
       </div>
     </AppLayout>
