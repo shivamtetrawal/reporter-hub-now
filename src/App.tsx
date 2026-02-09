@@ -13,6 +13,7 @@ import Upload from "./pages/Upload";
 import AdminPanel from "./pages/AdminPanel";
 import BureauPanel from "./pages/BureauPanel";
 import Settings from "./pages/Settings";
+import NewsDetail from "./pages/NewsDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/news/:id" element={<NewsDetail />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
