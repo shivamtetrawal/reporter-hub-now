@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { NewsCard } from "./NewsCard";
 import { toast } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface NewsItem {
   id: string;
@@ -16,6 +17,7 @@ interface NewsItem {
   likes: number;
   views: number;
   created_at: string;
+  is_featured: boolean | null;
   reporter: {
     id: string;
     full_name: string;
@@ -35,6 +37,7 @@ interface NewsFeedProps {
 
 export function NewsFeed({ category, state, reporterId, showAds = false, variant = "feed", limit }: NewsFeedProps) {
   const { user, profile } = useAuth();
+  const isMobile = useIsMobile();
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -45,6 +48,9 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
   const lastItemRef = useRef<HTMLDivElement | null>(null);
 
   const ITEMS_PER_PAGE = limit || 10;
+
+  // Determine effective variant based on screen size
+  const effectiveVariant = variant === "feed" && !isMobile ? "compact" : variant;
 
   useEffect(() => {
     if (!user) return;
@@ -66,7 +72,7 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
         .from("news")
         .select(`
           id, video_url, thumbnail_url, caption, category, city, state,
-          likes, views, created_at,
+          likes, views, created_at, is_featured,
           reporter:profiles!news_reporter_id_fkey (
             id, full_name, username, avatar_url
           )
@@ -107,7 +113,7 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
   }, [fetchNews]);
 
   useEffect(() => {
-    if (limit) return; // no infinite scroll for limited feeds
+    if (limit) return;
     if (observerRef.current) observerRef.current.disconnect();
 
     observerRef.current = new IntersectionObserver(
@@ -173,6 +179,51 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
     );
   }
 
+  // Grid layout for compact cards (desktop/tablet)
+  if (effectiveVariant === "compact") {
+    return (
+      <div className="px-4 py-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {news.map((item, index) => (
+            <div
+              key={item.id}
+              ref={index === news.length - 1 ? lastItemRef : null}
+            >
+              <NewsCard
+                id={item.id}
+                videoUrl={item.video_url}
+                thumbnailUrl={item.thumbnail_url || undefined}
+                caption={item.caption}
+                category={item.category}
+                city={item.city || undefined}
+                state={item.state || undefined}
+                likes={item.likes}
+                views={item.views}
+                createdAt={item.created_at}
+                reporter={{
+                  id: item.reporter.id,
+                  name: item.reporter.full_name,
+                  username: item.reporter.username,
+                  avatarUrl: item.reporter.avatar_url || undefined,
+                }}
+                isLiked={likedNews.has(item.id)}
+                isFeatured={item.is_featured || false}
+                onLike={() => handleLike(item.id)}
+                variant="compact"
+              />
+            </div>
+          ))}
+        </div>
+
+        {hasMore && !limit && (
+          <div className="flex justify-center py-6">
+            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={variant === "grid" ? "space-y-3" : ""}>
       {news.map((item, index) => (
@@ -198,6 +249,7 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
               avatarUrl: item.reporter.avatar_url || undefined,
             }}
             isLiked={likedNews.has(item.id)}
+            isFeatured={item.is_featured || false}
             onLike={() => handleLike(item.id)}
             variant={variant}
           />

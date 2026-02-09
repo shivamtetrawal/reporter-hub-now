@@ -32,8 +32,8 @@ export function BottomNav() {
   const allItems = [...visibleItems, ...adminItems];
 
   return (
-    <nav className="bottom-nav safe-bottom">
-      <div className="flex items-center justify-around px-1 py-1.5">
+    <nav className="bottom-nav safe-bottom backdrop-blur-xl bg-card/95">
+      <div className="flex items-center justify-around px-1 py-1.5 max-w-lg mx-auto">
         {allItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
@@ -43,19 +43,19 @@ export function BottomNav() {
               key={item.path}
               to={item.path}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg transition-colors min-w-[52px]",
-                isActive ? "text-primary" : "text-muted-foreground"
+                "relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-all min-w-[52px]",
+                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="nav-indicator"
-                  className="absolute -top-1.5 w-5 h-0.5 bg-primary rounded-full"
+                  className="absolute -top-1.5 w-6 h-[3px] bg-primary rounded-full"
                   transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                 />
               )}
-              <Icon className={cn("w-5 h-5", isActive && "text-primary")} />
-              <span className="text-[9px] font-medium leading-tight">{item.label}</span>
+              <Icon className={cn("w-5 h-5 transition-transform", isActive && "text-primary scale-110")} strokeWidth={isActive ? 2.5 : 2} />
+              <span className={cn("text-[9px] font-medium leading-tight", isActive && "font-semibold")}>{item.label}</span>
             </NavLink>
           );
         })}

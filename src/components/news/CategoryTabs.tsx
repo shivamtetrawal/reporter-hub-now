@@ -25,7 +25,7 @@ export function CategoryTabs({ tabs, activeTab, onTabChange, variant = "primary"
   return (
     <div
       ref={scrollRef}
-      className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-4 py-2"
+      className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-4 py-2.5"
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.value;
@@ -35,15 +35,21 @@ export function CategoryTabs({ tabs, activeTab, onTabChange, variant = "primary"
             ref={isActive ? activeRef : null}
             onClick={() => onTabChange(tab.value)}
             className={cn(
-              "whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all shrink-0",
+              "whitespace-nowrap px-4 py-1.5 text-[13px] font-medium transition-all shrink-0",
               variant === "primary" ? (
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
+                cn(
+                  "rounded-full",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30"
+                    : "bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted"
+                )
               ) : (
-                isActive
-                  ? "text-primary border-b-2 border-primary rounded-none px-3"
-                  : "text-muted-foreground hover:text-foreground rounded-none px-3"
+                cn(
+                  "rounded-none border-b-2 px-3 py-2",
+                  isActive
+                    ? "text-primary border-primary font-semibold"
+                    : "text-muted-foreground border-transparent hover:text-foreground hover:border-border"
+                )
               )
             )}
           >
@@ -56,13 +62,13 @@ export function CategoryTabs({ tabs, activeTab, onTabChange, variant = "primary"
 }
 
 export const HOME_TABS = [
-  { value: "for_you", label: "For You" },
-  { value: "new", label: "New" },
+  { value: "for_you", label: "🔥 For You" },
+  { value: "new", label: "⚡ New" },
   ...NEWS_CATEGORIES.slice(0, 6).map(c => ({ value: c.value, label: c.label })),
 ];
 
 export const STATE_TABS = [
-  { value: "all", label: "HOME" },
+  { value: "all", label: "🏠 HOME" },
   { value: "Delhi", label: "Delhi" },
   { value: "Haryana", label: "Haryana" },
   { value: "Uttar Pradesh", label: "UP" },
