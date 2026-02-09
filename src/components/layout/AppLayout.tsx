@@ -24,7 +24,7 @@ export function AppLayout({
     <div className="min-h-screen bg-background flex flex-col">
       {showHeader && <Header title={headerTitle} showSearch={showSearch} />}
       
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pb-16 max-w-7xl w-full mx-auto">
         {children}
       </main>
 

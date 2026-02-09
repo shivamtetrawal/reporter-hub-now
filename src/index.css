@@ -110,16 +110,24 @@
 
   html {
     @apply dark;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .headline {
     font-family: 'Bebas Neue', 'Impact', sans-serif;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
+  }
+
+  /* Better text rendering */
+  p, span {
+    text-rendering: optimizeLegibility;
   }
 }
 
@@ -152,11 +160,11 @@
 
   /* News card style */
   .news-card {
-    @apply relative overflow-hidden transition-all duration-200;
+    @apply relative overflow-hidden transition-all duration-300;
   }
 
   .news-card:hover {
-    @apply shadow-lg;
+    @apply shadow-elevated;
   }
 
   /* Breaking news banner */
@@ -185,7 +193,7 @@
 
   /* Bottom navigation */
   .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border;
+    @apply fixed bottom-0 left-0 right-0 z-50 border-t border-border;
   }
 
   /* Category badges */

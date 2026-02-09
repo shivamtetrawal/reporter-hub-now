@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Play, Pause, Heart, MessageCircle, Share2, MoreHorizontal, MapPin, Eye } from "lucide-react";
+import { Play, Pause, Heart, MessageCircle, Share2, MoreHorizontal, MapPin, Eye, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LiveBadge } from "@/components/ui/LiveBadge";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
@@ -36,7 +37,7 @@ interface NewsCardProps {
   onShare?: () => void;
   onSave?: () => void;
   onReporterClick?: () => void;
-  variant?: "feed" | "grid";
+  variant?: "feed" | "grid" | "compact";
 }
 
 export function NewsCard({
@@ -60,6 +61,7 @@ export function NewsCard({
   onReporterClick,
   variant = "feed",
 }: NewsCardProps) {
+  const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -72,7 +74,8 @@ export function NewsCard({
   const location = [city, state].filter(Boolean).join(", ");
   const timeAgo = formatDistanceToNow(new Date(createdAt), { addSuffix: false });
 
-  const handlePlayClick = () => {
+  const handlePlayClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     const video = videoRef.current;
     if (!video) return;
     if (isPlaying) {
@@ -83,6 +86,10 @@ export function NewsCard({
     setIsPlaying(!isPlaying);
   };
 
+  const handleCardClick = () => {
+    navigate(`/news/${id}`);
+  };
+
   const handleWhatsAppShare = (e: React.MouseEvent) => {
     e.stopPropagation();
     const url = `${window.location.origin}/news/${id}`;
@@ -90,13 +97,106 @@ export function NewsCard({
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };
 
+  // Compact card for desktop grids
+  if (variant === "compact") {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={{ y: -2 }}
+        className="news-card group cursor-pointer rounded-xl overflow-hidden bg-card border border-border hover:border-primary/30 hover:shadow-card transition-all"
+        onClick={handleCardClick}
+      >
+        {/* Video Thumbnail */}
+        <div className="relative aspect-video bg-muted overflow-hidden">
+          <video
+            ref={videoRef}
+            src={videoUrl}
+            poster={thumbnailUrl}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            muted
+            playsInline
+            preload="metadata"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+          
+          {/* Play Button */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity">
+            <div className="w-10 h-10 rounded-full bg-primary/90 flex items-center justify-center shadow-glow">
+              <Play className="w-4 h-4 text-primary-foreground ml-0.5" fill="currentColor" />
+            </div>
+          </div>
+
+          {/* Badges */}
+          {isLive && (
+            <div className="absolute top-2 left-2 z-10">
+              <LiveBadge variant="live" />
+            </div>
+          )}
+          {isFeatured && !isLive && (
+            <div className="absolute top-2 left-2 z-10">
+              <LiveBadge variant="breaking" />
+            </div>
+          )}
+
+          {/* Duration & Views */}
+          <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between z-10">
+            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm">
+              <Eye className="w-2.5 h-2.5 text-white/80" />
+              <span className="text-[9px] text-white/90 font-medium">{formatCount(views)}</span>
+            </div>
+            <span className="px-1.5 py-0.5 rounded bg-black/60 text-[9px] text-white font-medium">0:60</span>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-3">
+          <div className="flex items-center gap-1.5 mb-2">
+            <CategoryBadge category={category} size="sm" />
+            {location && (
+              <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                <MapPin className="w-2.5 h-2.5" />
+                {location}
+              </span>
+            )}
+          </div>
+
+          <p className="text-[13px] font-semibold text-foreground line-clamp-2 leading-snug mb-2.5">
+            {caption}
+          </p>
+
+          {/* Reporter & Meta */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <Avatar className="w-6 h-6 border border-border">
+                <AvatarImage src={reporter.avatarUrl} />
+                <AvatarFallback className="bg-primary/10 text-primary text-[9px] font-semibold">
+                  {reporter.name.charAt(0)}
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-[11px] text-muted-foreground truncate">{reporter.name}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                <Heart className={cn("w-3 h-3", isLiked && "text-primary fill-primary")} />
+                {formatCount(likes)}
+              </span>
+              <span className="text-[10px] text-muted-foreground">{timeAgo}</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // Grid variant (small horizontal card)
   if (variant === "grid") {
     return (
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         className="news-card group cursor-pointer px-4 py-2.5"
-        onClick={handlePlayClick}
+        onClick={handleCardClick}
       >
         <div className="flex gap-3">
           {/* Thumbnail */}
@@ -166,7 +266,7 @@ export function NewsCard({
       {/* Reporter Header */}
       <div className="flex items-center justify-between px-4 py-2.5">
         <button
-          onClick={onReporterClick}
+          onClick={(e) => { e.stopPropagation(); onReporterClick?.(); }}
           className="flex items-center gap-2.5"
         >
           <Avatar className="w-9 h-9 border-2 border-border">
@@ -192,7 +292,7 @@ export function NewsCard({
 
         <div className="flex items-center gap-2">
           <CategoryBadge category={category} size="sm" />
-          <button className="px-3.5 py-1 bg-primary text-primary-foreground text-xs font-semibold rounded-md hover:bg-primary/90 transition-colors">
+          <button className="px-3.5 py-1 bg-primary text-primary-foreground text-xs font-semibold rounded-full hover:bg-primary/90 transition-colors">
             Follow
           </button>
           <button className="p-1 text-muted-foreground hover:text-foreground transition-colors">
@@ -202,7 +302,7 @@ export function NewsCard({
       </div>
 
       {/* Video / Image with Frame Overlay */}
-      <div className="relative aspect-video bg-muted cursor-pointer" onClick={handlePlayClick}>
+      <div className="relative aspect-video bg-muted cursor-pointer" onClick={handleCardClick}>
         <video
           ref={videoRef}
           src={videoUrl}
@@ -228,14 +328,14 @@ export function NewsCard({
 
         {/* Play/Pause button */}
         {!isPlaying && (
-          <div className="absolute inset-0 flex items-center justify-center z-30">
+          <div className="absolute inset-0 flex items-center justify-center z-30" onClick={handlePlayClick}>
             <div className="w-14 h-14 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/50 transition-colors">
               <Play className="w-7 h-7 text-white ml-0.5" fill="white" />
             </div>
           </div>
         )}
         {isPlaying && (
-          <div className="absolute inset-0 flex items-center justify-center z-30 opacity-0 hover:opacity-100 transition-opacity">
+          <div className="absolute inset-0 flex items-center justify-center z-30 opacity-0 hover:opacity-100 transition-opacity" onClick={handlePlayClick}>
             <div className="w-14 h-14 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
               <Pause className="w-7 h-7 text-white" fill="white" />
             </div>
@@ -272,7 +372,7 @@ export function NewsCard({
       </div>
 
       {/* Caption */}
-      <div className="px-4 pt-3 pb-1.5">
+      <div className="px-4 pt-3 pb-1.5 cursor-pointer" onClick={handleCardClick}>
         <p className="text-[15px] font-semibold text-foreground leading-snug line-clamp-3">
           {caption}
         </p>
@@ -308,7 +408,7 @@ export function NewsCard({
           </button>
 
           <button
-            onClick={(e) => { e.stopPropagation(); onComment?.(); }}
+            onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
             className="flex items-center gap-1.5 group/comment"
           >
             <MessageCircle className="w-[22px] h-[22px] text-muted-foreground group-hover/comment:text-accent transition-colors" />
