@@ -1,24 +1,23 @@
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search, X, ChevronRight } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Input } from "@/components/ui/input";
 import { CategoryTabs, STATE_TABS } from "@/components/news/CategoryTabs";
-import { NewsSection } from "@/components/news/NewsSection";
 import { NewsFeed } from "@/components/news/NewsFeed";
 import { NEWS_CATEGORIES } from "@/lib/constants";
+import { CategoryBadge } from "@/components/ui/CategoryBadge";
 
 export default function ExplorePage() {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeState, setActiveState] = useState("all");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
-  const categoryTabs = [
-    { value: "all", label: "All" },
-    ...NEWS_CATEGORIES.map(c => ({ value: c.value, label: c.label })),
-  ];
-
   const stateFilter = activeState === "all" ? undefined : activeState;
   const categoryFilter = activeCategory === "all" || !activeCategory ? undefined : activeCategory;
+
+  const selectedCategoryLabel = NEWS_CATEGORIES.find(c => c.value === categoryFilter)?.label || "News";
 
   return (
     <AppLayout headerTitle="Explore" showSearch={false}>
@@ -50,41 +49,55 @@ export default function ExplorePage() {
         />
       </div>
 
-      {/* Category Chips */}
-      <div className="bg-card border-b border-border">
-        <CategoryTabs
-          tabs={categoryTabs}
-          activeTab={activeCategory || "all"}
-          onTabChange={(v) => setActiveCategory(v === "all" ? null : v)}
-        />
-      </div>
-
-      {/* Content Sections */}
-      <div className="py-4">
+      {/* Content */}
+      <div className="py-3">
         {categoryFilter ? (
-          <NewsSection title={NEWS_CATEGORIES.find(c => c.value === categoryFilter)?.label || "News"}>
-            <NewsFeed category={categoryFilter} state={stateFilter} variant="grid" />
-          </NewsSection>
+          /* Full category detail view */
+          <div className="px-4">
+            <div className="flex items-center gap-2 mb-4">
+              <button onClick={() => setActiveCategory(null)} className="text-sm text-primary hover:underline">← Back</button>
+              <h2 className="font-headline text-2xl text-foreground">{selectedCategoryLabel}</h2>
+            </div>
+            <NewsFeed category={categoryFilter} state={stateFilter} variant="feed" />
+          </div>
         ) : (
-          <>
-            <NewsSection title="National" onViewMore={() => setActiveCategory("national")}>
-              <NewsFeed category="national" state={stateFilter} variant="grid" limit={5} />
-            </NewsSection>
-
-            <NewsSection title="Viral" onViewMore={() => setActiveCategory("entertainment")}>
-              <NewsFeed category="entertainment" state={stateFilter} variant="grid" limit={5} />
-            </NewsSection>
-
-            <NewsSection title="Sports" onViewMore={() => setActiveCategory("sports")}>
-              <NewsFeed category="sports" state={stateFilter} variant="grid" limit={5} />
-            </NewsSection>
-
-            <NewsSection title="Crime" onViewMore={() => setActiveCategory("crime")}>
-              <NewsFeed category="crime" state={stateFilter} variant="grid" limit={5} />
-            </NewsSection>
-          </>
+          /* Category sections with horizontal scroll */
+          <div className="space-y-6">
+            {NEWS_CATEGORIES.slice(0, 8).map(cat => (
+              <ExploreSection
+                key={cat.value}
+                category={cat.value}
+                label={cat.label}
+                stateFilter={stateFilter}
+                onViewMore={() => setActiveCategory(cat.value)}
+              />
+            ))}
+          </div>
         )}
       </div>
     </AppLayout>
+  );
+}
+
+function ExploreSection({
+  category, label, stateFilter, onViewMore
+}: {
+  category: string; label: string; stateFilter?: string; onViewMore: () => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between px-4 mb-2.5">
+        <h2 className="font-headline text-xl text-foreground tracking-wide">{label}</h2>
+        <button onClick={onViewMore} className="flex items-center gap-0.5 text-primary text-[13px] font-semibold hover:underline">
+          View More <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+      {/* Horizontal scrolling grid: 2 rows of cards */}
+      <div className="overflow-x-auto scrollbar-hide px-4">
+        <div className="grid grid-rows-2 grid-flow-col auto-cols-[260px] md:auto-cols-[280px] gap-2.5 pb-2">
+          <NewsFeed category={category} state={stateFilter} variant="compact" limit={8} layout="horizontal" />
+        </div>
+      </div>
+    </div>
   );
 }

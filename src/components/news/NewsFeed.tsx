@@ -31,11 +31,12 @@ interface NewsFeedProps {
   state?: string;
   reporterId?: string;
   showAds?: boolean;
-  variant?: "feed" | "grid";
+  variant?: "feed" | "grid" | "compact";
   limit?: number;
+  layout?: "vertical" | "horizontal";
 }
 
-export function NewsFeed({ category, state, reporterId, showAds = false, variant = "feed", limit }: NewsFeedProps) {
+export function NewsFeed({ category, state, reporterId, showAds = false, variant = "feed", limit, layout = "vertical" }: NewsFeedProps) {
   const { user, profile } = useAuth();
   const isMobile = useIsMobile();
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -176,6 +177,39 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </button>
       </div>
+    );
+  }
+
+  // Horizontal layout for Explore sections (renders as fragments for CSS grid)
+  if (layout === "horizontal") {
+    return (
+      <>
+        {news.map((item) => (
+          <NewsCard
+            key={item.id}
+            id={item.id}
+            videoUrl={item.video_url}
+            thumbnailUrl={item.thumbnail_url || undefined}
+            caption={item.caption}
+            category={item.category}
+            city={item.city || undefined}
+            state={item.state || undefined}
+            likes={item.likes}
+            views={item.views}
+            createdAt={item.created_at}
+            reporter={{
+              id: item.reporter.id,
+              name: item.reporter.full_name,
+              username: item.reporter.username,
+              avatarUrl: item.reporter.avatar_url || undefined,
+            }}
+            isLiked={likedNews.has(item.id)}
+            isFeatured={item.is_featured || false}
+            onLike={() => handleLike(item.id)}
+            variant="compact"
+          />
+        ))}
+      </>
     );
   }
 

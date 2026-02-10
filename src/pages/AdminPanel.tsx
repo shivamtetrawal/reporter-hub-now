@@ -74,7 +74,9 @@ export default function AdminPanel() {
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [stats, setStats] = useState({
     totalUsers: 0, totalNews: 0, totalRevenue: 0, activeReporters: 0,
-    pendingNews: 0, todaySignups: 0, totalViews: 0, freeUsers: 0, paidUsers: 0
+    pendingNews: 0, todaySignups: 0, totalViews: 0, freeUsers: 0, paidUsers: 0,
+    bureauChiefs: 0, stateBureaus: 0, approvedNews: 0, rejectedNews: 0,
+    totalLikes: 0, totalComments: 0
   });
 
   // Broadcast notification
@@ -88,7 +90,7 @@ export default function AdminPanel() {
   const fetchStats = async () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, paidRes] = await Promise.all([
+    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, paidRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes] = await Promise.all([
       supabase.from("profiles").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }),
       supabase.from("payments").select("amount").eq("status", "completed"),
@@ -97,6 +99,12 @@ export default function AdminPanel() {
       supabase.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", today.toISOString()),
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "free"),
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "paid"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "bureau"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "state_bureau"),
+      supabase.from("news").select("id", { count: "exact", head: true }).eq("status", "approved"),
+      supabase.from("news").select("id", { count: "exact", head: true }).eq("status", "rejected"),
+      supabase.from("news_likes").select("id", { count: "exact", head: true }),
+      supabase.from("comments").select("id", { count: "exact", head: true }),
     ]);
     setStats({
       totalUsers: usersRes.count || 0,
@@ -108,6 +116,12 @@ export default function AdminPanel() {
       totalViews: 0,
       freeUsers: freeRes.count || 0,
       paidUsers: paidRes.count || 0,
+      bureauChiefs: bureauRes.count || 0,
+      stateBureaus: stateBureauRes.count || 0,
+      approvedNews: approvedRes.count || 0,
+      rejectedNews: rejectedRes.count || 0,
+      totalLikes: likesRes.count || 0,
+      totalComments: commentsRes.count || 0,
     });
   };
 
@@ -278,6 +292,7 @@ export default function AdminPanel() {
       paid: "bg-accent/10 text-accent",
       reporter: "bg-primary/10 text-primary",
       bureau: "bg-purple-500/10 text-purple-500",
+      state_bureau: "bg-orange-500/10 text-orange-500",
       admin: "bg-yellow-500/10 text-yellow-500",
     };
     return colors[role] || colors.free;
@@ -313,8 +328,14 @@ export default function AdminPanel() {
                 { label: "Total Content", value: stats.totalNews, icon: Video, color: "text-primary", bg: "bg-primary/10" },
                 { label: "Revenue (₹)", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: "text-news-green", bg: "bg-news-green/10" },
                 { label: "Reporters", value: stats.activeReporters, icon: UserPlus, color: "text-news-orange", bg: "bg-news-orange/10" },
+                { label: "Bureau Chiefs", value: stats.bureauChiefs, icon: Shield, color: "text-news-purple", bg: "bg-news-purple/10" },
+                { label: "State Bureaus", value: stats.stateBureaus, icon: Shield, color: "text-news-orange", bg: "bg-news-orange/10" },
                 { label: "Pending Review", value: stats.pendingNews, icon: Clock, color: "text-news-gold", bg: "bg-news-gold/10" },
+                { label: "Approved News", value: stats.approvedNews, icon: CheckCircle, color: "text-news-green", bg: "bg-news-green/10" },
+                { label: "Rejected News", value: stats.rejectedNews, icon: XCircle, color: "text-destructive", bg: "bg-destructive/10" },
                 { label: "Today Signups", value: stats.todaySignups, icon: TrendingUp, color: "text-news-blue", bg: "bg-news-blue/10" },
+                { label: "Total Likes", value: stats.totalLikes, icon: Heart, color: "text-primary", bg: "bg-primary/10" },
+                { label: "Total Comments", value: stats.totalComments, icon: MessageSquare, color: "text-accent", bg: "bg-accent/10" },
                 { label: "Free Users", value: stats.freeUsers, icon: Users, color: "text-muted-foreground", bg: "bg-muted" },
                 { label: "Paid Users", value: stats.paidUsers, icon: Crown, color: "text-news-purple", bg: "bg-news-purple/10" },
               ].map((stat) => (
@@ -366,13 +387,14 @@ export default function AdminPanel() {
                 <Input placeholder="Search users..." className="pl-10 h-9" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
               </div>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger className="w-28 h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Roles</SelectItem>
                   <SelectItem value="free">Free</SelectItem>
                   <SelectItem value="paid">Paid</SelectItem>
                   <SelectItem value="reporter">Reporter</SelectItem>
                   <SelectItem value="bureau">Bureau</SelectItem>
+                  <SelectItem value="state_bureau">State Bureau</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
@@ -424,12 +446,13 @@ export default function AdminPanel() {
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Select value={u.role} onValueChange={(v) => updateUserRole(u.id, v)}>
-                            <SelectTrigger className="w-20 h-7 text-[10px]"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="w-24 h-7 text-[10px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="free">Free</SelectItem>
                               <SelectItem value="paid">Paid</SelectItem>
                               <SelectItem value="reporter">Reporter</SelectItem>
                               <SelectItem value="bureau">Bureau</SelectItem>
+                              <SelectItem value="state_bureau">State Bureau</SelectItem>
                               <SelectItem value="admin">Admin</SelectItem>
                             </SelectContent>
                           </Select>
@@ -611,6 +634,8 @@ export default function AdminPanel() {
                           <SelectItem value="free">Free Users ({stats.freeUsers})</SelectItem>
                           <SelectItem value="paid">Paid Users ({stats.paidUsers})</SelectItem>
                           <SelectItem value="reporter">Reporters ({stats.activeReporters})</SelectItem>
+                          <SelectItem value="bureau">Bureau Chiefs ({stats.bureauChiefs})</SelectItem>
+                          <SelectItem value="state_bureau">State Bureaus ({stats.stateBureaus})</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

@@ -11,7 +11,7 @@ export interface Profile {
   username: string;
   phone: string | null;
   avatar_url: string | null;
-  role: "free" | "paid" | "reporter" | "bureau" | "admin";
+  role: "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin";
   state: string | null;
   district: string | null;
   category: string | null;
