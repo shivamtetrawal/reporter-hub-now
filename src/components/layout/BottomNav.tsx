@@ -25,6 +25,8 @@ export function BottomNav() {
   const adminItems = [];
   if (profile?.role === "admin") {
     adminItems.push({ icon: Shield, label: "एडमिन", labelEn: "Admin", path: "/admin" });
+  } else if (profile?.role === "state_bureau") {
+    adminItems.push({ icon: Shield, label: "राज्य ब्यूरो", labelEn: "State Bureau", path: "/state-bureau" });
   } else if (profile?.role === "bureau") {
     adminItems.push({ icon: Shield, label: "ब्यूरो", labelEn: "Bureau", path: "/bureau" });
   }

@@ -16,16 +16,25 @@ export default function HomePage() {
   return (
     <AppLayout>
       {/* Breaking News Ticker */}
-      <div className="breaking-banner overflow-hidden">
-        <div className="flex items-center py-1.5 px-4">
-          <LiveBadge variant="breaking" className="mr-3 shrink-0" />
-          <div className="ticker-scroll whitespace-nowrap">
-            <span className="text-xs tracking-wide">
-              BREAKING: Latest updates from across India • Stay informed with MSS Newz •
-              Your trusted source for real-time news coverage
-            </span>
+      <div className="breaking-banner overflow-hidden relative">
+        <div className="flex items-center py-2 px-4 gap-3">
+          <LiveBadge variant="breaking" className="shrink-0 z-10" />
+          <div className="overflow-hidden flex-1 relative">
+            <div className="ticker-scroll flex gap-16 whitespace-nowrap">
+              <span className="text-[11px] tracking-widest font-semibold uppercase">
+                ⚡ BREAKING: Latest updates from across India
+              </span>
+              <span className="text-[11px] tracking-widest font-semibold uppercase">
+                📰 Stay informed with MSS Newz — Your trusted news source
+              </span>
+              <span className="text-[11px] tracking-widest font-semibold uppercase">
+                🔴 Real-time coverage • Download the app now
+              </span>
+            </div>
           </div>
         </div>
+        <div className="absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[hsl(var(--primary))] to-transparent z-[5] pointer-events-none" />
+        <div className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[hsl(var(--primary))] to-transparent z-[5] pointer-events-none" />
       </div>
 
       {/* Category Tabs */}

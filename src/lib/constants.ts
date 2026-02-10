@@ -100,4 +100,4 @@ export const USER_ROLES = [
   { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", price: 1000, period: "year" },
 ] as const;
 
-export type UserRole = "free" | "paid" | "reporter" | "bureau" | "admin";
+export type UserRole = "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin";

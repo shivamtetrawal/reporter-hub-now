@@ -12,6 +12,7 @@ import Profile from "./pages/Profile";
 import Upload from "./pages/Upload";
 import AdminPanel from "./pages/AdminPanel";
 import BureauPanel from "./pages/BureauPanel";
+import StateBureauPanel from "./pages/StateBureauPanel";
 import Settings from "./pages/Settings";
 import NewsDetail from "./pages/NewsDetail";
 import NotFound from "./pages/NotFound";
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="/upload" element={<Upload />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
+            <Route path="/state-bureau" element={<StateBureauPanel />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/news/:id" element={<NewsDetail />} />
             <Route path="*" element={<NotFound />} />
