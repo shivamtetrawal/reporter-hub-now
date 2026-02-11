@@ -96,8 +96,38 @@ export type NewsCategory = typeof NEWS_CATEGORIES[number]["value"];
 
 export const USER_ROLES = [
   { value: "free", label: "Free User", description: "Watch news with ads, explore content", price: 0 },
-  { value: "paid", label: "Paid User", description: "Ad-free experience", price: 30, period: "month" },
+  { value: "paid", label: "Supporter", description: "Ad-free experience, support journalism", price: 360, period: "year" },
   { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", price: 1000, period: "year" },
 ] as const;
 
 export type UserRole = "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin";
+
+// Referral payout structure
+export const REFERRAL_PAYOUTS = {
+  // When a new reporter is referred
+  reporter_signup: {
+    referred_by_reporter: { referrer: 50, bureau: 100, state_bureau: 150 },
+    referred_by_bureau: { referrer: 150, state_bureau: 150 },
+    referred_by_state_bureau: { referrer: 300 },
+  },
+  // When a supporter is created via referral
+  supporter_signup: { referrer: 150 },
+} as const;
+
+// Ad boost pricing
+export const AD_BOOST_PRICE = 560;
+export const AD_BOOST_COMMISSIONS = {
+  reporter_upload: { bureau: 100, state_bureau: 150 },
+  bureau_upload: { uploader: 100, state_bureau: 150 },
+  state_bureau_upload: { uploader: 250 },
+} as const;
+
+// Role display labels
+export const ROLE_LABELS: Record<string, string> = {
+  free: "Free User",
+  paid: "Supporter",
+  reporter: "Reporter",
+  bureau: "Bureau Chief",
+  state_bureau: "State Bureau Chief",
+  admin: "Admin",
+};

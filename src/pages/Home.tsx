@@ -4,7 +4,7 @@ import { NewsFeed } from "@/components/news/NewsFeed";
 import { CategoryTabs, HOME_TABS } from "@/components/news/CategoryTabs";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBadge } from "@/components/ui/LiveBadge";
-import { Flame, TrendingUp } from "lucide-react";
+import { Flame, TrendingUp, MapPin } from "lucide-react";
 
 export default function HomePage() {
   const { profile } = useAuth();
@@ -12,6 +12,10 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState("for_you");
 
   const categoryFilter = activeTab === "for_you" || activeTab === "new" ? undefined : activeTab;
+
+  // All users see their district news on home page
+  const userDistrict = profile?.district || undefined;
+  const userState = profile?.state || undefined;
 
   return (
     <AppLayout>
@@ -37,6 +41,16 @@ export default function HomePage() {
         <div className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[hsl(var(--primary))] to-transparent z-[5] pointer-events-none" />
       </div>
 
+      {/* District Info */}
+      {userDistrict && (
+        <div className="flex items-center gap-1.5 px-4 py-1.5 bg-muted/50 border-b border-border">
+          <MapPin className="w-3 h-3 text-primary" />
+          <span className="text-[11px] text-muted-foreground">
+            Showing news from <span className="font-semibold text-foreground">{userDistrict}</span>{userState ? `, ${userState}` : ""}
+          </span>
+        </div>
+      )}
+
       {/* Category Tabs */}
       <div className="sticky top-[52px] z-30 bg-card/95 backdrop-blur-sm border-b border-border">
         <CategoryTabs
@@ -56,10 +70,12 @@ export default function HomePage() {
         </h2>
       </div>
 
-      {/* News Feed */}
+      {/* News Feed - filtered by user's district */}
       <NewsFeed
         showAds={showAds}
         category={categoryFilter}
+        district={userDistrict}
+        districtOnly={!!userDistrict}
       />
     </AppLayout>
   );

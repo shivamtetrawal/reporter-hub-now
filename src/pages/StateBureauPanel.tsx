@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Shield, CheckCircle, XCircle, Video, Users, Clock,
-  MapPin, Play, UserPlus, Search, RefreshCw, ChevronDown
+  MapPin, Play, UserPlus, Search, RefreshCw, Gift, DollarSign, Megaphone
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ROLE_LABELS } from "@/lib/constants";
 
 interface PendingNews {
   id: string;
@@ -48,6 +49,9 @@ interface StateReporter {
   district: string | null;
   approval_status: string | null;
   created_at: string;
+  referral_code: string | null;
+  total_earnings: number | null;
+  pending_payout: number | null;
 }
 
 export default function StateBureauPanel() {
@@ -62,7 +66,8 @@ export default function StateBureauPanel() {
   const [newsFilter, setNewsFilter] = useState("pending");
   const [stats, setStats] = useState({
     pending: 0, approved: 0, rejected: 0,
-    totalReporters: 0, bureauChiefs: 0, districts: 0
+    totalReporters: 0, bureauChiefs: 0, districts: 0,
+    adBoostNews: 0, totalReferralEarnings: 0
   });
 
   const isStateBureau = profile && ["state_bureau", "admin"].includes(profile.role);
@@ -98,7 +103,7 @@ export default function StateBureauPanel() {
     if (!profile || !userState) return;
     const { data } = await supabase
       .from("profiles")
-      .select("id, full_name, username, avatar_url, role, category, district, approval_status, created_at")
+      .select("id, full_name, username, avatar_url, role, category, district, approval_status, created_at, referral_code, total_earnings, pending_payout")
       .eq("state", userState)
       .in("role", ["reporter", "bureau"] as any[])
       .order("created_at", { ascending: false });
@@ -107,12 +112,13 @@ export default function StateBureauPanel() {
 
   const fetchStats = async () => {
     if (!userState) return;
-    const [pendingRes, approvedRes, rejectedRes, reportersRes, bureauRes] = await Promise.all([
+    const [pendingRes, approvedRes, rejectedRes, reportersRes, bureauRes, adBoostRes] = await Promise.all([
       supabase.from("news").select("id", { count: "exact", head: true }).eq("state", userState).eq("status", "pending"),
       supabase.from("news").select("id", { count: "exact", head: true }).eq("state", userState).eq("status", "approved"),
       supabase.from("news").select("id", { count: "exact", head: true }).eq("state", userState).eq("status", "rejected"),
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("state", userState).eq("role", "reporter"),
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("state", userState).eq("role", "bureau"),
+      supabase.from("news").select("id", { count: "exact", head: true }).eq("state", userState).eq("with_ad", true),
     ]);
 
     const { data: districtData } = await supabase
@@ -129,6 +135,8 @@ export default function StateBureauPanel() {
       totalReporters: reportersRes.count || 0,
       bureauChiefs: bureauRes.count || 0,
       districts: uniqueDistricts.size,
+      adBoostNews: adBoostRes.count || 0,
+      totalReferralEarnings: 0,
     });
   };
 
@@ -180,7 +188,7 @@ export default function StateBureauPanel() {
     }
     const { error } = await supabase.from("profiles").update({ role: newRole as any }).eq("id", reporterId);
     if (error) { toast.error("Failed to update role"); return; }
-    toast.success(`Role updated to ${newRole === "bureau" ? "Bureau Chief" : "Reporter"}`);
+    toast.success(`Role updated to ${ROLE_LABELS[newRole] || newRole}`);
     fetchReporters();
     fetchStats();
   };
@@ -213,14 +221,14 @@ export default function StateBureauPanel() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 mb-6">
+        <div className="grid grid-cols-3 md:grid-cols-4 gap-2.5 mb-6">
           {[
             { label: "Pending", value: stats.pending, color: "text-yellow-500", bg: "bg-yellow-500/10" },
             { label: "Approved", value: stats.approved, color: "text-green-500", bg: "bg-green-500/10" },
-            { label: "Rejected", value: stats.rejected, color: "text-red-500", bg: "bg-red-500/10" },
             { label: "Reporters", value: stats.totalReporters, color: "text-accent", bg: "bg-accent/10" },
             { label: "Bureau Chiefs", value: stats.bureauChiefs, color: "text-primary", bg: "bg-primary/10" },
             { label: "Districts", value: stats.districts, color: "text-muted-foreground", bg: "bg-muted" },
+            { label: "Ad Boost", value: stats.adBoostNews, color: "text-news-gold", bg: "bg-news-gold/10" },
           ].map(stat => (
             <Card key={stat.label} className="border-border">
               <CardContent className="p-3 text-center">
@@ -232,7 +240,7 @@ export default function StateBureauPanel() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3 mb-4">
+          <TabsList className="grid w-full grid-cols-5 mb-4">
             <TabsTrigger value="pending" className="text-xs">
               <Video className="w-3.5 h-3.5 mr-1" />News
               {stats.pending > 0 && (
@@ -244,6 +252,12 @@ export default function StateBureauPanel() {
             </TabsTrigger>
             <TabsTrigger value="appoint" className="text-xs">
               <UserPlus className="w-3.5 h-3.5 mr-1" />Manage
+            </TabsTrigger>
+            <TabsTrigger value="referrals" className="text-xs">
+              <Gift className="w-3.5 h-3.5 mr-1" />Referrals
+            </TabsTrigger>
+            <TabsTrigger value="adboost" className="text-xs">
+              <Megaphone className="w-3.5 h-3.5 mr-1" />Ads
             </TabsTrigger>
           </TabsList>
 
@@ -282,10 +296,15 @@ export default function StateBureauPanel() {
                               <Play className="w-6 h-6 text-white ml-0.5" fill="white" />
                             </div>
                           </div>
-                          <div className={cn("absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold",
-                            news.status === "approved" ? "bg-green-500 text-white" : news.status === "rejected" ? "bg-red-500 text-white" : "bg-yellow-500 text-black"
-                          )}>
-                            {(news.status || "pending").toUpperCase()}
+                          <div className="absolute top-2 right-2 flex gap-1">
+                            {news.with_ad && (
+                              <span className="px-2 py-0.5 bg-yellow-500 text-black rounded text-[10px] font-bold">AD ₹560</span>
+                            )}
+                            <span className={cn("px-2 py-0.5 rounded text-[10px] font-bold",
+                              news.status === "approved" ? "bg-green-500 text-white" : news.status === "rejected" ? "bg-red-500 text-white" : "bg-yellow-500 text-black"
+                            )}>
+                              {(news.status || "pending").toUpperCase()}
+                            </span>
                           </div>
                         </div>
                         <CardContent className="p-4">
@@ -298,9 +317,11 @@ export default function StateBureauPanel() {
                               <p className="text-sm font-medium truncate">{news.reporter?.full_name}</p>
                               <p className="text-[10px] text-muted-foreground">@{news.reporter?.username} • {news.reporter?.district || "N/A"}</p>
                             </div>
-                            <span className="text-[10px] text-muted-foreground capitalize shrink-0">{news.category}</span>
                           </div>
                           <p className="text-sm font-medium mb-2 line-clamp-2">{news.caption}</p>
+                          {news.with_ad && (
+                            <p className="text-[10px] text-primary mb-2">💰 You earn ₹150 commission on this ad boost</p>
+                          )}
                           <p className="text-xs text-muted-foreground mb-3">
                             {[news.city, news.state].filter(Boolean).join(", ")} • {new Date(news.created_at).toLocaleDateString()}
                           </p>
@@ -350,10 +371,8 @@ export default function StateBureauPanel() {
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium",
                           r.role === "bureau" ? "bg-purple-500/10 text-purple-500" : "bg-primary/10 text-primary"
-                        )}>{r.role === "bureau" ? "Bureau Chief" : "Reporter"}</span>
-                        <span className={cn("text-[9px]",
-                          r.approval_status === "approved" ? "text-green-500" : r.approval_status === "pending" ? "text-yellow-500" : "text-red-500"
-                        )}>{r.approval_status}</span>
+                        )}>{ROLE_LABELS[r.role] || r.role}</span>
+                        <span className="text-[9px] text-muted-foreground">₹{r.total_earnings || 0} earned</span>
                       </div>
                     </div>
                   </CardContent>
@@ -411,6 +430,88 @@ export default function StateBureauPanel() {
                   <UserPlus className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                   <p className="text-sm text-muted-foreground">No reporters in {userState} yet.</p>
                 </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Referrals Tab */}
+          <TabsContent value="referrals">
+            <div className="space-y-3">
+              <div className="p-4 rounded-xl bg-muted/50 border border-border mb-4">
+                <h3 className="font-headline text-lg mb-1 flex items-center gap-2">
+                  <Gift className="w-5 h-5 text-primary" /> State Referrals
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  You earn ₹150 auto-commission on all reporter referrals in your state.
+                  Direct referrals earn ₹300 per reporter. Supporter referrals earn ₹150.
+                </p>
+              </div>
+
+              {reporters.filter(r => r.referral_code).map((r) => (
+                <Card key={r.id} className="border-border">
+                  <CardContent className="p-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={r.avatar_url || undefined} />
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs">{r.full_name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{r.full_name}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono">{r.referral_code} • {r.district || "N/A"}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-primary">₹{r.total_earnings || 0}</p>
+                        <p className="text-[10px] text-muted-foreground">pending: ₹{r.pending_payout || 0}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Ad Boost Tab */}
+          <TabsContent value="adboost">
+            <div className="space-y-3">
+              <div className="p-4 rounded-xl bg-muted/50 border border-border mb-4">
+                <h3 className="font-headline text-lg mb-1 flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-news-gold" /> State Ad Boost News
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  You earn ₹150 on each ad-boosted video (₹560) uploaded by reporters in your state.
+                  When you upload with ad boost, you earn ₹250. When Bureau Chiefs upload, you earn ₹150.
+                </p>
+                <div className="mt-2 p-2 rounded-lg bg-news-gold/10 border border-news-gold/20">
+                  <p className="text-xs font-medium text-news-gold">{stats.adBoostNews} ad-boosted videos in {userState}</p>
+                </div>
+              </div>
+
+              {pendingNews.filter(n => n.with_ad).length === 0 ? (
+                <div className="text-center py-12">
+                  <Megaphone className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">No ad-boosted news in current view.</p>
+                </div>
+              ) : (
+                pendingNews.filter(n => n.with_ad).map((news) => (
+                  <Card key={news.id} className="border-border">
+                    <CardContent className="p-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="w-8 h-8">
+                          <AvatarImage src={news.reporter?.avatar_url || undefined} />
+                          <AvatarFallback className="text-xs bg-primary/10 text-primary">{news.reporter?.full_name?.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{news.caption}</p>
+                          <p className="text-[10px] text-muted-foreground">@{news.reporter?.username} • {news.reporter?.district} • {new Date(news.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-bold text-news-gold">₹560</p>
+                          <p className="text-[10px] text-primary">+₹150</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
               )}
             </div>
           </TabsContent>

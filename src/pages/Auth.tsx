@@ -36,6 +36,9 @@ export default function AuthPage() {
 
   const districts = state ? DISTRICTS_BY_STATE[state] || [] : [];
 
+  // All user types need state & district for district-based home feed
+  const showLocationFields = true;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -49,9 +52,14 @@ export default function AuthPage() {
           toast.error("Please fill in all required fields");
           return;
         }
+
+        if (!state || !district) {
+          toast.error("Please select your state and district");
+          return;
+        }
         
-        if (selectedRole === "reporter" && (!state || !district || !category)) {
-          toast.error("Reporters must select state, district, and category");
+        if (selectedRole === "reporter" && !category) {
+          toast.error("Reporters must select a news category");
           return;
         }
 
@@ -68,8 +76,6 @@ export default function AuthPage() {
           referralCode,
         });
 
-        // For paid/reporter, would redirect to payment
-        // For now, redirect to home
         if (selectedRole === "free") {
           navigate("/");
         } else {
@@ -213,11 +219,11 @@ export default function AuthPage() {
                       </div>
                     </div>
 
-                    {/* State & District (for reporters) */}
-                    {(selectedRole === "reporter" || selectedRole === "paid") && (
+                    {/* State & District - required for all users */}
+                    {showLocationFields && (
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
-                          <Label>State</Label>
+                          <Label>State *</Label>
                           <Select value={state} onValueChange={(v) => { setState(v); setDistrict(""); }}>
                             <SelectTrigger>
                               <SelectValue placeholder="Select state" />
@@ -230,7 +236,7 @@ export default function AuthPage() {
                           </Select>
                         </div>
                         <div className="space-y-2">
-                          <Label>District</Label>
+                          <Label>District *</Label>
                           <Select value={district} onValueChange={setDistrict} disabled={!state}>
                             <SelectTrigger>
                               <SelectValue placeholder="Select district" />
@@ -265,8 +271,8 @@ export default function AuthPage() {
                       </div>
                     )}
 
-                    {/* Referral Code */}
-                    {selectedRole === "reporter" && (
+                    {/* Referral Code - for reporter and supporter signups */}
+                    {(selectedRole === "reporter" || selectedRole === "paid") && (
                       <div className="space-y-2">
                         <Label htmlFor="referral">Referral Code (Optional)</Label>
                         <div className="relative">
@@ -279,6 +285,11 @@ export default function AuthPage() {
                             onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
                           />
                         </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          {selectedRole === "reporter"
+                            ? "Enter a referral code from an existing reporter, bureau chief, or state bureau chief"
+                            : "Enter a referral code to support a reporter"}
+                        </p>
                       </div>
                     )}
                   </motion.div>

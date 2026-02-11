@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Shield, CheckCircle, XCircle, Video, Users, Clock,
-  MapPin, Play
+  MapPin, Play, Gift, DollarSign, Megaphone
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ROLE_LABELS } from "@/lib/constants";
 
 interface PendingNews {
   id: string;
@@ -42,6 +43,9 @@ interface DistrictReporter {
   category: string | null;
   approval_status: string | null;
   created_at: string;
+  referral_code: string | null;
+  total_earnings: number | null;
+  pending_payout: number | null;
 }
 
 export default function BureauPanel() {
@@ -51,8 +55,9 @@ export default function BureauPanel() {
   const [activeTab, setActiveTab] = useState("pending");
   const [pendingNews, setPendingNews] = useState<PendingNews[]>([]);
   const [reporters, setReporters] = useState<DistrictReporter[]>([]);
+  const [adNews, setAdNews] = useState<PendingNews[]>([]);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ pending: 0, approved: 0, reporters: 0 });
+  const [stats, setStats] = useState({ pending: 0, approved: 0, reporters: 0, adBoostNews: 0, referralEarnings: 0 });
 
   const isBureau = profile && ["bureau", "admin"].includes(profile.role);
 
@@ -82,13 +87,33 @@ export default function BureauPanel() {
     setLoading(false);
   };
 
+  const fetchAdNews = async () => {
+    if (!profile) return;
+    const district = profile.district || profile.state;
+    if (!district) return;
+    const { data } = await supabase
+      .from("news")
+      .select(`
+        id, caption, category, city, state, video_url, thumbnail_url, created_at, with_ad,
+        reporter:profiles!news_reporter_id_fkey(id, full_name, username, avatar_url, category)
+      `)
+      .eq("with_ad", true)
+      .order("created_at", { ascending: false });
+    const formatted = (data || []).map(item => ({
+      ...item,
+      reporter: Array.isArray(item.reporter) ? item.reporter[0] : item.reporter,
+    }));
+    setAdNews(formatted as any[]);
+    setStats(prev => ({ ...prev, adBoostNews: formatted.length }));
+  };
+
   const fetchReporters = async () => {
     if (!profile) return;
     const district = profile.district || profile.state;
     if (!district) return;
     const { data } = await supabase
       .from("profiles")
-      .select("id, full_name, username, avatar_url, category, approval_status, created_at")
+      .select("id, full_name, username, avatar_url, category, approval_status, created_at, referral_code, total_earnings, pending_payout")
       .eq("role", "reporter")
       .eq("district", district)
       .order("created_at", { ascending: false });
@@ -100,6 +125,7 @@ export default function BureauPanel() {
     if (isBureau) {
       fetchPendingNews();
       fetchReporters();
+      fetchAdNews();
     }
   }, [isBureau, profile?.id]);
 
@@ -170,9 +196,9 @@ export default function BureauPanel() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsList className="grid w-full grid-cols-4 mb-4">
             <TabsTrigger value="pending">
-              <Video className="w-4 h-4 mr-1.5" />Pending
+              <Video className="w-4 h-4 mr-1.5" />News
               {pendingNews.length > 0 && (
                 <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px]">
                   {pendingNews.length}
@@ -180,7 +206,13 @@ export default function BureauPanel() {
               )}
             </TabsTrigger>
             <TabsTrigger value="reporters">
-              <Users className="w-4 h-4 mr-1.5" />Reporters
+              <Users className="w-4 h-4 mr-1.5" />Team
+            </TabsTrigger>
+            <TabsTrigger value="referrals">
+              <Gift className="w-4 h-4 mr-1.5" />Referrals
+            </TabsTrigger>
+            <TabsTrigger value="adboost">
+              <Megaphone className="w-4 h-4 mr-1.5" />Ads
             </TabsTrigger>
           </TabsList>
 
@@ -205,7 +237,7 @@ export default function BureauPanel() {
                           </div>
                           {news.with_ad && (
                             <div className="absolute top-2 right-2 px-2 py-0.5 bg-yellow-500 text-black rounded text-[10px] font-bold">
-                              AD BOOST
+                              AD BOOST ₹560
                             </div>
                           )}
                         </div>
@@ -222,6 +254,9 @@ export default function BureauPanel() {
                             <span className="ml-auto text-xs text-muted-foreground capitalize">{news.category}</span>
                           </div>
                           <p className="text-sm font-medium mb-2">{news.caption}</p>
+                          {news.with_ad && (
+                            <p className="text-[10px] text-primary mb-2">💰 You earn ₹100 commission on this ad boost</p>
+                          )}
                           <p className="text-xs text-muted-foreground mb-4">
                             {[news.city, news.state].filter(Boolean).join(", ")} • {new Date(news.created_at).toLocaleDateString()}
                           </p>
@@ -276,6 +311,91 @@ export default function BureauPanel() {
                 ))}
               </div>
             )}
+          </TabsContent>
+
+          {/* Referrals Tab */}
+          <TabsContent value="referrals">
+            <div className="space-y-3">
+              <div className="p-4 rounded-xl bg-muted/50 border border-border mb-4">
+                <h3 className="font-headline text-lg mb-1 flex items-center gap-2">
+                  <Gift className="w-5 h-5 text-primary" /> District Referrals
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  You earn ₹100 auto-commission when reporters in your district refer new reporters.
+                  You earn ₹150 when a referred user becomes a Supporter.
+                </p>
+              </div>
+
+              {reporters.filter(r => r.referral_code).map((r) => (
+                <Card key={r.id} className="border-border">
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={r.avatar_url || undefined} />
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs">{r.full_name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{r.full_name}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono">{r.referral_code}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-primary">₹{r.total_earnings || 0}</p>
+                        <p className="text-[10px] text-muted-foreground">earned</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+              {reporters.filter(r => r.referral_code).length === 0 && (
+                <div className="text-center py-12">
+                  <Gift className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">No referral activity yet.</p>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Ad Boost Tab */}
+          <TabsContent value="adboost">
+            <div className="space-y-3">
+              <div className="p-4 rounded-xl bg-muted/50 border border-border mb-4">
+                <h3 className="font-headline text-lg mb-1 flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-news-gold" /> Ad Boost News
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  You earn ₹100 on each ad-boosted video (₹560) uploaded by your district reporters.
+                  When you upload with ad boost, you also earn ₹100.
+                </p>
+              </div>
+
+              {adNews.length === 0 ? (
+                <div className="text-center py-12">
+                  <Megaphone className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">No ad-boosted news yet.</p>
+                </div>
+              ) : (
+                adNews.map((news) => (
+                  <Card key={news.id} className="border-border">
+                    <CardContent className="p-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="w-8 h-8">
+                          <AvatarImage src={news.reporter?.avatar_url || undefined} />
+                          <AvatarFallback className="text-xs bg-primary/10 text-primary">{news.reporter?.full_name?.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{news.caption}</p>
+                          <p className="text-[10px] text-muted-foreground">@{news.reporter?.username} • {new Date(news.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-bold text-news-gold">₹560</p>
+                          <p className="text-[10px] text-primary">+₹100</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </div>

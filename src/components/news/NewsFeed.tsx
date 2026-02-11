@@ -29,14 +29,16 @@ interface NewsItem {
 interface NewsFeedProps {
   category?: string;
   state?: string;
+  district?: string;
   reporterId?: string;
   showAds?: boolean;
   variant?: "feed" | "grid" | "compact";
   limit?: number;
   layout?: "vertical" | "horizontal";
+  districtOnly?: boolean;
 }
 
-export function NewsFeed({ category, state, reporterId, showAds = false, variant = "feed", limit, layout = "vertical" }: NewsFeedProps) {
+export function NewsFeed({ category, state, district, reporterId, showAds = false, variant = "feed", limit, layout = "vertical", districtOnly = false }: NewsFeedProps) {
   const { user, profile } = useAuth();
   const isMobile = useIsMobile();
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -85,6 +87,11 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
       if (category) query = query.eq("category", category as any);
       if (state) query = query.eq("state", state);
       if (reporterId) query = query.eq("reporter_id", reporterId);
+      
+      // District-based filtering for home feed
+      if (districtOnly && district) {
+        query = query.eq("city", district);
+      }
 
       const { data, error } = await query;
       if (error) throw error;
@@ -107,7 +114,7 @@ export function NewsFeed({ category, state, reporterId, showAds = false, variant
     } finally {
       setLoading(false);
     }
-  }, [category, state, reporterId, ITEMS_PER_PAGE, limit]);
+  }, [category, state, district, reporterId, ITEMS_PER_PAGE, limit, districtOnly]);
 
   useEffect(() => {
     fetchNews(0);
