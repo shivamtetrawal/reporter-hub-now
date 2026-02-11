@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
-import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/constants";
+import { INDIAN_STATES, DISTRICTS_BY_STATE, AD_BOOST_PRICE, AD_BOOST_COMMISSIONS } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -41,20 +41,18 @@ export default function UploadPage() {
   const [uploading, setUploading] = useState(false);
 
   // Check if user can upload
-  const canUpload = profile && ["reporter", "bureau", "admin"].includes(profile.role);
+  const canUpload = profile && ["reporter", "bureau", "state_bureau", "admin"].includes(profile.role);
   const isPendingApproval = profile?.approval_status === "pending";
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith("video/")) {
       toast.error("Please select a video file");
       return;
     }
 
-    // Validate file size (max 100MB)
     if (file.size > 100 * 1024 * 1024) {
       toast.error("Video must be less than 100MB");
       return;
@@ -75,6 +73,19 @@ export default function UploadPage() {
     }
   };
 
+  // Get ad boost commission info based on role
+  const getAdBoostInfo = () => {
+    if (!profile) return null;
+    if (profile.role === "reporter") {
+      return `Bureau Chief gets ₹100, State Bureau Chief gets ₹150`;
+    } else if (profile.role === "bureau") {
+      return `You earn ₹100, State Bureau Chief gets ₹150`;
+    } else if (profile.role === "state_bureau") {
+      return `You earn ₹250`;
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -91,7 +102,6 @@ export default function UploadPage() {
     setUploading(true);
 
     try {
-      // Upload video to storage
       const fileExt = videoFile.name.split(".").pop();
       const fileName = `${user.id}/${Date.now()}.${fileExt}`;
 
@@ -104,12 +114,10 @@ export default function UploadPage() {
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
       const { data: urlData } = supabase.storage
         .from("news-videos")
         .getPublicUrl(fileName);
 
-      // Create news entry
       const insertData = {
         reporter_id: user.id,
         video_url: urlData.publicUrl,
@@ -327,9 +335,14 @@ export default function UploadPage() {
                     <p className="text-xs text-muted-foreground">
                       Priority placement + Featured badge
                     </p>
+                    {getAdBoostInfo() && (
+                      <p className="text-[10px] text-primary mt-0.5">
+                        {getAdBoostInfo()}
+                      </p>
+                    )}
                   </div>
                 </div>
-                <span className="text-sm font-bold text-primary">₹300</span>
+                <span className="text-sm font-bold text-primary">₹{AD_BOOST_PRICE}</span>
               </Label>
             </RadioGroup>
           </CardContent>
@@ -355,7 +368,7 @@ export default function UploadPage() {
               Uploading...
             </>
           ) : withAd === "with" ? (
-            "Continue to Payment (₹300)"
+            `Continue to Payment (₹${AD_BOOST_PRICE})`
           ) : (
             "Submit for Review"
           )}

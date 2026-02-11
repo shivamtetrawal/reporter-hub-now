@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { NewsFeed } from "@/components/news/NewsFeed";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+import { ROLE_LABELS, REFERRAL_PAYOUTS } from "@/lib/constants";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -72,13 +73,15 @@ export default function ProfilePage() {
     );
   }
 
-  const isReporter = ["reporter", "bureau", "admin"].includes(profile.role);
+  const isReporter = ["reporter", "bureau", "state_bureau", "admin"].includes(profile.role);
+  const hasReferral = ["reporter", "bureau", "state_bureau", "admin"].includes(profile.role);
 
   const roleConfig: Record<string, { gradient: string; label: string; icon: React.ElementType }> = {
     free: { gradient: "from-muted to-muted", label: "Free User", icon: Users },
-    paid: { gradient: "from-accent to-news-purple", label: "Premium", icon: Crown },
+    paid: { gradient: "from-accent to-news-purple", label: "Supporter", icon: Crown },
     reporter: { gradient: "from-primary to-news-orange", label: "Reporter", icon: Video },
     bureau: { gradient: "from-news-purple to-accent", label: "Bureau Chief", icon: Shield },
+    state_bureau: { gradient: "from-news-orange to-news-gold", label: "State Bureau Chief", icon: Shield },
     admin: { gradient: "from-news-gold to-news-orange", label: "Admin", icon: Star },
   };
 
@@ -88,9 +91,24 @@ export default function ProfilePage() {
     ? formatDistanceToNow(new Date(profile.created_at), { addSuffix: true })
     : "recently";
 
-  // Monthly quota progress for reporters
   const adVideosMonth = (profile as any).ad_videos_month || 0;
   const quotaProgress = Math.min((adVideosMonth / 30) * 100, 100);
+
+  // Referral earnings description
+  const getReferralDescription = () => {
+    switch (profile.role) {
+      case "reporter":
+        return "Earn ₹50 per reporter referral, ₹150 per supporter referral";
+      case "bureau":
+        return "Earn ₹150 per reporter referral, ₹100 auto-commission on district referrals, ₹150 per supporter referral";
+      case "state_bureau":
+        return "Earn ₹300 per reporter referral, ₹150 auto-commission on state referrals, ₹150 per supporter referral";
+      case "admin":
+        return "View and manage all referral payouts";
+      default:
+        return "";
+    }
+  };
 
   return (
     <AppLayout headerTitle="Profile" showSearch={false}>
@@ -185,7 +203,7 @@ export default function ProfilePage() {
           >
             <h2 className="font-headline text-lg mb-3 flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-news-gold" />
-              Reporter Dashboard
+              {ROLE_LABELS[profile.role] || "Reporter"} Dashboard
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <Card className="border-border bg-card">
@@ -218,21 +236,23 @@ export default function ProfilePage() {
             </div>
 
             {/* Monthly Quota */}
-            <Card className="border-border bg-card mt-3">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">Monthly Ad Quota</span>
-                  <span className="text-xs text-muted-foreground">{adVideosMonth}/30 videos</span>
-                </div>
-                <Progress value={quotaProgress} className="h-2" />
-                <p className="text-[10px] text-muted-foreground mt-1.5">
-                  Upload 30 "with ad" videos per month to maintain upload rights
-                </p>
-              </CardContent>
-            </Card>
+            {profile.role === "reporter" && (
+              <Card className="border-border bg-card mt-3">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">Monthly Ad Quota</span>
+                    <span className="text-xs text-muted-foreground">{adVideosMonth}/30 videos</span>
+                  </div>
+                  <Progress value={quotaProgress} className="h-2" />
+                  <p className="text-[10px] text-muted-foreground mt-1.5">
+                    Upload 30 "with ad" videos per month to maintain upload rights
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
-            {/* Referral Code */}
-            {profile.referral_code && (
+            {/* Referral Code - only for reporter, bureau, state_bureau, admin */}
+            {hasReferral && profile.referral_code && (
               <Card className="border-border bg-card mt-3">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
@@ -250,7 +270,7 @@ export default function ProfilePage() {
                     </Button>
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-2">
-                    Earn ₹300 for every reporter who joins with your code
+                    {getReferralDescription()}
                   </p>
                 </CardContent>
               </Card>
@@ -270,8 +290,8 @@ export default function ProfilePage() {
               <div className="flex items-center gap-3">
                 <Crown className="w-5 h-5 text-white" />
                 <div className="text-left">
-                  <span className="font-semibold text-white text-sm">Upgrade to Premium</span>
-                  <p className="text-[10px] text-white/70">Ad-free experience for ₹30/month</p>
+                  <span className="font-semibold text-white text-sm">Upgrade to Supporter</span>
+                  <p className="text-[10px] text-white/70">Ad-free experience for ₹360/year</p>
                 </div>
               </div>
               <ChevronRight className="w-5 h-5 text-white/70" />
@@ -288,6 +308,21 @@ export default function ProfilePage() {
                   <Shield className="w-4.5 h-4.5 text-news-gold" />
                 </div>
                 <span className="font-medium text-sm">Admin Panel</span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
+          )}
+
+          {profile.role === "state_bureau" && (
+            <button
+              onClick={() => navigate("/state-bureau")}
+              className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-news-orange/15 flex items-center justify-center">
+                  <Shield className="w-4.5 h-4.5 text-news-orange" />
+                </div>
+                <span className="font-medium text-sm">State Bureau Panel</span>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>

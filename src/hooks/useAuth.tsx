@@ -154,8 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.error("Profile update error:", profileError);
         }
 
-        // Handle referral
-        if (data.referralCode && data.role === "reporter") {
+        // Handle referral - for both reporters and supporters
+        if (data.referralCode && (data.role === "reporter" || data.role === "paid")) {
           const { data: referrer } = await supabase
             .from("profiles")
             .select("id")
