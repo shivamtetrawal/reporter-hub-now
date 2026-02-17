@@ -197,7 +197,7 @@ export default function UploadPage() {
                 <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <p className="font-medium mb-1">Upload Video</p>
                 <p className="text-sm text-muted-foreground">
-                  MP4, WebM • Max 60 seconds • Max 100MB
+                  MP4, WebM • No time limit • Max 100MB
                 </p>
               </motion.div>
             ) : (

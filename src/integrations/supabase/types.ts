@@ -422,6 +422,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_views: { Args: { news_id: string }; Returns: undefined }
       is_bureau_for_district: {
         Args: { _district: string; _user_id: string }
         Returns: boolean
@@ -449,6 +450,21 @@ export type Database = {
         | "education"
         | "environment"
         | "local"
+        | "food"
+        | "shops"
+        | "political"
+        | "adhyatm"
+        | "riktiyan"
+        | "tour_and_travels"
+        | "online_services"
+        | "motivation"
+        | "bhakti"
+        | "yatra"
+        | "dharm"
+        | "lok_sanskriti"
+        | "art"
+        | "comedy"
+        | "science"
       payment_type:
         | "subscription_paid"
         | "subscription_reporter"
@@ -597,6 +613,21 @@ export const Constants = {
         "education",
         "environment",
         "local",
+        "food",
+        "shops",
+        "political",
+        "adhyatm",
+        "riktiyan",
+        "tour_and_travels",
+        "online_services",
+        "motivation",
+        "bhakti",
+        "yatra",
+        "dharm",
+        "lok_sanskriti",
+        "art",
+        "comedy",
+        "science",
       ],
       payment_type: [
         "subscription_paid",

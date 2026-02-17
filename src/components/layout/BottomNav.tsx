@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 const navItems = [
   { icon: Home, label: "होम", labelEn: "Home", path: "/" },
   { icon: Search, label: "डिस्कवर", labelEn: "Explore", path: "/explore" },
-  { icon: PlusCircle, label: "बनाएं", labelEn: "Create", path: "/upload", roles: ["reporter", "bureau", "admin"] },
+  { icon: PlusCircle, label: "बनाएं", labelEn: "Create", path: "/upload", roles: ["reporter", "bureau", "state_bureau", "admin"] },
   { icon: Bell, label: "नोटिफिकेशन", labelEn: "Alerts", path: "/notifications" },
   { icon: User, label: "प्रोफ़ाइल", labelEn: "Profile", path: "/profile" },
 ];

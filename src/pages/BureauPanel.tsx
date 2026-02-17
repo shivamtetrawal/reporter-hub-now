@@ -64,7 +64,8 @@ export default function BureauPanel() {
   const fetchPendingNews = async () => {
     if (!profile) return;
     setLoading(true);
-    const { data } = await supabase
+    const district = profile.district;
+    let query = supabase
       .from("news")
       .select(`
         id, caption, category, city, state, video_url, thumbnail_url, created_at, with_ad,
@@ -72,6 +73,13 @@ export default function BureauPanel() {
       `)
       .eq("status", "pending")
       .order("created_at", { ascending: false });
+
+    // Bureau chiefs only see their district's news
+    if (profile.role === "bureau" && district) {
+      query = query.eq("city", district);
+    }
+
+    const { data } = await query;
 
     const formatted = (data || []).map(item => ({
       ...item,
