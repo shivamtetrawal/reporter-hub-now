@@ -92,7 +92,7 @@ export default function ProfilePage() {
     : "recently";
 
   const adVideosMonth = (profile as any).ad_videos_month || 0;
-  const quotaProgress = Math.min((adVideosMonth / 30) * 100, 100);
+  const quotaProgress = Math.min((adVideosMonth / 10) * 100, 100);
 
   // Referral earnings description
   const getReferralDescription = () => {
@@ -241,11 +241,11 @@ export default function ProfilePage() {
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium">Monthly Ad Quota</span>
-                    <span className="text-xs text-muted-foreground">{adVideosMonth}/30 videos</span>
+                    <span className="text-xs text-muted-foreground">{adVideosMonth}/10 videos</span>
                   </div>
                   <Progress value={quotaProgress} className="h-2" />
                   <p className="text-[10px] text-muted-foreground mt-1.5">
-                    Upload 30 "with ad" videos per month to maintain upload rights
+                    Upload up to 10 paid boost videos per month
                   </p>
                 </CardContent>
               </Card>

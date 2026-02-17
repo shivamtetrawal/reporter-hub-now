@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { ROLE_LABELS } from "@/lib/constants";
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 interface UserProfile {
   id: string;
@@ -62,6 +63,11 @@ interface Payment {
   user: { full_name: string; username: string } | null;
 }
 
+const CHART_COLORS = [
+  "hsl(var(--primary))", "hsl(var(--accent))", "hsl(270, 70%, 50%)",
+  "hsl(var(--news-orange))", "hsl(var(--news-gold))", "hsl(var(--news-green))"
+];
+
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -89,6 +95,9 @@ export default function AdminPanel() {
   const [broadcastTarget, setBroadcastTarget] = useState("all");
   const [sending, setSending] = useState(false);
 
+  // Reward tracking
+  const [topReporters, setTopReporters] = useState<{ name: string; likes: number; payout: number }[]>([]);
+
   const isAdmin = profile?.role === "admin";
 
   const fetchStats = async () => {
@@ -112,7 +121,6 @@ export default function AdminPanel() {
       supabase.from("news").select("id", { count: "exact", head: true }).eq("with_ad", true),
     ]);
 
-    // Fetch pending payouts
     const { data: payoutData } = await supabase.from("profiles").select("pending_payout").gt("pending_payout", 0);
     const totalPending = (payoutData || []).reduce((sum, p) => sum + Number(p.pending_payout || 0), 0);
 
@@ -135,6 +143,22 @@ export default function AdminPanel() {
       adBoostNews: adBoostRes.count || 0,
       totalPendingPayouts: totalPending,
     });
+  };
+
+  const fetchTopReporters = async () => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name, total_earnings, pending_payout")
+      .in("role", ["reporter", "bureau", "state_bureau"] as any[])
+      .order("pending_payout", { ascending: false })
+      .limit(10);
+    setTopReporters(
+      (data || []).map(r => ({
+        name: r.full_name.length > 12 ? r.full_name.slice(0, 12) + "…" : r.full_name,
+        likes: Number(r.total_earnings || 0),
+        payout: Number(r.pending_payout || 0),
+      }))
+    );
   };
 
   const fetchUsers = async () => {
@@ -184,6 +208,7 @@ export default function AdminPanel() {
     if (isAdmin) {
       fetchStats();
       fetchPayments();
+      fetchTopReporters();
     }
   }, [isAdmin]);
 
@@ -279,19 +304,16 @@ export default function AdminPanel() {
         const { data } = await supabase.from("profiles").select("id").eq("role", broadcastTarget as any);
         targetUsers = (data || []).map(u => u.id);
       }
-
       const notifications = targetUsers.map(uid => ({
         user_id: uid,
         title: broadcastTitle,
         message: broadcastMessage,
         type: "broadcast",
       }));
-
       for (let i = 0; i < notifications.length; i += 100) {
         const batch = notifications.slice(i, i + 100);
         await supabase.from("notifications").insert(batch);
       }
-
       toast.success(`Broadcast sent to ${targetUsers.length} users`);
       setBroadcastTitle("");
       setBroadcastMessage("");
@@ -330,6 +352,28 @@ export default function AdminPanel() {
     URL.revokeObjectURL(url);
   };
 
+  // Chart data
+  const userDistributionData = [
+    { name: "Free", value: stats.freeUsers },
+    { name: "Supporter", value: stats.supporters },
+    { name: "Reporter", value: stats.activeReporters },
+    { name: "Bureau", value: stats.bureauChiefs },
+    { name: "State Bureau", value: stats.stateBureaus },
+  ].filter(d => d.value > 0);
+
+  const newsStatusData = [
+    { name: "Approved", value: stats.approvedNews },
+    { name: "Pending", value: stats.pendingNews },
+    { name: "Rejected", value: stats.rejectedNews },
+  ].filter(d => d.value > 0);
+
+  const revenueByType = payments.reduce((acc, p) => {
+    const type = p.payment_type.replace(/_/g, " ");
+    acc[type] = (acc[type] || 0) + Number(p.amount);
+    return acc;
+  }, {} as Record<string, number>);
+  const revenueChartData = Object.entries(revenueByType).map(([name, value]) => ({ name, value }));
+
   return (
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
@@ -343,26 +387,19 @@ export default function AdminPanel() {
             <TabsTrigger value="broadcast" className="text-xs"><Send className="w-3.5 h-3.5 mr-1" />Broadcast</TabsTrigger>
           </TabsList>
 
-          {/* Overview Tab */}
+          {/* Overview Tab with Charts */}
           <TabsContent value="overview">
+            {/* Quick Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
               {[
                 { label: "Total Users", value: stats.totalUsers, icon: Users, color: "text-accent", bg: "bg-accent/10" },
                 { label: "Total Content", value: stats.totalNews, icon: Video, color: "text-primary", bg: "bg-primary/10" },
-                { label: "Revenue (₹)", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: "text-news-green", bg: "bg-news-green/10" },
-                { label: "Reporters", value: stats.activeReporters, icon: UserPlus, color: "text-news-orange", bg: "bg-news-orange/10" },
-                { label: "Bureau Chiefs", value: stats.bureauChiefs, icon: Shield, color: "text-news-purple", bg: "bg-news-purple/10" },
-                { label: "State Bureaus", value: stats.stateBureaus, icon: Shield, color: "text-news-orange", bg: "bg-news-orange/10" },
-                { label: "Pending Review", value: stats.pendingNews, icon: Clock, color: "text-news-gold", bg: "bg-news-gold/10" },
-                { label: "Approved News", value: stats.approvedNews, icon: CheckCircle, color: "text-news-green", bg: "bg-news-green/10" },
-                { label: "Rejected News", value: stats.rejectedNews, icon: XCircle, color: "text-destructive", bg: "bg-destructive/10" },
-                { label: "Today Signups", value: stats.todaySignups, icon: TrendingUp, color: "text-news-blue", bg: "bg-news-blue/10" },
-                { label: "Total Likes", value: stats.totalLikes, icon: Heart, color: "text-primary", bg: "bg-primary/10" },
-                { label: "Total Comments", value: stats.totalComments, icon: MessageSquare, color: "text-accent", bg: "bg-accent/10" },
-                { label: "Free Users", value: stats.freeUsers, icon: Users, color: "text-muted-foreground", bg: "bg-muted" },
-                { label: "Supporters", value: stats.supporters, icon: CrownIcon, color: "text-news-purple", bg: "bg-news-purple/10" },
-                { label: "Ad Boost News", value: stats.adBoostNews, icon: Megaphone, color: "text-news-gold", bg: "bg-news-gold/10" },
-                { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-news-orange", bg: "bg-news-orange/10" },
+                { label: "Revenue (₹)", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: "text-green-500", bg: "bg-green-500/10" },
+                { label: "Reporters", value: stats.activeReporters, icon: UserPlus, color: "text-orange-500", bg: "bg-orange-500/10" },
+                { label: "Pending Review", value: stats.pendingNews, icon: Clock, color: "text-yellow-500", bg: "bg-yellow-500/10" },
+                { label: "Today Signups", value: stats.todaySignups, icon: TrendingUp, color: "text-accent", bg: "bg-accent/10" },
+                { label: "Ad Boost News", value: stats.adBoostNews, icon: Megaphone, color: "text-yellow-500", bg: "bg-yellow-500/10" },
+                { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-orange-500", bg: "bg-orange-500/10" },
               ].map((stat) => (
                 <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                   <Card className="border-border">
@@ -382,15 +419,95 @@ export default function AdminPanel() {
               ))}
             </div>
 
+            {/* Charts Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              {/* User Distribution Pie */}
+              <Card className="border-border">
+                <CardContent className="p-4">
+                  <h3 className="font-headline text-sm mb-3 text-foreground">User Distribution</h3>
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie data={userDistributionData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
+                        {userDistributionData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              {/* News Status Pie */}
+              <Card className="border-border">
+                <CardContent className="p-4">
+                  <h3 className="font-headline text-sm mb-3 text-foreground">News Status</h3>
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie data={newsStatusData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
+                        <Cell fill="hsl(142, 71%, 45%)" />
+                        <Cell fill="hsl(45, 93%, 47%)" />
+                        <Cell fill="hsl(0, 84%, 50%)" />
+                      </Pie>
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              {/* Revenue by Type Pie */}
+              <Card className="border-border">
+                <CardContent className="p-4">
+                  <h3 className="font-headline text-sm mb-3 text-foreground">Revenue Breakdown</h3>
+                  {revenueChartData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={200}>
+                      <PieChart>
+                        <Pie data={revenueChartData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name }) => name}>
+                          {revenueChartData.map((_, i) => (
+                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(v: number) => `₹${v.toLocaleString()}`} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex items-center justify-center h-[200px] text-muted-foreground text-sm">No revenue data</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Top Reporters Bar Chart - Reward Tracking */}
+            <Card className="border-border mb-6">
+              <CardContent className="p-4">
+                <h3 className="font-headline text-sm mb-1 text-foreground">Top Earners & Pending Payouts</h3>
+                <p className="text-[10px] text-muted-foreground mb-3">Track who is nearing reward thresholds for likes & ad boost payments</p>
+                {topReporters.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={topReporters} layout="vertical" margin={{ left: 10, right: 20 }}>
+                      <XAxis type="number" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} />
+                      <YAxis type="category" dataKey="name" width={90} tick={{ fill: "hsl(var(--foreground))", fontSize: 11 }} />
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} formatter={(v: number) => `₹${v}`} />
+                      <Legend />
+                      <Bar dataKey="likes" name="Total Earned (₹)" fill="hsl(var(--accent))" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="payout" name="Pending Payout (₹)" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-[200px] text-muted-foreground text-sm">No earner data yet</div>
+                )}
+              </CardContent>
+            </Card>
+
             {/* Quick Actions */}
             <h3 className="font-headline text-lg mb-3">Quick Actions</h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => setActiveTab("news")}>
-                <AlertTriangle className="w-5 h-5 text-news-gold" />
+                <AlertTriangle className="w-5 h-5 text-yellow-500" />
                 <span className="text-xs">Review Pending ({stats.pendingNews})</span>
               </Button>
               <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => setActiveTab("payouts")}>
-                <Wallet className="w-5 h-5 text-news-orange" />
+                <Wallet className="w-5 h-5 text-orange-500" />
                 <span className="text-xs">Process Payouts (₹{stats.totalPendingPayouts})</span>
               </Button>
               <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => setActiveTab("broadcast")}>
@@ -398,7 +515,7 @@ export default function AdminPanel() {
                 <span className="text-xs">Send Broadcast</span>
               </Button>
               <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => exportCSV(users, "all-users")}>
-                <FileText className="w-5 h-5 text-news-green" />
+                <FileText className="w-5 h-5 text-green-500" />
                 <span className="text-xs">Export All Data</span>
               </Button>
             </div>
@@ -423,16 +540,10 @@ export default function AdminPanel() {
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
-              <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => exportCSV(users, "users")}>
-                <Download className="w-4 h-4" />
-              </Button>
-              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchUsers}>
-                <RefreshCw className="w-4 h-4" />
-              </Button>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => exportCSV(users, "users")}><Download className="w-4 h-4" /></Button>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchUsers}><RefreshCw className="w-4 h-4" /></Button>
             </div>
-
             <p className="text-xs text-muted-foreground mb-3">{filteredUsers.length} users found</p>
-
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
                 <TableHeader>
@@ -470,13 +581,11 @@ export default function AdminPanel() {
                         <div>
                           <span className="font-medium">₹{u.total_earnings || 0}</span>
                           {(u.pending_payout || 0) > 0 && (
-                            <span className="text-news-orange ml-1">(₹{u.pending_payout} pending)</span>
+                            <span className="text-orange-500 ml-1">(₹{u.pending_payout} pending)</span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground font-mono">
-                        {u.referral_code || "-"}
-                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground font-mono">{u.referral_code || "-"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Select value={u.role} onValueChange={(v) => updateUserRole(u.id, v)}>
@@ -517,13 +626,9 @@ export default function AdminPanel() {
               <Button variant="outline" size="sm" className="h-9" onClick={() => exportCSV(newsList, "content")}>
                 <Download className="w-3.5 h-3.5 mr-1.5" />Export
               </Button>
-              <Button variant="outline" size="icon" className="h-9 w-9 ml-auto" onClick={fetchNews}>
-                <RefreshCw className="w-4 h-4" />
-              </Button>
+              <Button variant="outline" size="icon" className="h-9 w-9 ml-auto" onClick={fetchNews}><RefreshCw className="w-4 h-4" /></Button>
             </div>
-
             <p className="text-xs text-muted-foreground mb-3">{newsList.length} items</p>
-
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
                 <TableHeader>
@@ -544,8 +649,8 @@ export default function AdminPanel() {
                           <span className="text-[10px] text-muted-foreground capitalize">{n.category}</span>
                           <span className="text-[10px] text-muted-foreground">•</span>
                           <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
-                          {n.is_featured && <Star className="w-3 h-3 text-news-gold fill-news-gold" />}
-                          {n.with_ad && <Megaphone className="w-3 h-3 text-news-gold" />}
+                          {n.is_featured && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />}
+                          {n.with_ad && <Megaphone className="w-3 h-3 text-yellow-500" />}
                         </div>
                       </TableCell>
                       <TableCell className="text-xs">{n.reporter?.full_name || "Unknown"}</TableCell>
@@ -573,7 +678,7 @@ export default function AdminPanel() {
                             </>
                           )}
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleFeatured(n.id, !!n.is_featured)}>
-                            <Star className={cn("w-3.5 h-3.5", n.is_featured ? "text-news-gold fill-news-gold" : "text-muted-foreground")} />
+                            <Star className={cn("w-3.5 h-3.5", n.is_featured ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground")} />
                           </Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => deleteNews(n.id)}>
                             <Trash2 className="w-3.5 h-3.5" />
@@ -590,24 +695,20 @@ export default function AdminPanel() {
           {/* Payments Tab */}
           <TabsContent value="payments">
             <div className="flex justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <Card className="border-border">
-                  <CardContent className="p-3 flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-news-green" />
-                    <div>
-                      <p className="text-lg font-headline">₹{stats.totalRevenue.toLocaleString()}</p>
-                      <p className="text-[10px] text-muted-foreground">Total Revenue</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+              <Card className="border-border">
+                <CardContent className="p-3 flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-green-500" />
+                  <div>
+                    <p className="text-lg font-headline">₹{stats.totalRevenue.toLocaleString()}</p>
+                    <p className="text-[10px] text-muted-foreground">Total Revenue</p>
+                  </div>
+                </CardContent>
+              </Card>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => exportCSV(payments, "payments")}>
                   <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
                 </Button>
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchPayments}>
-                  <RefreshCw className="w-4 h-4" />
-                </Button>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchPayments}><RefreshCw className="w-4 h-4" /></Button>
               </div>
             </div>
             <div className="rounded-xl border border-border overflow-auto">
@@ -623,14 +724,12 @@ export default function AdminPanel() {
                 </TableHeader>
                 <TableBody>
                   {payments.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">No payments yet</TableCell>
-                    </TableRow>
+                    <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">No payments yet</TableCell></TableRow>
                   ) : payments.map((p) => (
                     <TableRow key={p.id} className="hover:bg-muted/30">
                       <TableCell className="text-sm font-medium">{p.user?.full_name || "Unknown"}</TableCell>
                       <TableCell className="text-[11px] capitalize">{p.payment_type.replace(/_/g, " ")}</TableCell>
-                      <TableCell className="text-sm font-bold text-news-green">₹{Number(p.amount).toLocaleString()}</TableCell>
+                      <TableCell className="text-sm font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
                       <TableCell>
                         <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
                           p.status === "completed" ? "bg-green-500/10 text-green-500" : p.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
@@ -646,81 +745,73 @@ export default function AdminPanel() {
 
           {/* Payouts Tab */}
           <TabsContent value="payouts">
-            <div className="mb-4">
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                <Card className="border-border">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-news-orange/10 flex items-center justify-center">
-                      <Wallet className="w-5 h-5 text-news-orange" />
-                    </div>
-                    <div>
-                      <p className="text-xl font-headline">₹{stats.totalPendingPayouts.toLocaleString()}</p>
-                      <p className="text-[10px] text-muted-foreground">Total Pending Payouts</p>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="border-border">
-                  <CardContent className="p-4">
-                    <p className="text-xs text-muted-foreground mb-1">Payout Categories</p>
-                    <div className="space-y-1 text-[10px]">
-                      <p>• Referral Payouts (Reporter: ₹50-300, Bureau: ₹100-150, State: ₹150-300)</p>
-                      <p>• Supporter Referrals: ₹150 to referrer</p>
-                      <p>• Ad Boost Commissions: Bureau ₹100, State ₹150, Self ₹100-250</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <Card className="border-border">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
+                    <Wallet className="w-5 h-5 text-orange-500" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-headline">₹{stats.totalPendingPayouts.toLocaleString()}</p>
+                    <p className="text-[10px] text-muted-foreground">Total Pending Payouts</p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-border">
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground mb-1">Payout Categories</p>
+                  <div className="space-y-1 text-[10px]">
+                    <p>• Referral Payouts (Reporter: ₹50-300, Bureau: ₹100-150, State: ₹150-300)</p>
+                    <p>• Supporter Referrals: ₹150 to referrer</p>
+                    <p>• Ad Boost Commissions: Bureau ₹100, State ₹150, Self ₹100-250</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
 
-              <h3 className="font-headline text-lg mb-3">Pending Payouts</h3>
-              <div className="rounded-xl border border-border overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="text-xs">User</TableHead>
-                      <TableHead className="text-xs">Role</TableHead>
-                      <TableHead className="text-xs">Location</TableHead>
-                      <TableHead className="text-xs">Total Earned</TableHead>
-                      <TableHead className="text-xs">Pending</TableHead>
-                      <TableHead className="text-xs">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {users.filter(u => (u.pending_payout || 0) > 0).length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">No pending payouts</TableCell>
-                      </TableRow>
-                    ) : users.filter(u => (u.pending_payout || 0) > 0).map((u) => (
-                      <TableRow key={u.id} className="hover:bg-muted/30">
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Avatar className="w-8 h-8">
-                              <AvatarImage src={u.avatar_url || undefined} />
-                              <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{u.full_name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="text-sm font-medium">{u.full_name}</p>
-                              <p className="text-[10px] text-muted-foreground">@{u.username}</p>
-                            </div>
+            <h3 className="font-headline text-lg mb-3">Pending Payouts</h3>
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">User</TableHead>
+                    <TableHead className="text-xs">Role</TableHead>
+                    <TableHead className="text-xs">Location</TableHead>
+                    <TableHead className="text-xs">Total Earned</TableHead>
+                    <TableHead className="text-xs">Pending</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {users.filter(u => (u.pending_payout || 0) > 0).length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">No pending payouts</TableCell></TableRow>
+                  ) : users.filter(u => (u.pending_payout || 0) > 0).map((u) => (
+                    <TableRow key={u.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Avatar className="w-8 h-8">
+                            <AvatarImage src={u.avatar_url || undefined} />
+                            <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{u.full_name.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium">{u.full_name}</p>
+                            <p className="text-[10px] text-muted-foreground">@{u.username}</p>
                           </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {u.district ? `${u.district}, ` : ""}{u.state || "-"}
-                        </TableCell>
-                        <TableCell className="text-xs font-medium">₹{u.total_earnings || 0}</TableCell>
-                        <TableCell className="text-sm font-bold text-news-orange">₹{u.pending_payout || 0}</TableCell>
-                        <TableCell>
-                          <Button size="sm" className="h-7 text-xs bg-news-green hover:bg-news-green/90" onClick={() => markPayout(u.id, u.pending_payout || 0)}>
-                            Mark Paid
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                        </div>
+                      </TableCell>
+                      <TableCell><span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span></TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{u.district ? `${u.district}, ` : ""}{u.state || "-"}</TableCell>
+                      <TableCell className="text-xs font-medium">₹{u.total_earnings || 0}</TableCell>
+                      <TableCell className="text-sm font-bold text-orange-500">₹{u.pending_payout || 0}</TableCell>
+                      <TableCell>
+                        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white" onClick={() => markPayout(u.id, u.pending_payout || 0)}>
+                          Mark Paid
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           </TabsContent>
 
@@ -738,7 +829,6 @@ export default function AdminPanel() {
                       <p className="text-sm text-muted-foreground">Send a notification to all or specific users</p>
                     </div>
                   </div>
-
                   <div className="space-y-4">
                     <div>
                       <label className="text-sm font-medium mb-1.5 block">Target Audience</label>
@@ -754,39 +844,17 @@ export default function AdminPanel() {
                         </SelectContent>
                       </Select>
                     </div>
-
                     <div>
                       <label className="text-sm font-medium mb-1.5 block">Title</label>
-                      <Input
-                        placeholder="Notification title..."
-                        value={broadcastTitle}
-                        onChange={(e) => setBroadcastTitle(e.target.value)}
-                        className="h-10"
-                      />
+                      <Input placeholder="Notification title..." value={broadcastTitle} onChange={(e) => setBroadcastTitle(e.target.value)} className="h-10" />
                     </div>
-
                     <div>
                       <label className="text-sm font-medium mb-1.5 block">Message</label>
-                      <Textarea
-                        placeholder="Write your broadcast message..."
-                        value={broadcastMessage}
-                        onChange={(e) => setBroadcastMessage(e.target.value)}
-                        rows={4}
-                      />
+                      <Textarea placeholder="Write your broadcast message..." value={broadcastMessage} onChange={(e) => setBroadcastMessage(e.target.value)} rows={4} />
                     </div>
-
-                    <Button
-                      className="w-full h-11"
-                      onClick={sendBroadcast}
-                      disabled={sending || !broadcastTitle.trim() || !broadcastMessage.trim()}
-                    >
-                      {sending ? (
-                        <>Sending...</>
-                      ) : (
-                        <>
-                          <Send className="w-4 h-4 mr-2" />
-                          Send Broadcast to {broadcastTarget === "all" ? "All Users" : `${ROLE_LABELS[broadcastTarget] || broadcastTarget} users`}
-                        </>
+                    <Button className="w-full h-11" onClick={sendBroadcast} disabled={sending || !broadcastTitle.trim() || !broadcastMessage.trim()}>
+                      {sending ? "Sending..." : (
+                        <><Send className="w-4 h-4 mr-2" />Send Broadcast to {broadcastTarget === "all" ? "All Users" : `${ROLE_LABELS[broadcastTarget] || broadcastTarget} users`}</>
                       )}
                     </Button>
                   </div>
@@ -797,14 +865,5 @@ export default function AdminPanel() {
         </Tabs>
       </div>
     </AppLayout>
-  );
-}
-
-// Helper component for overview
-function CrownIcon(props: any) {
-  return (
-    <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" />
-    </svg>
   );
 }
