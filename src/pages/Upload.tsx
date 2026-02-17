@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
-import { INDIAN_STATES, DISTRICTS_BY_STATE, AD_BOOST_PRICE, AD_BOOST_COMMISSIONS } from "@/lib/constants";
+import { INDIAN_STATES, DISTRICTS_BY_STATE, AD_BOOST_PRICE, AD_BOOST_COMMISSIONS, NEWS_CATEGORIES } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -34,6 +34,7 @@ export default function UploadPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [category, setCategory] = useState<string>(profile?.category || "");
   const [city, setCity] = useState("");
   const [state, setState] = useState(profile?.state || "");
   const [tags, setTags] = useState("");
@@ -99,6 +100,11 @@ export default function UploadPage() {
       return;
     }
 
+    if (!category) {
+      toast.error("Please select a news category");
+      return;
+    }
+
     setUploading(true);
 
     try {
@@ -122,7 +128,7 @@ export default function UploadPage() {
         reporter_id: user.id,
         video_url: urlData.publicUrl,
         caption: caption.trim(),
-        category: profile.category as any,
+        category: category as any,
         city: city.trim() || null,
         state: state || profile.state,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
@@ -182,6 +188,22 @@ export default function UploadPage() {
         <div className="flex items-center gap-2 mb-4">
           <span className="text-sm text-muted-foreground">Your beat:</span>
           {profile?.category && <CategoryBadge category={profile.category} />}
+        </div>
+
+        <div className="space-y-2 mb-4">
+          <Label>News Category *</Label>
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select category" />
+            </SelectTrigger>
+            <SelectContent>
+              {NEWS_CATEGORIES.map((cat) => (
+                <SelectItem key={cat.value} value={cat.value}>
+                  {cat.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Video Upload Area */}
