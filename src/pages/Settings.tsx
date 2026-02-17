@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import {
   User, Bell, Lock, Palette, Globe, HelpCircle,
   ChevronRight, Moon, Sun, Volume2, VolumeX,
-  Shield, Mail, Phone, Eye, EyeOff, Trash2,
+  Shield, Mail, Phone, Eye, EyeOff,
   LogOut, Info, FileText, MessageSquare
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -226,7 +226,12 @@ export default function SettingsPage() {
             <Switch checked={showLocation} onCheckedChange={setShowLocation} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={Lock} label="Change Password" onClick={() => toast.info("Password reset email sent")} iconColor="text-news-orange" />
+          <SettingItem icon={Lock} label="Change Password" onClick={async () => {
+            if (!user?.email) return;
+            const { error } = await supabase.auth.resetPasswordForEmail(user.email);
+            if (error) toast.error("Failed to send reset email");
+            else toast.success("Password reset email sent to " + user.email);
+          }} iconColor="text-news-orange" />
           <Separator className="mx-4" />
           <SettingItem icon={Shield} label="Two-Factor Authentication" onClick={() => toast.info("Coming soon")} iconColor="text-news-green" />
         </div>
@@ -278,8 +283,6 @@ export default function SettingsPage() {
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden mb-4">
           <SettingItem icon={LogOut} label="Sign Out" onClick={handleSignOut} danger />
-          <Separator className="mx-4" />
-          <SettingItem icon={Trash2} label="Delete Account" description="Permanently delete your account" onClick={() => toast.error("Contact support to delete your account")} danger />
         </div>
       </div>
     </AppLayout>

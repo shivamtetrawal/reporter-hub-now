@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/hooks/useAuth";
 import { INDIAN_STATES, DISTRICTS_BY_STATE, NEWS_CATEGORIES, USER_ROLES } from "@/lib/constants";
 import { toast } from "sonner";
+import appLogo from "@/assets/logo.png";
 
 type AuthMode = "login" | "register";
 
@@ -105,9 +106,9 @@ export default function AuthPage() {
           <motion.div
             initial={{ scale: 0.8 }}
             animate={{ scale: 1 }}
-            className="w-16 h-16 rounded-2xl bg-gradient-breaking flex items-center justify-center mb-4"
+            className="w-20 h-20 rounded-2xl overflow-hidden mb-4"
           >
-            <span className="font-headline text-2xl text-white">MSS</span>
+            <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
           </motion.div>
           <h1 className="font-headline text-3xl gradient-text">MSS NEWZ</h1>
           <p className="text-muted-foreground text-sm">Your Breaking News Platform</p>

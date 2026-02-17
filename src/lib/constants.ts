@@ -71,23 +71,38 @@ export const DISTRICTS_BY_STATE: Record<string, string[]> = {
 };
 
 // Add default districts for states not explicitly listed
-Object.keys(INDIAN_STATES).forEach(state => {
-  if (!DISTRICTS_BY_STATE[state]) {
-    DISTRICTS_BY_STATE[state] = ["District 1", "District 2", "District 3"];
+INDIAN_STATES.forEach(stateName => {
+  if (!DISTRICTS_BY_STATE[stateName]) {
+    DISTRICTS_BY_STATE[stateName] = [stateName];
   }
 });
 
 export const NEWS_CATEGORIES = [
   { value: "crime", label: "Crime", color: "badge-crime" },
   { value: "sports", label: "Sports", color: "badge-sports" },
+  { value: "health", label: "Health", color: "badge-national" },
+  { value: "food", label: "Food", color: "badge-entertainment" },
+  { value: "shops", label: "Shops", color: "badge-business" },
+  { value: "political", label: "Political", color: "badge-politics" },
+  { value: "adhyatm", label: "Adhyatm", color: "badge-international" },
+  { value: "science", label: "Science", color: "badge-technology" },
+  { value: "education", label: "Education", color: "badge-sports" },
+  { value: "riktiyan", label: "Riktiyan", color: "badge-crime" },
+  { value: "tour_and_travels", label: "Tour & Travels", color: "badge-national" },
+  { value: "online_services", label: "Online Services", color: "badge-technology" },
+  { value: "motivation", label: "Motivation", color: "badge-entertainment" },
+  { value: "bhakti", label: "Bhakti", color: "badge-international" },
+  { value: "yatra", label: "Yatra", color: "badge-national" },
+  { value: "dharm", label: "Dharm", color: "badge-politics" },
+  { value: "lok_sanskriti", label: "Lok Sanskriti", color: "badge-entertainment" },
+  { value: "art", label: "Art", color: "badge-sports" },
+  { value: "comedy", label: "Comedy", color: "badge-business" },
   { value: "national", label: "National", color: "badge-national" },
   { value: "international", label: "International", color: "badge-international" },
   { value: "entertainment", label: "Entertainment", color: "badge-entertainment" },
   { value: "politics", label: "Politics", color: "badge-politics" },
   { value: "technology", label: "Technology", color: "badge-technology" },
   { value: "business", label: "Business", color: "badge-business" },
-  { value: "health", label: "Health", color: "badge-national" },
-  { value: "education", label: "Education", color: "badge-sports" },
   { value: "environment", label: "Environment", color: "badge-technology" },
   { value: "local", label: "Local", color: "badge-entertainment" },
 ] as const;

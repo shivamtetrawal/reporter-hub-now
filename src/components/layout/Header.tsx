@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import appLogo from "@/assets/logo.png";
 
 interface HeaderProps {
   showSearch?: boolean;
@@ -17,8 +18,8 @@ export function Header({ showSearch = true, title }: HeaderProps) {
       <div className="flex items-center justify-between px-4 py-2 max-w-7xl mx-auto">
         <div className="flex items-center gap-2.5">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-breaking flex items-center justify-center shadow-glow">
-              <span className="font-headline text-sm text-white tracking-wider">MSS</span>
+            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-glow">
+              <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
             </div>
             {!title && (
               <span className="font-headline text-xl gradient-text tracking-wide">
