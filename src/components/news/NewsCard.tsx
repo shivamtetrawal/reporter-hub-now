@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import breakingFrame from "@/assets/news-frame-breaking.png";
 import liveFrame from "@/assets/news-frame-live.png";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface NewsCardProps {
   id: string;
@@ -68,10 +69,12 @@ export function NewsCard({
 }: NewsCardProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isMobile = useIsMobile();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
+  const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
 
   useEffect(() => {
     if (!user || !reporter.id || user.id === reporter.id) return;
@@ -119,6 +122,24 @@ export function NewsCard({
 
   const location = [city, state].filter(Boolean).join(", ");
   const timeAgo = formatDistanceToNow(new Date(createdAt), { addSuffix: false });
+
+  useEffect(() => {
+    if (variant !== "feed") return;
+    if (!isMobile) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    const playVideo = async () => {
+      try {
+        await video.play();
+        setIsPlaying(true);
+      } catch {
+        // Autoplay might be blocked; ignore errors and keep manual controls
+      }
+    };
+
+    playVideo();
+  }, [variant, isMobile]);
 
   const handlePlayClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -251,15 +272,15 @@ export function NewsCard({
       className="news-card border-b border-border bg-card"
     >
       {/* Reporter Header */}
-      <div className="flex items-center justify-between px-4 py-2.5">
+      <div className="flex items-center justify-between px-3 py-2">
         <button onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }} className="flex items-center gap-2.5">
-          <Avatar className="w-9 h-9 border-2 border-border">
+          <Avatar className="w-8 h-8 border-2 border-border">
             <AvatarImage src={reporter.avatarUrl} />
             <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{reporter.name.charAt(0)}</AvatarFallback>
           </Avatar>
           <div className="text-left">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-semibold text-foreground">{reporter.name}</span>
+              <span className="text-[13px] font-semibold text-foreground">{reporter.name}</span>
               {reporter.verified && (
                 <svg className="w-4 h-4 text-accent" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
@@ -275,7 +296,7 @@ export function NewsCard({
             onClick={handleFollow}
             disabled={followLoading || !user || user.id === reporter.id}
             className={cn(
-              "px-3.5 py-1 text-xs font-semibold rounded-full transition-colors",
+              "px-2.5 py-0.5 text-[11px] font-semibold rounded-full transition-colors",
               isFollowing
                 ? "bg-muted text-foreground"
                 : "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -291,7 +312,17 @@ export function NewsCard({
 
       {/* Video */}
       <div className="relative aspect-video bg-muted cursor-pointer" onClick={handleCardClick}>
-        <video ref={videoRef} src={videoUrl} poster={thumbnailUrl} className="w-full h-full object-cover" muted playsInline preload="metadata" loop />
+        <video
+          ref={videoRef}
+          src={videoUrl}
+          poster={thumbnailUrl}
+          className="w-full h-full object-cover"
+          muted
+          playsInline
+          preload="metadata"
+          loop
+          autoPlay={isMobile}
+        />
         {overlayFrame && <img src={overlayFrame} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none z-10" />}
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent pointer-events-none z-20" />
         {!isPlaying && (
@@ -327,28 +358,39 @@ export function NewsCard({
       </div>
 
       {/* Caption */}
-      <div className="px-4 pt-3 pb-1.5 cursor-pointer" onClick={handleCardClick}>
-        <p className="text-[15px] font-semibold text-foreground leading-snug line-clamp-3">{caption}</p>
+      <div className="px-3 pt-2 pb-1.5">
+        <p
+          className={cn(
+            "text-[13px] font-semibold text-foreground leading-snug cursor-pointer",
+            !isCaptionExpanded && "line-clamp-1"
+          )}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsCaptionExpanded((prev) => !prev);
+          }}
+        >
+          {caption}
+        </p>
       </div>
-      <div className="px-4 pb-2">
-        <p className="text-[11px] text-muted-foreground">
+      <div className="px-3 pb-1.5">
+        <p className="text-[10px] text-muted-foreground">
           {new Date(createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
         </p>
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-t border-border/50">
-        <div className="flex items-center gap-5">
+      <div className="flex items-center justify-between px-3 py-2 border-t border-border/50">
+        <div className="flex items-center gap-4">
           <button onClick={(e) => { e.stopPropagation(); onLike?.(); }} className="flex items-center gap-1.5 group/like">
-            <Heart className={cn("w-[22px] h-[22px] transition-all", isLiked ? "text-primary fill-primary scale-110" : "text-muted-foreground group-hover/like:text-primary")} />
-            <span className={cn("text-sm font-medium", isLiked ? "text-primary" : "text-muted-foreground")}>{formatCount(likes)}</span>
+            <Heart className={cn("w-5 h-5 transition-all", isLiked ? "text-primary fill-primary scale-105" : "text-muted-foreground group-hover/like:text-primary")} />
+            <span className={cn("text-[11px] font-medium", isLiked ? "text-primary" : "text-muted-foreground")}>{formatCount(likes)}</span>
           </button>
           <button onClick={(e) => { e.stopPropagation(); handleCardClick(); }} className="flex items-center gap-1.5 group/comment">
-            <MessageCircle className="w-[22px] h-[22px] text-muted-foreground group-hover/comment:text-accent transition-colors" />
-            <span className="text-sm text-muted-foreground">{commentCount}</span>
+            <MessageCircle className="w-5 h-5 text-muted-foreground group-hover/comment:text-accent transition-colors" />
+            <span className="text-[11px] text-muted-foreground">{commentCount}</span>
           </button>
           <button onClick={handleNativeShare} className="group/share">
-            <Share2 className="w-[22px] h-[22px] text-muted-foreground group-hover/share:text-foreground transition-colors" />
+            <Share2 className="w-5 h-5 text-muted-foreground group-hover/share:text-foreground transition-colors" />
           </button>
         </div>
         <button onClick={handleWhatsAppShare} className="whatsapp-btn">
