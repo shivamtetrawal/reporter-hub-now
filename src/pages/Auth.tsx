@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Newspaper, Gift } from "lucide-react";
@@ -35,7 +35,51 @@ export default function AuthPage() {
   const [category, setCategory] = useState("");
   const [referralCode, setReferralCode] = useState("");
 
-  const districts = state ? DISTRICTS_BY_STATE[state] || [] : [];
+  const [districts, setDistricts] = useState<string[]>([]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const normalizeStateName = (s: string) =>
+      s
+        .replace(/\(UT\)|\(NCT\)/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const loadDistricts = async () => {
+      if (!state) {
+        if (isMounted) setDistricts([]);
+        return;
+      }
+
+      try {
+        const res = await fetch("/india-states-and-districts.json", { cache: "force-cache" });
+        if (!res.ok) throw new Error(`Failed to load districts (${res.status})`);
+
+        const data = (await res.json()) as {
+          states: Array<{ state: string; districts: string[] }>;
+        };
+
+        const byState = new Map<string, string[]>();
+        for (const item of data.states) {
+          byState.set(normalizeStateName(item.state), item.districts);
+        }
+
+        const districtsForState =
+          byState.get(normalizeStateName(state)) || DISTRICTS_BY_STATE[state] || [];
+
+        if (isMounted) setDistricts(districtsForState);
+      } catch {
+        if (isMounted) setDistricts(DISTRICTS_BY_STATE[state] || []);
+      }
+    };
+
+    loadDistricts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [state]);
 
   // All user types need state & district for district-based home feed
   const showLocationFields = true;

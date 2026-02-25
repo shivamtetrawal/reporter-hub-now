@@ -4,6 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+const getSupabaseEnvHint = () => {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
+  if (!url || !key) {
+    return "Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY. Restart the dev server after updating .env.";
+  }
+  return "Check your internet connection, Supabase project status, and restart the dev server so env vars are reloaded.";
+};
+
 export interface Profile {
   id: string;
   email: string | null;
@@ -173,7 +182,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         toast.success("Account created! Please check your email to verify.");
       }
     } catch (error: any) {
-      toast.error(error.message || "Failed to create account");
+      if (error instanceof TypeError && typeof error.message === "string" && error.message.toLowerCase().includes("fetch")) {
+        console.error("Supabase network error during signUp:", error);
+        toast.error(`Unable to connect to Supabase. ${getSupabaseEnvHint()}`);
+      } else {
+        toast.error(error.message || "Failed to create account");
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -190,7 +204,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) throw error;
     } catch (error: any) {
-      toast.error(error.message || "Failed to sign in");
+      if (error instanceof TypeError && typeof error.message === "string" && error.message.toLowerCase().includes("fetch")) {
+        console.error("Supabase network error during signIn:", error);
+        toast.error(`Unable to connect to Supabase. ${getSupabaseEnvHint()}`);
+      } else {
+        toast.error(error.message || "Failed to sign in");
+      }
       throw error;
     } finally {
       setLoading(false);

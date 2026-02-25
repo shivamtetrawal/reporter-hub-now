@@ -291,7 +291,7 @@ export default function ProfilePage() {
                 <Crown className="w-5 h-5 text-white" />
                 <div className="text-left">
                   <span className="font-semibold text-white text-sm">Upgrade to Supporter</span>
-                  <p className="text-[10px] text-white/70">Ad-free experience for ₹360/year</p>
+                  <p className="text-[10px] text-white/70">Ad-free experience for ₹560/year</p>
                 </div>
               </div>
               <ChevronRight className="w-5 h-5 text-white/70" />
