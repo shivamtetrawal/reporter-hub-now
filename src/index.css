@@ -109,7 +109,6 @@
   }
 
   html {
-    @apply dark;
     -webkit-tap-highlight-color: transparent;
   }
 

@@ -5,10 +5,11 @@ import {
   User, Bell, Lock, Palette, Globe, HelpCircle,
   ChevronRight, Moon, Sun, Volume2, VolumeX,
   Shield, Mail, Phone, Eye, EyeOff,
-  LogOut, Info, FileText, MessageSquare
+  LogOut, Info, FileText, MessageSquare, Monitor
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,7 @@ function SettingItem({ icon: Icon, label, description, iconColor = "text-muted-f
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { user, profile, signOut, refreshProfile } = useAuth();
-
+  const { theme, setTheme } = useTheme();
   const [editingProfile, setEditingProfile] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || "");
   const [phone, setPhone] = useState(profile?.phone || "");
@@ -243,6 +244,17 @@ export default function SettingsPage() {
           </h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
+          <SettingItem icon={theme === "dark" ? Moon : Sun} label="Theme" description="Switch between light and dark" iconColor="text-news-gold">
+            <Select value={theme} onValueChange={(v) => setTheme(v as "dark" | "light" | "system")}>
+              <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dark"><span className="flex items-center gap-1.5"><Moon className="w-3 h-3" /> Dark</span></SelectItem>
+                <SelectItem value="light"><span className="flex items-center gap-1.5"><Sun className="w-3 h-3" /> Light</span></SelectItem>
+                <SelectItem value="system"><span className="flex items-center gap-1.5"><Monitor className="w-3 h-3" /> System</span></SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingItem>
+          <Separator className="mx-4" />
           <SettingItem icon={autoplayVideos ? Eye : EyeOff} label="Autoplay Videos" description="Auto-play in feed" iconColor="text-accent">
             <Switch checked={autoplayVideos} onCheckedChange={setAutoplayVideos} />
           </SettingItem>
