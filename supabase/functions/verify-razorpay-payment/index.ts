@@ -1,0 +1,225 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+async function verifySignature(
+  orderId: string,
+  paymentId: string,
+  signature: string,
+  secret: string
+): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const data = encoder.encode(`${orderId}|${paymentId}`);
+  const sig = await crypto.subtle.sign("HMAC", key, data);
+  const expectedSig = Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return expectedSig === signature;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,
+      { global: { headers: { Authorization: authHeader } } }
+    );
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    if (claimsError || !claimsData?.claims) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = claimsData.claims.sub as string;
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = await req.json();
+
+    const RAZORPAY_KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
+
+    // Verify signature
+    const isValid = await verifySignature(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      RAZORPAY_KEY_SECRET
+    );
+
+    if (!isValid) {
+      return new Response(JSON.stringify({ error: "Invalid payment signature" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const serviceClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    // Get payment record
+    const { data: payment, error: paymentErr } = await serviceClient
+      .from("payments")
+      .select("*")
+      .eq("razorpay_order_id", razorpay_order_id)
+      .eq("user_id", userId)
+      .single();
+
+    if (paymentErr || !payment) {
+      return new Response(JSON.stringify({ error: "Payment not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Update payment status
+    await serviceClient
+      .from("payments")
+      .update({
+        razorpay_payment_id,
+        status: "paid",
+      })
+      .eq("id", payment.id);
+
+    const expiresAt = new Date();
+    expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+
+    // Apply effects based on payment type
+    switch (payment.payment_type) {
+      case "subscription_paid": {
+        await serviceClient
+          .from("profiles")
+          .update({
+            role: "paid",
+            monthly_sub_active: true,
+            yearly_fee_paid: true,
+            subscription_expires_at: expiresAt.toISOString(),
+            approval_status: "approved",
+          })
+          .eq("id", userId);
+        break;
+      }
+      case "subscription_reporter": {
+        await serviceClient
+          .from("profiles")
+          .update({
+            yearly_fee_paid: true,
+            subscription_expires_at: expiresAt.toISOString(),
+          })
+          .eq("id", userId);
+        break;
+      }
+      case "ad_boost": {
+        const newsId = (payment.metadata as any)?.news_id;
+        if (newsId) {
+          await serviceClient
+            .from("news")
+            .update({ ad_paid: true, with_ad: true, is_featured: true })
+            .eq("id", newsId);
+        }
+
+        // Increment ad videos count
+        await serviceClient
+          .from("profiles")
+          .update({
+            ad_videos_month: (payment as any).ad_videos_month
+              ? (payment as any).ad_videos_month + 1
+              : 1,
+          })
+          .eq("id", userId);
+
+        // Process ad boost commissions
+        const { data: uploaderProfile } = await serviceClient
+          .from("profiles")
+          .select("role, state, district")
+          .eq("id", userId)
+          .single();
+
+        if (uploaderProfile) {
+          const role = uploaderProfile.role;
+          if (role === "reporter" || role === "bureau") {
+            // Pay district bureau chief
+            if (uploaderProfile.district) {
+              const { data: bureauChief } = await serviceClient
+                .from("profiles")
+                .select("id")
+                .eq("role", "bureau")
+                .eq("district", uploaderProfile.district)
+                .neq("id", userId)
+                .maybeSingle();
+
+              if (bureauChief) {
+                await serviceClient.rpc("increment_payout", {
+                  target_id: bureauChief.id,
+                  payout_amount: 100,
+                });
+              }
+            }
+            // Pay state bureau chief
+            if (uploaderProfile.state) {
+              const { data: stateBureau } = await serviceClient
+                .from("profiles")
+                .select("id")
+                .eq("role", "state_bureau")
+                .eq("state", uploaderProfile.state)
+                .maybeSingle();
+
+              if (stateBureau) {
+                await serviceClient.rpc("increment_payout", {
+                  target_id: stateBureau.id,
+                  payout_amount: 150,
+                });
+              }
+            }
+          } else if (role === "state_bureau") {
+            // State bureau gets ₹250
+            await serviceClient
+              .from("profiles")
+              .update({
+                pending_payout: (uploaderProfile as any).pending_payout + 250,
+                total_earnings: (uploaderProfile as any).total_earnings + 250,
+              })
+              .eq("id", userId);
+          }
+        }
+        break;
+      }
+    }
+
+    return new Response(
+      JSON.stringify({ success: true, payment_type: payment.payment_type }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (err) {
+    console.error("Error:", err);
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
