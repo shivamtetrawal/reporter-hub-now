@@ -137,6 +137,9 @@ export default function ProfilePage() {
                 {isReporter && <BadgeCheck className="w-5 h-5 text-accent" />}
               </div>
               <p className="text-sm text-muted-foreground">@{profile.username}</p>
+              {(profile as any).employment_id && (
+                <p className="text-[10px] text-primary font-mono font-semibold">ID: {(profile as any).employment_id}</p>
+              )}
             </div>
           </div>
 

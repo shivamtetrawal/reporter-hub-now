@@ -310,6 +310,7 @@ export type Database = {
           created_at: string
           district: string | null
           email: string | null
+          employment_id: string | null
           full_name: string
           id: string
           monthly_sub_active: boolean | null
@@ -336,6 +337,7 @@ export type Database = {
           created_at?: string
           district?: string | null
           email?: string | null
+          employment_id?: string | null
           full_name: string
           id: string
           monthly_sub_active?: boolean | null
@@ -362,6 +364,7 @@ export type Database = {
           created_at?: string
           district?: string | null
           email?: string | null
+          employment_id?: string | null
           full_name?: string
           id?: string
           monthly_sub_active?: boolean | null
@@ -410,6 +413,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_employment_id: { Args: never; Returns: string }
       generate_referral_code: { Args: never; Returns: string }
       get_user_role: {
         Args: { _user_id: string }
