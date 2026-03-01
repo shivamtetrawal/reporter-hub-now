@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { useRazorpay } from "@/hooks/useRazorpay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,7 @@ import { toast } from "sonner";
 export default function UploadPage() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
+  const { initiatePayment, processing } = useRazorpay();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -136,12 +138,33 @@ export default function UploadPage() {
         status: "pending" as const,
       };
 
-      const { error: insertError } = await supabase.from("news").insert(insertData);
+      const { data: insertedNews, error: insertError } = await supabase
+        .from("news")
+        .insert(insertData)
+        .select("id")
+        .single();
 
       if (insertError) throw insertError;
 
-      toast.success("Video uploaded! Awaiting approval.");
-      navigate("/");
+      if (withAd === "with" && insertedNews) {
+        // Initiate ad boost payment via Razorpay
+        setUploading(false);
+        initiatePayment({
+          payment_type: "ad_boost",
+          news_id: insertedNews.id,
+          onSuccess: () => {
+            toast.success("Video uploaded & ad boost paid! Awaiting approval.");
+            navigate("/");
+          },
+          onFailure: () => {
+            toast.info("Video uploaded but ad payment failed. You can retry later.");
+            navigate("/");
+          },
+        });
+      } else {
+        toast.success("Video uploaded! Awaiting approval.");
+        navigate("/");
+      }
     } catch (error: any) {
       console.error("Upload error:", error);
       toast.error(error.message || "Failed to upload video");
@@ -382,12 +405,12 @@ export default function UploadPage() {
         <Button
           type="submit"
           className="w-full bg-gradient-breaking hover:opacity-90"
-          disabled={!videoFile || !caption.trim() || uploading}
+          disabled={!videoFile || !caption.trim() || uploading || processing}
         >
-          {uploading ? (
+          {uploading || processing ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Uploading...
+              {processing ? "Processing Payment..." : "Uploading..."}
             </>
           ) : withAd === "with" ? (
             `Continue to Payment (₹${AD_BOOST_PRICE})`

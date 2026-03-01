@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { useRazorpay } from "@/hooks/useRazorpay";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { ROLE_LABELS, REFERRAL_PAYOUTS } from "@/lib/constants";
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
+  const { initiatePayment, processing } = useRazorpay();
   const [activeTab, setActiveTab] = useState<"posts" | "liked" | "saved">("posts");
   const [stats, setStats] = useState({ posts: 0, likes: 0, followers: 0, following: 0, views: 0 });
   const [copied, setCopied] = useState(false);
@@ -287,13 +289,21 @@ export default function ProfilePage() {
             <motion.button
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              onClick={() => navigate("/auth?upgrade=true")}
-              className="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-accent to-news-purple"
+              onClick={() =>
+                initiatePayment({
+                  payment_type: "subscription_paid",
+                  onSuccess: () => toast.success("You're now a Supporter! 🎉"),
+                })
+              }
+              disabled={processing}
+              className="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-accent to-news-purple disabled:opacity-50"
             >
               <div className="flex items-center gap-3">
                 <Crown className="w-5 h-5 text-white" />
                 <div className="text-left">
-                  <span className="font-semibold text-white text-sm">Upgrade to Supporter</span>
+                  <span className="font-semibold text-white text-sm">
+                    {processing ? "Processing..." : "Upgrade to Supporter"}
+                  </span>
                   <p className="text-[10px] text-white/70">Ad-free experience for ₹560/year</p>
                 </div>
               </div>
