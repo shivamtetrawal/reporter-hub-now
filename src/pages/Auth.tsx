@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/hooks/useAuth";
+import { useRazorpay } from "@/hooks/useRazorpay";
 import { INDIAN_STATES, DISTRICTS_BY_STATE, NEWS_CATEGORIES, USER_ROLES } from "@/lib/constants";
 import { toast } from "sonner";
 import appLogo from "@/assets/logo.png";
@@ -18,8 +19,8 @@ type AuthMode = "login" | "register";
 export default function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { signIn, signUp, loading } = useAuth();
-  
+  const { signIn, signUp, loading, user } = useAuth();
+  const { initiatePayment, processing } = useRazorpay();
   const [mode, setMode] = useState<AuthMode>(searchParams.get("mode") === "register" ? "register" : "login");
   const [showPassword, setShowPassword] = useState(false);
   
@@ -123,8 +124,20 @@ export default function AuthPage() {
 
         if (selectedRole === "free") {
           navigate("/");
-        } else {
-          toast.info("Please check your email to verify your account, then complete payment.");
+        } else if (selectedRole === "paid") {
+          // Initiate Razorpay payment for Supporter
+          initiatePayment({
+            payment_type: "subscription_paid",
+            onSuccess: () => navigate("/"),
+            onFailure: () => toast.error("Payment failed. You can retry from your profile."),
+          });
+        } else if (selectedRole === "reporter") {
+          // Initiate Razorpay payment for Reporter
+          initiatePayment({
+            payment_type: "subscription_reporter",
+            onSuccess: () => navigate("/"),
+            onFailure: () => toast.error("Payment failed. You can retry from your profile."),
+          });
         }
       }
     } catch (error) {
@@ -386,7 +399,7 @@ export default function AuthPage() {
               <Button
                 type="submit"
                 className="w-full bg-gradient-breaking hover:opacity-90 text-white font-medium"
-                disabled={loading}
+                disabled={loading || processing}
               >
                 {loading ? (
                   <motion.div

@@ -426,6 +426,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_payout: {
+        Args: { payout_amount: number; target_id: string }
+        Returns: undefined
+      }
       increment_views: { Args: { news_id: string }; Returns: undefined }
       is_bureau_for_district: {
         Args: { _district: string; _user_id: string }
