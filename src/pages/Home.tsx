@@ -103,10 +103,10 @@ export default function HomePage() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1.5 block">District / City</label>
-              <Select value={selectedDistrict} onValueChange={setSelectedDistrict} disabled={!selectedState}>
+              <Select value={selectedDistrict || "all"} onValueChange={(v) => setSelectedDistrict(v === "all" ? "" : v)}>
                 <SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger>
                 <SelectContent className="max-h-60">
-                  <SelectItem value="">All Districts</SelectItem>
+                  <SelectItem value="all">All Districts</SelectItem>
                   {districts.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
                   ))}
