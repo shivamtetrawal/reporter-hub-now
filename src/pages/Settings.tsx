@@ -5,7 +5,8 @@ import {
   User, Bell, Lock, Palette, Globe, HelpCircle,
   ChevronRight, Moon, Sun, Volume2, VolumeX,
   Shield, Mail, Phone, Eye, EyeOff,
-  LogOut, Info, FileText, MessageSquare, Monitor
+  LogOut, Info, FileText, MessageSquare, Monitor,
+  CreditCard, Crown
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -68,18 +69,13 @@ export default function SettingsPage() {
   const [selectedState, setSelectedState] = useState(profile?.state || "");
   const [saving, setSaving] = useState(false);
 
-  // Notification preferences (local state for now)
   const [pushNotifications, setPushNotifications] = useState(true);
   const [breakingAlerts, setBreakingAlerts] = useState(true);
   const [likeNotifications, setLikeNotifications] = useState(true);
   const [commentNotifications, setCommentNotifications] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-
-  // Privacy
   const [profilePublic, setProfilePublic] = useState(true);
   const [showLocation, setShowLocation] = useState(true);
-
-  // Display
   const [autoplayVideos, setAutoplayVideos] = useState(true);
   const [language, setLanguage] = useState("en");
 
@@ -184,8 +180,18 @@ export default function SettingsPage() {
           )}
         </motion.div>
 
-        {/* Notifications */}
+        {/* Subscription & Payments */}
         <div className="px-4 mb-2">
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
+            Subscription & Payments
+          </h3>
+        </div>
+        <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
+          <SettingItem icon={Crown} label="Subscription" description="View your plan & payment history" onClick={() => navigate("/settings/subscription")} iconColor="text-primary" />
+        </div>
+
+        {/* Notifications */}
+        <div className="px-4 mt-6 mb-2">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
             Notifications
           </h3>
@@ -199,15 +205,15 @@ export default function SettingsPage() {
             <Switch checked={breakingAlerts} onCheckedChange={setBreakingAlerts} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={Bell} label="Like Notifications" iconColor="text-news-red">
+          <SettingItem icon={Bell} label="Like Notifications" iconColor="text-primary">
             <Switch checked={likeNotifications} onCheckedChange={setLikeNotifications} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={MessageSquare} label="Comment Notifications" iconColor="text-news-blue">
+          <SettingItem icon={MessageSquare} label="Comment Notifications" iconColor="text-accent">
             <Switch checked={commentNotifications} onCheckedChange={setCommentNotifications} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={soundEnabled ? Volume2 : VolumeX} label="Sound" iconColor="text-news-green">
+          <SettingItem icon={soundEnabled ? Volume2 : VolumeX} label="Sound" iconColor="text-accent">
             <Switch checked={soundEnabled} onCheckedChange={setSoundEnabled} />
           </SettingItem>
         </div>
@@ -219,11 +225,11 @@ export default function SettingsPage() {
           </h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
-          <SettingItem icon={profilePublic ? Eye : EyeOff} label="Public Profile" description="Anyone can see your profile" iconColor="text-news-purple">
+          <SettingItem icon={profilePublic ? Eye : EyeOff} label="Public Profile" description="Anyone can see your profile" iconColor="text-accent">
             <Switch checked={profilePublic} onCheckedChange={setProfilePublic} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={Globe} label="Show Location" description="Display city/state on posts" iconColor="text-news-blue">
+          <SettingItem icon={Globe} label="Show Location" description="Display city/state on posts" iconColor="text-accent">
             <Switch checked={showLocation} onCheckedChange={setShowLocation} />
           </SettingItem>
           <Separator className="mx-4" />
@@ -232,9 +238,9 @@ export default function SettingsPage() {
             const { error } = await supabase.auth.resetPasswordForEmail(user.email);
             if (error) toast.error("Failed to send reset email");
             else toast.success("Password reset email sent to " + user.email);
-          }} iconColor="text-news-orange" />
+          }} iconColor="text-primary" />
           <Separator className="mx-4" />
-          <SettingItem icon={Shield} label="Two-Factor Authentication" onClick={() => toast.info("Coming soon")} iconColor="text-news-green" />
+          <SettingItem icon={Shield} label="Two-Factor Authentication" onClick={() => toast.info("Coming soon")} iconColor="text-accent" />
         </div>
 
         {/* Display */}
@@ -244,7 +250,7 @@ export default function SettingsPage() {
           </h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
-          <SettingItem icon={theme === "dark" ? Moon : Sun} label="Theme" description="Switch between light and dark" iconColor="text-news-gold">
+          <SettingItem icon={theme === "dark" ? Moon : Sun} label="Theme" description="Switch between light and dark" iconColor="text-primary">
             <Select value={theme} onValueChange={(v) => setTheme(v as "dark" | "light" | "system")}>
               <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -259,7 +265,7 @@ export default function SettingsPage() {
             <Switch checked={autoplayVideos} onCheckedChange={setAutoplayVideos} />
           </SettingItem>
           <Separator className="mx-4" />
-          <SettingItem icon={Globe} label="Language" iconColor="text-news-blue">
+          <SettingItem icon={Globe} label="Language" iconColor="text-accent">
             <Select value={language} onValueChange={setLanguage}>
               <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -274,17 +280,17 @@ export default function SettingsPage() {
         {/* Support */}
         <div className="px-4 mt-6 mb-2">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Support
+            Support & Legal
           </h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
-          <SettingItem icon={HelpCircle} label="Help & Support" onClick={() => toast.info("Contact support@mssnewz.com")} iconColor="text-news-blue" />
+          <SettingItem icon={HelpCircle} label="Help & Support" onClick={() => navigate("/settings/help")} iconColor="text-accent" />
           <Separator className="mx-4" />
-          <SettingItem icon={FileText} label="Terms of Service" onClick={() => toast.info("Terms page coming soon")} iconColor="text-muted-foreground" />
+          <SettingItem icon={FileText} label="Terms & Conditions" onClick={() => navigate("/settings/terms")} iconColor="text-muted-foreground" />
           <Separator className="mx-4" />
-          <SettingItem icon={Lock} label="Privacy Policy" onClick={() => toast.info("Privacy page coming soon")} iconColor="text-muted-foreground" />
+          <SettingItem icon={Lock} label="Privacy Policy" onClick={() => navigate("/settings/privacy")} iconColor="text-muted-foreground" />
           <Separator className="mx-4" />
-          <SettingItem icon={Info} label="About MSS Newz" description="Version 1.0.0" iconColor="text-muted-foreground" />
+          <SettingItem icon={Info} label="About MSS Newz" description="Version 1.0.0" onClick={() => navigate("/settings/about")} iconColor="text-muted-foreground" />
         </div>
 
         {/* Danger Zone */}

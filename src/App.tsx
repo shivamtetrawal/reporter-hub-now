@@ -10,12 +10,18 @@ import Auth from "./pages/Auth";
 import Explore from "./pages/Explore";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
+import PublicProfile from "./pages/PublicProfile";
 import Upload from "./pages/Upload";
 import AdminPanel from "./pages/AdminPanel";
 import BureauPanel from "./pages/BureauPanel";
 import StateBureauPanel from "./pages/StateBureauPanel";
 import Settings from "./pages/Settings";
 import NewsDetail from "./pages/NewsDetail";
+import SubscriptionManagement from "./pages/SubscriptionManagement";
+import TermsAndConditions from "./pages/TermsAndConditions";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import About from "./pages/About";
+import HelpSupport from "./pages/HelpSupport";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,11 +40,17 @@ const App = () => (
             <Route path="/explore" element={<Explore />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/profile/:username" element={<PublicProfile />} />
             <Route path="/upload" element={<Upload />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
             <Route path="/state-bureau" element={<StateBureauPanel />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/subscription" element={<SubscriptionManagement />} />
+            <Route path="/settings/terms" element={<TermsAndConditions />} />
+            <Route path="/settings/privacy" element={<PrivacyPolicy />} />
+            <Route path="/settings/about" element={<About />} />
+            <Route path="/settings/help" element={<HelpSupport />} />
             <Route path="/news/:id" element={<NewsDetail />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

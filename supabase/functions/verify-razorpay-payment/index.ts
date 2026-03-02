@@ -62,7 +62,6 @@ Deno.serve(async (req) => {
 
     const RAZORPAY_KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
 
-    // Verify signature
     const isValid = await verifySignature(
       razorpay_order_id,
       razorpay_payment_id,
@@ -82,7 +81,6 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Get payment record
     const { data: payment, error: paymentErr } = await serviceClient
       .from("payments")
       .select("*")
@@ -100,16 +98,19 @@ Deno.serve(async (req) => {
     // Update payment status
     await serviceClient
       .from("payments")
-      .update({
-        razorpay_payment_id,
-        status: "paid",
-      })
+      .update({ razorpay_payment_id, status: "paid" })
       .eq("id", payment.id);
 
     const expiresAt = new Date();
     expiresAt.setFullYear(expiresAt.getFullYear() + 1);
 
-    // Apply effects based on payment type
+    // Get user profile for referral processing
+    const { data: userProfile } = await serviceClient
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .single();
+
     switch (payment.payment_type) {
       case "subscription_paid": {
         await serviceClient
@@ -122,6 +123,30 @@ Deno.serve(async (req) => {
             approval_status: "approved",
           })
           .eq("id", userId);
+
+        // Process supporter referral
+        if (userProfile?.referred_by) {
+          const { data: referrer } = await serviceClient
+            .from("profiles")
+            .select("id, role")
+            .eq("id", userProfile.referred_by)
+            .single();
+
+          if (referrer) {
+            // Referrer gets ₹150
+            await serviceClient.rpc("increment_payout", { target_id: referrer.id, payout_amount: 150 });
+
+            // Track referral
+            await serviceClient.from("referral_tracking").insert({
+              referrer_id: referrer.id,
+              referred_user_id: userId,
+              referral_type: "supporter_signup",
+              referrer_role: referrer.role,
+              referrer_commission: 150,
+              status: "pending",
+            });
+          }
+        }
         break;
       }
       case "subscription_reporter": {
@@ -132,6 +157,86 @@ Deno.serve(async (req) => {
             subscription_expires_at: expiresAt.toISOString(),
           })
           .eq("id", userId);
+
+        // Process reporter referral commissions
+        if (userProfile?.referred_by) {
+          const { data: referrer } = await serviceClient
+            .from("profiles")
+            .select("id, role, state, district")
+            .eq("id", userProfile.referred_by)
+            .single();
+
+          if (referrer) {
+            let referrerCommission = 0;
+            let bureauCommission = 0;
+            let bureauId: string | null = null;
+            let stateBureauCommission = 0;
+            let stateBureauId: string | null = null;
+
+            if (referrer.role === "reporter") {
+              referrerCommission = 50;
+              // District bureau gets ₹100
+              if (userProfile.district) {
+                const { data: bureau } = await serviceClient
+                  .from("profiles")
+                  .select("id")
+                  .eq("role", "bureau")
+                  .eq("district", userProfile.district)
+                  .maybeSingle();
+                if (bureau) { bureauCommission = 100; bureauId = bureau.id; }
+              }
+              // State bureau gets ₹150
+              if (userProfile.state) {
+                const { data: stateBureau } = await serviceClient
+                  .from("profiles")
+                  .select("id")
+                  .eq("role", "state_bureau")
+                  .eq("state", userProfile.state)
+                  .maybeSingle();
+                if (stateBureau) { stateBureauCommission = 150; stateBureauId = stateBureau.id; }
+              }
+            } else if (referrer.role === "bureau") {
+              referrerCommission = 150;
+              // State bureau gets ₹150
+              if (userProfile.state) {
+                const { data: stateBureau } = await serviceClient
+                  .from("profiles")
+                  .select("id")
+                  .eq("role", "state_bureau")
+                  .eq("state", userProfile.state)
+                  .maybeSingle();
+                if (stateBureau) { stateBureauCommission = 150; stateBureauId = stateBureau.id; }
+              }
+            } else if (referrer.role === "state_bureau") {
+              referrerCommission = 300;
+            }
+
+            // Pay commissions
+            if (referrerCommission > 0) {
+              await serviceClient.rpc("increment_payout", { target_id: referrer.id, payout_amount: referrerCommission });
+            }
+            if (bureauCommission > 0 && bureauId) {
+              await serviceClient.rpc("increment_payout", { target_id: bureauId, payout_amount: bureauCommission });
+            }
+            if (stateBureauCommission > 0 && stateBureauId) {
+              await serviceClient.rpc("increment_payout", { target_id: stateBureauId, payout_amount: stateBureauCommission });
+            }
+
+            // Track referral
+            await serviceClient.from("referral_tracking").insert({
+              referrer_id: referrer.id,
+              referred_user_id: userId,
+              referral_type: "reporter_signup",
+              referrer_role: referrer.role,
+              referrer_commission: referrerCommission,
+              bureau_commission: bureauCommission,
+              bureau_id: bureauId,
+              state_bureau_commission: stateBureauCommission,
+              state_bureau_id: stateBureauId,
+              status: "pending",
+            });
+          }
+        }
         break;
       }
       case "ad_boost": {
@@ -143,68 +248,35 @@ Deno.serve(async (req) => {
             .eq("id", newsId);
         }
 
-        // Increment ad videos count
-        await serviceClient
-          .from("profiles")
-          .update({
-            ad_videos_month: (payment as any).ad_videos_month
-              ? (payment as any).ad_videos_month + 1
-              : 1,
-          })
-          .eq("id", userId);
-
         // Process ad boost commissions
-        const { data: uploaderProfile } = await serviceClient
-          .from("profiles")
-          .select("role, state, district")
-          .eq("id", userId)
-          .single();
-
-        if (uploaderProfile) {
-          const role = uploaderProfile.role;
+        if (userProfile) {
+          const role = userProfile.role;
           if (role === "reporter" || role === "bureau") {
-            // Pay district bureau chief
-            if (uploaderProfile.district) {
+            if (userProfile.district) {
               const { data: bureauChief } = await serviceClient
                 .from("profiles")
                 .select("id")
                 .eq("role", "bureau")
-                .eq("district", uploaderProfile.district)
+                .eq("district", userProfile.district)
                 .neq("id", userId)
                 .maybeSingle();
-
               if (bureauChief) {
-                await serviceClient.rpc("increment_payout", {
-                  target_id: bureauChief.id,
-                  payout_amount: 100,
-                });
+                await serviceClient.rpc("increment_payout", { target_id: bureauChief.id, payout_amount: 100 });
               }
             }
-            // Pay state bureau chief
-            if (uploaderProfile.state) {
+            if (userProfile.state) {
               const { data: stateBureau } = await serviceClient
                 .from("profiles")
                 .select("id")
                 .eq("role", "state_bureau")
-                .eq("state", uploaderProfile.state)
+                .eq("state", userProfile.state)
                 .maybeSingle();
-
               if (stateBureau) {
-                await serviceClient.rpc("increment_payout", {
-                  target_id: stateBureau.id,
-                  payout_amount: 150,
-                });
+                await serviceClient.rpc("increment_payout", { target_id: stateBureau.id, payout_amount: 150 });
               }
             }
           } else if (role === "state_bureau") {
-            // State bureau gets ₹250
-            await serviceClient
-              .from("profiles")
-              .update({
-                pending_payout: (uploaderProfile as any).pending_payout + 250,
-                total_earnings: (uploaderProfile as any).total_earnings + 250,
-              })
-              .eq("id", userId);
+            await serviceClient.rpc("increment_payout", { target_id: userId, payout_amount: 250 });
           }
         }
         break;
