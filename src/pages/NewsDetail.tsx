@@ -71,6 +71,8 @@ export default function NewsDetailPage() {
   const [commentText, setCommentText] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
   const [showFullCaption, setShowFullCaption] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -78,6 +80,45 @@ export default function NewsDetailPage() {
     fetchComments();
     if (user) checkIfLiked();
   }, [id, user]);
+
+  useEffect(() => {
+    if (!user || !news) return;
+    const checkFollow = async () => {
+      const { data } = await supabase
+        .from("follows")
+        .select("id")
+        .eq("follower_id", user.id)
+        .eq("following_id", news.reporter.id)
+        .maybeSingle();
+      setIsFollowing(!!data);
+    };
+    checkFollow();
+  }, [user, news]);
+
+  const handleFollow = async () => {
+    if (!user) { toast.error("Please sign in to follow"); return; }
+    if (!news) return;
+    setFollowLoading(true);
+    try {
+      if (isFollowing) {
+        await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", news.reporter.id);
+        setIsFollowing(false);
+      } else {
+        await supabase.from("follows").insert({ follower_id: user.id, following_id: news.reporter.id });
+        setIsFollowing(true);
+        await supabase.from("notifications").insert({
+          user_id: news.reporter.id,
+          title: "New Follower",
+          message: `${profile?.full_name || "Someone"} started following you`,
+          type: "follow",
+        });
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed");
+    } finally {
+      setFollowLoading(false);
+    }
+  };
 
   const fetchNewsDetail = async () => {
     try {
@@ -402,9 +443,16 @@ export default function NewsDetailPage() {
                 <p className="text-xs text-muted-foreground">@{news.reporter.username}</p>
               </div>
             </button>
-            <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-5">
-              Follow
-            </Button>
+            {user?.id !== news.reporter.id && (
+              <Button
+                size="sm"
+                className={cn("rounded-full px-5", isFollowing ? "bg-muted text-foreground hover:bg-muted/80" : "bg-primary text-primary-foreground hover:bg-primary/90")}
+                onClick={handleFollow}
+                disabled={followLoading}
+              >
+                {isFollowing ? "Following" : "Follow"}
+              </Button>
+            )}
           </div>
 
           {/* Action Bar */}

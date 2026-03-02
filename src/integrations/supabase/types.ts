@@ -302,12 +302,16 @@ export type Database = {
       }
       profiles: {
         Row: {
+          aadhar_back_url: string | null
+          aadhar_front_url: string | null
+          aadhar_number: string | null
           ad_videos_month: number | null
           ad_videos_reset_at: string | null
           approval_status: Database["public"]["Enums"]["approval_status"] | null
           avatar_url: string | null
           category: Database["public"]["Enums"]["news_category"] | null
           created_at: string
+          date_of_birth: string | null
           district: string | null
           email: string | null
           employment_id: string | null
@@ -316,6 +320,7 @@ export type Database = {
           monthly_sub_active: boolean | null
           pending_payout: number | null
           phone: string | null
+          qualification: string | null
           referral_code: string | null
           referred_by: string | null
           role: Database["public"]["Enums"]["app_role"]
@@ -327,6 +332,9 @@ export type Database = {
           yearly_fee_paid: boolean | null
         }
         Insert: {
+          aadhar_back_url?: string | null
+          aadhar_front_url?: string | null
+          aadhar_number?: string | null
           ad_videos_month?: number | null
           ad_videos_reset_at?: string | null
           approval_status?:
@@ -335,6 +343,7 @@ export type Database = {
           avatar_url?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
+          date_of_birth?: string | null
           district?: string | null
           email?: string | null
           employment_id?: string | null
@@ -343,6 +352,7 @@ export type Database = {
           monthly_sub_active?: boolean | null
           pending_payout?: number | null
           phone?: string | null
+          qualification?: string | null
           referral_code?: string | null
           referred_by?: string | null
           role?: Database["public"]["Enums"]["app_role"]
@@ -354,6 +364,9 @@ export type Database = {
           yearly_fee_paid?: boolean | null
         }
         Update: {
+          aadhar_back_url?: string | null
+          aadhar_front_url?: string | null
+          aadhar_number?: string | null
           ad_videos_month?: number | null
           ad_videos_reset_at?: string | null
           approval_status?:
@@ -362,6 +375,7 @@ export type Database = {
           avatar_url?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
+          date_of_birth?: string | null
           district?: string | null
           email?: string | null
           employment_id?: string | null
@@ -370,6 +384,7 @@ export type Database = {
           monthly_sub_active?: boolean | null
           pending_payout?: number | null
           phone?: string | null
+          qualification?: string | null
           referral_code?: string | null
           referred_by?: string | null
           role?: Database["public"]["Enums"]["app_role"]
@@ -384,6 +399,83 @@ export type Database = {
           {
             foreignKeyName: "profiles_referred_by_fkey"
             columns: ["referred_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_tracking: {
+        Row: {
+          bureau_commission: number
+          bureau_id: string | null
+          created_at: string
+          id: string
+          paid_at: string | null
+          referral_type: string
+          referred_user_id: string
+          referrer_commission: number
+          referrer_id: string
+          referrer_role: string
+          state_bureau_commission: number
+          state_bureau_id: string | null
+          status: string
+        }
+        Insert: {
+          bureau_commission?: number
+          bureau_id?: string | null
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referral_type: string
+          referred_user_id: string
+          referrer_commission?: number
+          referrer_id: string
+          referrer_role: string
+          state_bureau_commission?: number
+          state_bureau_id?: string | null
+          status?: string
+        }
+        Update: {
+          bureau_commission?: number
+          bureau_id?: string | null
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referral_type?: string
+          referred_user_id?: string
+          referrer_commission?: number
+          referrer_id?: string
+          referrer_role?: string
+          state_bureau_commission?: number
+          state_bureau_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_tracking_bureau_id_fkey"
+            columns: ["bureau_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_tracking_referred_user_id_fkey"
+            columns: ["referred_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_tracking_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_tracking_state_bureau_id_fkey"
+            columns: ["state_bureau_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]

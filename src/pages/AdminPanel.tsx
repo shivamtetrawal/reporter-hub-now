@@ -95,6 +95,10 @@ export default function AdminPanel() {
   const [broadcastTarget, setBroadcastTarget] = useState("all");
   const [sending, setSending] = useState(false);
 
+  // Referral tracking
+  const [referrals, setReferrals] = useState<any[]>([]);
+  const [referralsLoading, setReferralsLoading] = useState(true);
+
   // Reward tracking
   const [topReporters, setTopReporters] = useState<{ name: string; likes: number; payout: number }[]>([]);
 
@@ -204,11 +208,50 @@ export default function AdminPanel() {
     setPaymentsLoading(false);
   };
 
+  const fetchReferrals = async () => {
+    setReferralsLoading(true);
+    const { data } = await supabase
+      .from("referral_tracking")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    
+    if (data && data.length > 0) {
+      // Fetch profile info for all relevant user IDs
+      const userIds = new Set<string>();
+      data.forEach((r: any) => {
+        userIds.add(r.referrer_id);
+        userIds.add(r.referred_user_id);
+        if (r.bureau_id) userIds.add(r.bureau_id);
+        if (r.state_bureau_id) userIds.add(r.state_bureau_id);
+      });
+      
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, full_name, username, role")
+        .in("id", Array.from(userIds));
+      
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      
+      setReferrals(data.map((r: any) => ({
+        ...r,
+        referrer: profileMap.get(r.referrer_id),
+        referred: profileMap.get(r.referred_user_id),
+        bureau: r.bureau_id ? profileMap.get(r.bureau_id) : null,
+        state_bureau: r.state_bureau_id ? profileMap.get(r.state_bureau_id) : null,
+      })));
+    } else {
+      setReferrals([]);
+    }
+    setReferralsLoading(false);
+  };
+
   useEffect(() => {
     if (isAdmin) {
       fetchStats();
       fetchPayments();
       fetchTopReporters();
+      fetchReferrals();
     }
   }, [isAdmin]);
 
@@ -378,11 +421,12 @@ export default function AdminPanel() {
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6 mb-4 h-10">
+          <TabsList className="grid w-full grid-cols-7 mb-4 h-10">
             <TabsTrigger value="overview" className="text-xs"><BarChart3 className="w-3.5 h-3.5 mr-1" />Overview</TabsTrigger>
             <TabsTrigger value="users" className="text-xs"><Users className="w-3.5 h-3.5 mr-1" />Users</TabsTrigger>
             <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />Content</TabsTrigger>
             <TabsTrigger value="payments" className="text-xs"><DollarSign className="w-3.5 h-3.5 mr-1" />Payments</TabsTrigger>
+            <TabsTrigger value="referrals" className="text-xs"><Gift className="w-3.5 h-3.5 mr-1" />Referrals</TabsTrigger>
             <TabsTrigger value="payouts" className="text-xs"><Wallet className="w-3.5 h-3.5 mr-1" />Payouts</TabsTrigger>
             <TabsTrigger value="broadcast" className="text-xs"><Send className="w-3.5 h-3.5 mr-1" />Broadcast</TabsTrigger>
           </TabsList>
@@ -736,6 +780,100 @@ export default function AdminPanel() {
                         )}>{p.status}</span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
+
+          {/* Referrals Tab */}
+          <TabsContent value="referrals">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-headline text-lg">Referral Tracking</h3>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchReferrals}><RefreshCw className="w-4 h-4" /></Button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mb-4">
+              <Card className="border-border">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xl font-headline">{referrals.length}</p>
+                  <p className="text-[10px] text-muted-foreground">Total Referrals</p>
+                </CardContent>
+              </Card>
+              <Card className="border-border">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xl font-headline">{referrals.filter(r => r.referral_type === "reporter_signup").length}</p>
+                  <p className="text-[10px] text-muted-foreground">Reporter Referrals</p>
+                </CardContent>
+              </Card>
+              <Card className="border-border">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xl font-headline">{referrals.filter(r => r.referral_type === "supporter_signup").length}</p>
+                  <p className="text-[10px] text-muted-foreground">Supporter Referrals</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">Referrer</TableHead>
+                    <TableHead className="text-xs">Referred User</TableHead>
+                    <TableHead className="text-xs">Type</TableHead>
+                    <TableHead className="text-xs">Commissions</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
+                    <TableHead className="text-xs">Date</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {referralsLoading ? (
+                    <TableRow><TableCell colSpan={7} className="text-center py-8 text-sm text-muted-foreground">Loading...</TableCell></TableRow>
+                  ) : referrals.length === 0 ? (
+                    <TableRow><TableCell colSpan={7} className="text-center py-8 text-sm text-muted-foreground">No referrals yet</TableCell></TableRow>
+                  ) : referrals.map((r) => (
+                    <TableRow key={r.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div>
+                          <p className="text-sm font-medium">{r.referrer?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground capitalize">{r.referrer_role}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm">{r.referred?.full_name || "Unknown"}</p>
+                      </TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          r.referral_type === "reporter_signup" ? "bg-primary/10 text-primary" : "bg-accent/10 text-accent"
+                        )}>{r.referral_type.replace(/_/g, " ")}</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-[10px] space-y-0.5">
+                          <p>Referrer: <span className="font-medium">₹{r.referrer_commission}</span></p>
+                          {r.bureau_commission > 0 && <p>Bureau: <span className="font-medium">₹{r.bureau_commission}</span> ({r.bureau?.full_name})</p>}
+                          {r.state_bureau_commission > 0 && <p>State: <span className="font-medium">₹{r.state_bureau_commission}</span> ({r.state_bureau?.full_name})</p>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          r.status === "paid" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500"
+                        )}>{r.status}</span>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell>
+                        {r.status === "pending" && (
+                          <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white" onClick={async () => {
+                            await supabase.from("referral_tracking").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", r.id);
+                            toast.success("Marked as paid");
+                            fetchReferrals();
+                          }}>
+                            Mark Paid
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
