@@ -4,7 +4,8 @@ import {
   Users, Video, DollarSign, Search, CheckCircle, XCircle, Shield, UserPlus,
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
-  Gift, Megaphone, Wallet
+  Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
+  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,6 +19,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
@@ -39,6 +42,17 @@ interface UserProfile {
   total_earnings: number | null;
   pending_payout: number | null;
   referral_code: string | null;
+  employment_id: string | null;
+  phone: string | null;
+  aadhar_number: string | null;
+  aadhar_front_url: string | null;
+  aadhar_back_url: string | null;
+  qualification: string | null;
+  date_of_birth: string | null;
+  yearly_fee_paid: boolean | null;
+  subscription_expires_at: string | null;
+  monthly_sub_active: boolean | null;
+  referred_by: string | null;
 }
 
 interface NewsItem {
@@ -51,6 +65,12 @@ interface NewsItem {
   likes: number | null;
   is_featured: boolean | null;
   with_ad: boolean | null;
+  video_url: string;
+  thumbnail_url: string | null;
+  state: string | null;
+  city: string | null;
+  tags: string[] | null;
+  reporter_id: string;
   reporter: { full_name: string; username: string } | null;
 }
 
@@ -60,6 +80,9 @@ interface Payment {
   payment_type: string;
   status: string | null;
   created_at: string;
+  razorpay_payment_id: string | null;
+  razorpay_order_id: string | null;
+  user_id: string;
   user: { full_name: string; username: string } | null;
 }
 
@@ -79,6 +102,7 @@ export default function AdminPanel() {
   const [usersLoading, setUsersLoading] = useState(true);
   const [newsList, setNewsList] = useState<NewsItem[]>([]);
   const [newsStatus, setNewsStatus] = useState("all");
+  const [newsSearch, setNewsSearch] = useState("");
   const [newsLoading, setNewsLoading] = useState(true);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
@@ -86,28 +110,45 @@ export default function AdminPanel() {
     totalUsers: 0, totalNews: 0, totalRevenue: 0, activeReporters: 0,
     pendingNews: 0, todaySignups: 0, totalViews: 0, freeUsers: 0, supporters: 0,
     bureauChiefs: 0, stateBureaus: 0, approvedNews: 0, rejectedNews: 0,
-    totalLikes: 0, totalComments: 0, adBoostNews: 0, totalPendingPayouts: 0
+    totalLikes: 0, totalComments: 0, adBoostNews: 0, totalPendingPayouts: 0,
+    totalFollows: 0
   });
 
-  // Broadcast notification
+  // Broadcast
   const [broadcastTitle, setBroadcastTitle] = useState("");
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [broadcastTarget, setBroadcastTarget] = useState("all");
   const [sending, setSending] = useState(false);
+  const [broadcastHistory, setBroadcastHistory] = useState<any[]>([]);
 
   // Referral tracking
   const [referrals, setReferrals] = useState<any[]>([]);
   const [referralsLoading, setReferralsLoading] = useState(true);
 
-  // Reward tracking
+  // Top reporters
   const [topReporters, setTopReporters] = useState<{ name: string; likes: number; payout: number }[]>([]);
+
+  // Detail modals
+  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+  const [userDetailOpen, setUserDetailOpen] = useState(false);
+  const [userNews, setUserNews] = useState<NewsItem[]>([]);
+  const [userPayments, setUserPayments] = useState<Payment[]>([]);
+  const [userReferrals, setUserReferrals] = useState<any[]>([]);
+  const [userFollowers, setUserFollowers] = useState(0);
+  const [userFollowing, setUserFollowing] = useState(0);
+
+  // News detail
+  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null);
+  const [newsDetailOpen, setNewsDetailOpen] = useState(false);
+  const [newsComments, setNewsComments] = useState<any[]>([]);
 
   const isAdmin = profile?.role === "admin";
 
+  // ----------- FETCHERS -----------
   const fetchStats = async () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes] = await Promise.all([
+    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes, followsRes] = await Promise.all([
       supabase.from("profiles").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }),
       supabase.from("payments").select("amount").eq("status", "completed"),
@@ -123,10 +164,14 @@ export default function AdminPanel() {
       supabase.from("news_likes").select("id", { count: "exact", head: true }),
       supabase.from("comments").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }).eq("with_ad", true),
+      supabase.from("follows").select("id", { count: "exact", head: true }),
     ]);
 
     const { data: payoutData } = await supabase.from("profiles").select("pending_payout").gt("pending_payout", 0);
     const totalPending = (payoutData || []).reduce((sum, p) => sum + Number(p.pending_payout || 0), 0);
+
+    const { data: viewsData } = await supabase.from("news").select("views");
+    const totalViews = (viewsData || []).reduce((sum, n) => sum + (n.views || 0), 0);
 
     setStats({
       totalUsers: usersRes.count || 0,
@@ -135,7 +180,7 @@ export default function AdminPanel() {
       activeReporters: reportersRes.count || 0,
       pendingNews: pendingRes.count || 0,
       todaySignups: todayRes.count || 0,
-      totalViews: 0,
+      totalViews,
       freeUsers: freeRes.count || 0,
       supporters: supportersRes.count || 0,
       bureauChiefs: bureauRes.count || 0,
@@ -146,6 +191,7 @@ export default function AdminPanel() {
       totalComments: commentsRes.count || 0,
       adBoostNews: adBoostRes.count || 0,
       totalPendingPayouts: totalPending,
+      totalFollows: followsRes.count || 0,
     });
   };
 
@@ -178,7 +224,7 @@ export default function AdminPanel() {
     setNewsLoading(true);
     let query = supabase
       .from("news")
-      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad,
+      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id,
         reporter:profiles!news_reporter_id_fkey(full_name, username)`)
       .order("created_at", { ascending: false })
       .limit(200);
@@ -196,7 +242,7 @@ export default function AdminPanel() {
     setPaymentsLoading(true);
     const { data } = await supabase
       .from("payments")
-      .select(`id, amount, payment_type, status, created_at,
+      .select(`id, amount, payment_type, status, created_at, razorpay_payment_id, razorpay_order_id, user_id,
         user:profiles!payments_user_id_fkey(full_name, username)`)
       .order("created_at", { ascending: false })
       .limit(200);
@@ -217,7 +263,6 @@ export default function AdminPanel() {
       .limit(200);
     
     if (data && data.length > 0) {
-      // Fetch profile info for all relevant user IDs
       const userIds = new Set<string>();
       data.forEach((r: any) => {
         userIds.add(r.referrer_id);
@@ -246,12 +291,76 @@ export default function AdminPanel() {
     setReferralsLoading(false);
   };
 
+  const fetchBroadcastHistory = async () => {
+    // Get distinct broadcast notifications (grouped by title+message)
+    const { data } = await supabase
+      .from("notifications")
+      .select("id, title, message, created_at, type")
+      .eq("type", "broadcast")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    
+    // Group by title+created_at (within same minute = same broadcast)
+    const grouped: any[] = [];
+    const seen = new Set<string>();
+    (data || []).forEach((n: any) => {
+      const key = n.title + "|" + n.created_at.slice(0, 16);
+      if (!seen.has(key)) {
+        seen.add(key);
+        grouped.push({ ...n, count: (data || []).filter((d: any) => d.title === n.title && d.created_at.slice(0, 16) === n.created_at.slice(0, 16)).length });
+      }
+    });
+    setBroadcastHistory(grouped);
+  };
+
+  // Fetch user detail
+  const openUserDetail = async (user: UserProfile) => {
+    setSelectedUser(user);
+    setUserDetailOpen(true);
+
+    // Fetch user's news, payments, referrals, followers in parallel
+    const [newsRes, payRes, refRes, followersRes, followingRes] = await Promise.all([
+      supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("payments").select(`id, amount, payment_type, status, created_at, razorpay_payment_id, razorpay_order_id, user_id, user:profiles!payments_user_id_fkey(full_name, username)`).eq("user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("referral_tracking").select("*").or(`referrer_id.eq.${user.id},referred_user_id.eq.${user.id}`).order("created_at", { ascending: false }),
+      supabase.from("follows").select("id", { count: "exact", head: true }).eq("following_id", user.id),
+      supabase.from("follows").select("id", { count: "exact", head: true }).eq("follower_id", user.id),
+    ]);
+
+    setUserNews((newsRes.data || []).map((item: any) => ({ ...item, reporter: Array.isArray(item.reporter) ? item.reporter[0] : item.reporter })));
+    setUserPayments((payRes.data || []).map((item: any) => ({ ...item, user: Array.isArray(item.user) ? item.user[0] : item.user })));
+    setUserReferrals(refRes.data || []);
+    setUserFollowers(followersRes.count || 0);
+    setUserFollowing(followingRes.count || 0);
+  };
+
+  // Fetch news detail
+  const openNewsDetail = async (news: NewsItem) => {
+    setSelectedNews(news);
+    setNewsDetailOpen(true);
+    const { data } = await supabase
+      .from("comments")
+      .select("id, content, created_at, user_id")
+      .eq("news_id", news.id)
+      .order("created_at", { ascending: false });
+    
+    if (data && data.length > 0) {
+      const userIds = [...new Set(data.map(c => c.user_id))];
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", userIds);
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      setNewsComments(data.map(c => ({ ...c, user: profileMap.get(c.user_id) })));
+    } else {
+      setNewsComments([]);
+    }
+  };
+
   useEffect(() => {
     if (isAdmin) {
       fetchStats();
       fetchPayments();
       fetchTopReporters();
       fetchReferrals();
+      fetchBroadcastHistory();
     }
   }, [isAdmin]);
 
@@ -275,67 +384,54 @@ export default function AdminPanel() {
     );
   }
 
+  // ----------- ACTIONS -----------
   const updateUserRole = async (userId: string, newRole: string) => {
     const { error } = await supabase.from("profiles").update({ role: newRole as any }).eq("id", userId);
     if (error) { toast.error("Failed to update role"); return; }
     toast.success("Role updated");
-    fetchUsers();
-    fetchStats();
+    fetchUsers(); fetchStats();
   };
 
   const approveNews = async (newsId: string) => {
     const { error } = await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId);
     if (error) { toast.error("Failed to approve"); return; }
-    toast.success("News approved");
-    fetchNews();
-    fetchStats();
+    toast.success("News approved"); fetchNews(); fetchStats();
   };
 
   const rejectNews = async (newsId: string) => {
     const { error } = await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId);
     if (error) { toast.error("Failed to reject"); return; }
-    toast.success("News rejected");
-    fetchNews();
-    fetchStats();
+    toast.success("News rejected"); fetchNews(); fetchStats();
   };
 
   const toggleFeatured = async (newsId: string, current: boolean) => {
     const { error } = await supabase.from("news").update({ is_featured: !current }).eq("id", newsId);
     if (error) { toast.error("Failed to update"); return; }
-    toast.success(current ? "Removed from featured" : "Marked as featured");
-    fetchNews();
+    toast.success(current ? "Removed from featured" : "Marked as featured"); fetchNews();
   };
 
   const deleteNews = async (newsId: string) => {
     const { error } = await supabase.from("news").delete().eq("id", newsId);
     if (error) { toast.error("Failed to delete"); return; }
-    toast.success("News deleted");
-    fetchNews();
-    fetchStats();
+    toast.success("News deleted"); fetchNews(); fetchStats();
   };
 
   const banUser = async (userId: string) => {
     const { error } = await supabase.from("profiles").update({ approval_status: "rejected" as any }).eq("id", userId);
     if (error) { toast.error("Failed to ban user"); return; }
-    toast.success("User banned");
-    fetchUsers();
+    toast.success("User banned"); fetchUsers();
   };
 
   const markPayout = async (userId: string, amount: number) => {
-    const { error } = await supabase.from("profiles").update({
-      pending_payout: 0,
-      total_earnings: (users.find(u => u.id === userId)?.total_earnings || 0),
-    } as any).eq("id", userId);
+    const { error } = await supabase.from("profiles").update({ pending_payout: 0 } as any).eq("id", userId);
     if (error) { toast.error("Failed to process payout"); return; }
     toast.success(`Payout of ₹${amount} marked as completed`);
-    fetchUsers();
-    fetchStats();
+    fetchUsers(); fetchStats();
   };
 
   const sendBroadcast = async () => {
     if (!broadcastTitle.trim() || !broadcastMessage.trim()) {
-      toast.error("Please fill in both title and message");
-      return;
+      toast.error("Please fill in both title and message"); return;
     }
     setSending(true);
     try {
@@ -348,29 +444,40 @@ export default function AdminPanel() {
         targetUsers = (data || []).map(u => u.id);
       }
       const notifications = targetUsers.map(uid => ({
-        user_id: uid,
-        title: broadcastTitle,
-        message: broadcastMessage,
-        type: "broadcast",
+        user_id: uid, title: broadcastTitle, message: broadcastMessage, type: "broadcast",
       }));
       for (let i = 0; i < notifications.length; i += 100) {
-        const batch = notifications.slice(i, i + 100);
-        await supabase.from("notifications").insert(batch);
+        await supabase.from("notifications").insert(notifications.slice(i, i + 100));
       }
       toast.success(`Broadcast sent to ${targetUsers.length} users`);
-      setBroadcastTitle("");
-      setBroadcastMessage("");
-    } catch (error) {
-      toast.error("Failed to send broadcast");
-    } finally {
-      setSending(false);
-    }
+      setBroadcastTitle(""); setBroadcastMessage("");
+      fetchBroadcastHistory();
+    } catch { toast.error("Failed to send broadcast"); }
+    finally { setSending(false); }
+  };
+
+  const deleteBroadcast = async (title: string, createdAtPrefix: string) => {
+    const { error } = await supabase
+      .from("notifications")
+      .delete()
+      .eq("type", "broadcast")
+      .eq("title", title)
+      .gte("created_at", createdAtPrefix + ":00")
+      .lt("created_at", createdAtPrefix + ":59.999");
+    if (error) { toast.error("Failed to delete"); return; }
+    toast.success("Broadcast deleted"); fetchBroadcastHistory();
   };
 
   const filteredUsers = users.filter(u =>
     u.full_name.toLowerCase().includes(userSearch.toLowerCase()) ||
     u.username.toLowerCase().includes(userSearch.toLowerCase()) ||
-    (u.email || "").toLowerCase().includes(userSearch.toLowerCase())
+    (u.email || "").toLowerCase().includes(userSearch.toLowerCase()) ||
+    (u.employment_id || "").toLowerCase().includes(userSearch.toLowerCase())
+  );
+
+  const filteredNews = newsList.filter(n =>
+    n.caption.toLowerCase().includes(newsSearch.toLowerCase()) ||
+    (n.reporter?.full_name || "").toLowerCase().includes(newsSearch.toLowerCase())
   );
 
   const roleBadge = (role: string) => {
@@ -417,6 +524,17 @@ export default function AdminPanel() {
   }, {} as Record<string, number>);
   const revenueChartData = Object.entries(revenueByType).map(([name, value]) => ({ name, value }));
 
+  // Helper: info row for user detail
+  const InfoRow = ({ icon: Icon, label, value }: { icon: any; label: string; value: string | React.ReactNode }) => (
+    <div className="flex items-start gap-3 py-2">
+      <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+      <div className="flex-1 min-w-0">
+        <p className="text-[10px] text-muted-foreground">{label}</p>
+        <div className="text-sm font-medium break-all">{value || "-"}</div>
+      </div>
+    </div>
+  );
+
   return (
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
@@ -431,22 +549,26 @@ export default function AdminPanel() {
             <TabsTrigger value="broadcast" className="text-xs"><Send className="w-3.5 h-3.5 mr-1" />Broadcast</TabsTrigger>
           </TabsList>
 
-          {/* Overview Tab with Charts */}
+          {/* ===================== OVERVIEW ===================== */}
           <TabsContent value="overview">
-            {/* Quick Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
               {[
-                { label: "Total Users", value: stats.totalUsers, icon: Users, color: "text-accent", bg: "bg-accent/10" },
-                { label: "Total Content", value: stats.totalNews, icon: Video, color: "text-primary", bg: "bg-primary/10" },
-                { label: "Revenue (₹)", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: "text-green-500", bg: "bg-green-500/10" },
-                { label: "Reporters", value: stats.activeReporters, icon: UserPlus, color: "text-orange-500", bg: "bg-orange-500/10" },
-                { label: "Pending Review", value: stats.pendingNews, icon: Clock, color: "text-yellow-500", bg: "bg-yellow-500/10" },
+                { label: "Total Users", value: stats.totalUsers, icon: Users, color: "text-accent", bg: "bg-accent/10", click: () => setActiveTab("users") },
+                { label: "Total Content", value: stats.totalNews, icon: Video, color: "text-primary", bg: "bg-primary/10", click: () => setActiveTab("news") },
+                { label: "Revenue (₹)", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign, color: "text-green-500", bg: "bg-green-500/10", click: () => setActiveTab("payments") },
+                { label: "Reporters", value: stats.activeReporters, icon: UserPlus, color: "text-orange-500", bg: "bg-orange-500/10", click: () => { setRoleFilter("reporter"); setActiveTab("users"); } },
+                { label: "Pending Review", value: stats.pendingNews, icon: Clock, color: "text-yellow-500", bg: "bg-yellow-500/10", click: () => { setNewsStatus("pending"); setActiveTab("news"); } },
                 { label: "Today Signups", value: stats.todaySignups, icon: TrendingUp, color: "text-accent", bg: "bg-accent/10" },
+                { label: "Total Views", value: stats.totalViews.toLocaleString(), icon: Eye, color: "text-blue-500", bg: "bg-blue-500/10" },
+                { label: "Total Likes", value: stats.totalLikes.toLocaleString(), icon: Heart, color: "text-pink-500", bg: "bg-pink-500/10" },
+                { label: "Comments", value: stats.totalComments.toLocaleString(), icon: MessageSquare, color: "text-accent", bg: "bg-accent/10" },
+                { label: "Followers (Total)", value: stats.totalFollows.toLocaleString(), icon: UserPlus, color: "text-blue-500", bg: "bg-blue-500/10" },
                 { label: "Ad Boost News", value: stats.adBoostNews, icon: Megaphone, color: "text-yellow-500", bg: "bg-yellow-500/10" },
-                { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-orange-500", bg: "bg-orange-500/10" },
+                { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-orange-500", bg: "bg-orange-500/10", click: () => setActiveTab("payouts") },
               ].map((stat) => (
-                <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                  <Card className="border-border">
+                <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                  className={stat.click ? "cursor-pointer" : ""} onClick={stat.click}>
+                  <Card className="border-border hover:border-primary/30 transition-colors">
                     <CardContent className="p-4">
                       <div className="flex items-center gap-3">
                         <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", stat.bg, stat.color)}>
@@ -463,43 +585,34 @@ export default function AdminPanel() {
               ))}
             </div>
 
-            {/* Charts Row */}
+            {/* Charts */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              {/* User Distribution Pie */}
               <Card className="border-border">
                 <CardContent className="p-4">
                   <h3 className="font-headline text-sm mb-3 text-foreground">User Distribution</h3>
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
                       <Pie data={userDistributionData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
-                        {userDistributionData.map((_, i) => (
-                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                        ))}
+                        {userDistributionData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
                       </Pie>
                       <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
-
-              {/* News Status Pie */}
               <Card className="border-border">
                 <CardContent className="p-4">
                   <h3 className="font-headline text-sm mb-3 text-foreground">News Status</h3>
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
                       <Pie data={newsStatusData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
-                        <Cell fill="hsl(142, 71%, 45%)" />
-                        <Cell fill="hsl(45, 93%, 47%)" />
-                        <Cell fill="hsl(0, 84%, 50%)" />
+                        <Cell fill="hsl(142, 71%, 45%)" /><Cell fill="hsl(45, 93%, 47%)" /><Cell fill="hsl(0, 84%, 50%)" />
                       </Pie>
                       <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
-
-              {/* Revenue by Type Pie */}
               <Card className="border-border">
                 <CardContent className="p-4">
                   <h3 className="font-headline text-sm mb-3 text-foreground">Revenue Breakdown</h3>
@@ -507,9 +620,7 @@ export default function AdminPanel() {
                     <ResponsiveContainer width="100%" height={200}>
                       <PieChart>
                         <Pie data={revenueChartData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name }) => name}>
-                          {revenueChartData.map((_, i) => (
-                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                          ))}
+                          {revenueChartData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
                         </Pie>
                         <Tooltip formatter={(v: number) => `₹${v.toLocaleString()}`} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
                       </PieChart>
@@ -521,11 +632,11 @@ export default function AdminPanel() {
               </Card>
             </div>
 
-            {/* Top Reporters Bar Chart - Reward Tracking */}
+            {/* Top Earners */}
             <Card className="border-border mb-6">
               <CardContent className="p-4">
                 <h3 className="font-headline text-sm mb-1 text-foreground">Top Earners & Pending Payouts</h3>
-                <p className="text-[10px] text-muted-foreground mb-3">Track who is nearing reward thresholds for likes & ad boost payments</p>
+                <p className="text-[10px] text-muted-foreground mb-3">Click on Payouts tab to manage payouts</p>
                 {topReporters.length > 0 ? (
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={topReporters} layout="vertical" margin={{ left: 10, right: 20 }}>
@@ -546,7 +657,7 @@ export default function AdminPanel() {
             {/* Quick Actions */}
             <h3 className="font-headline text-lg mb-3">Quick Actions</h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => setActiveTab("news")}>
+              <Button variant="outline" className="h-auto py-4 flex flex-col gap-2" onClick={() => { setNewsStatus("pending"); setActiveTab("news"); }}>
                 <AlertTriangle className="w-5 h-5 text-yellow-500" />
                 <span className="text-xs">Review Pending ({stats.pendingNews})</span>
               </Button>
@@ -565,12 +676,12 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-          {/* Users Tab */}
+          {/* ===================== USERS ===================== */}
           <TabsContent value="users">
             <div className="flex items-center gap-2 mb-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input placeholder="Search users..." className="pl-10 h-9" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+                <Input placeholder="Search by name, username, email, employment ID..." className="pl-10 h-9" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
               </div>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
                 <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
@@ -587,22 +698,22 @@ export default function AdminPanel() {
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => exportCSV(users, "users")}><Download className="w-4 h-4" /></Button>
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchUsers}><RefreshCw className="w-4 h-4" /></Button>
             </div>
-            <p className="text-xs text-muted-foreground mb-3">{filteredUsers.length} users found</p>
+            <p className="text-xs text-muted-foreground mb-3">{filteredUsers.length} users found — click any user for full details</p>
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">User</TableHead>
-                    <TableHead className="text-xs">Role</TableHead>
+                    <TableHead className="text-xs">Role / ID</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Location</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Earnings</TableHead>
-                    <TableHead className="text-xs hidden md:table-cell">Referral</TableHead>
+                    <TableHead className="text-xs hidden lg:table-cell">Joined</TableHead>
                     <TableHead className="text-xs">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredUsers.map((u) => (
-                    <TableRow key={u.id} className="hover:bg-muted/30">
+                    <TableRow key={u.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => openUserDetail(u)}>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Avatar className="w-8 h-8">
@@ -611,12 +722,13 @@ export default function AdminPanel() {
                           </Avatar>
                           <div>
                             <p className="text-sm font-medium leading-tight">{u.full_name}</p>
-                            <p className="text-[10px] text-muted-foreground">@{u.username}</p>
+                            <p className="text-[10px] text-muted-foreground">@{u.username} {u.email ? `• ${u.email}` : ""}</p>
                           </div>
                         </div>
                       </TableCell>
                       <TableCell>
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
+                        {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                         {u.district ? `${u.district}, ` : ""}{u.state || "-"}
@@ -629,8 +741,10 @@ export default function AdminPanel() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground font-mono">{u.referral_code || "-"}</TableCell>
-                      <TableCell>
+                      <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
+                        {new Date(u.created_at).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1">
                           <Select value={u.role} onValueChange={(v) => updateUserRole(u.id, v)}>
                             <SelectTrigger className="w-24 h-7 text-[10px]"><SelectValue /></SelectTrigger>
@@ -655,9 +769,13 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-          {/* Content/News Tab */}
+          {/* ===================== CONTENT ===================== */}
           <TabsContent value="news">
             <div className="flex items-center gap-2 mb-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input placeholder="Search content..." className="pl-10 h-9" value={newsSearch} onChange={(e) => setNewsSearch(e.target.value)} />
+              </div>
               <Select value={newsStatus} onValueChange={setNewsStatus}>
                 <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -670,34 +788,45 @@ export default function AdminPanel() {
               <Button variant="outline" size="sm" className="h-9" onClick={() => exportCSV(newsList, "content")}>
                 <Download className="w-3.5 h-3.5 mr-1.5" />Export
               </Button>
-              <Button variant="outline" size="icon" className="h-9 w-9 ml-auto" onClick={fetchNews}><RefreshCw className="w-4 h-4" /></Button>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchNews}><RefreshCw className="w-4 h-4" /></Button>
             </div>
-            <p className="text-xs text-muted-foreground mb-3">{newsList.length} items</p>
+            <p className="text-xs text-muted-foreground mb-3">{filteredNews.length} items — click to view & play</p>
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">Content</TableHead>
                     <TableHead className="text-xs">Reporter</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Location</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Stats</TableHead>
                     <TableHead className="text-xs">Status</TableHead>
                     <TableHead className="text-xs">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {newsList.map((n) => (
-                    <TableRow key={n.id} className="hover:bg-muted/30">
+                  {filteredNews.map((n) => (
+                    <TableRow key={n.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => openNewsDetail(n)}>
                       <TableCell className="max-w-[200px]">
-                        <p className="text-sm truncate font-medium">{n.caption}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[10px] text-muted-foreground capitalize">{n.category}</span>
-                          <span className="text-[10px] text-muted-foreground">•</span>
-                          <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
-                          {n.is_featured && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />}
-                          {n.with_ad && <Megaphone className="w-3 h-3 text-yellow-500" />}
+                        <div className="flex items-center gap-2">
+                          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                            <Play className="w-4 h-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="text-sm truncate font-medium">{n.caption}</p>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[10px] text-muted-foreground capitalize">{n.category}</span>
+                              <span className="text-[10px] text-muted-foreground">•</span>
+                              <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
+                              {n.is_featured && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />}
+                              {n.with_ad && <Megaphone className="w-3 h-3 text-yellow-500" />}
+                            </div>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-xs">{n.reporter?.full_name || "Unknown"}</TableCell>
+                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
+                        {n.city ? `${n.city}, ` : ""}{n.state || "-"}
+                      </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                           <span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{n.views || 0}</span>
@@ -709,7 +838,7 @@ export default function AdminPanel() {
                           n.status === "approved" ? "bg-green-500/10 text-green-500" : n.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
                         )}>{n.status}</span>
                       </TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-0.5">
                           {n.status === "pending" && (
                             <>
@@ -736,7 +865,7 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-          {/* Payments Tab */}
+          {/* ===================== PAYMENTS ===================== */}
           <TabsContent value="payments">
             <div className="flex justify-between mb-4">
               <Card className="border-border">
@@ -762,18 +891,23 @@ export default function AdminPanel() {
                     <TableHead className="text-xs">User</TableHead>
                     <TableHead className="text-xs">Type</TableHead>
                     <TableHead className="text-xs">Amount</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Razorpay ID</TableHead>
                     <TableHead className="text-xs">Status</TableHead>
                     <TableHead className="text-xs">Date</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {payments.length === 0 ? (
-                    <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">No payments yet</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">No payments yet</TableCell></TableRow>
                   ) : payments.map((p) => (
-                    <TableRow key={p.id} className="hover:bg-muted/30">
+                    <TableRow key={p.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => {
+                      const user = users.find(u => u.id === p.user_id);
+                      if (user) openUserDetail(user);
+                    }}>
                       <TableCell className="text-sm font-medium">{p.user?.full_name || "Unknown"}</TableCell>
                       <TableCell className="text-[11px] capitalize">{p.payment_type.replace(/_/g, " ")}</TableCell>
                       <TableCell className="text-sm font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
+                      <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground font-mono">{p.razorpay_payment_id || "-"}</TableCell>
                       <TableCell>
                         <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
                           p.status === "completed" ? "bg-green-500/10 text-green-500" : p.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
@@ -787,33 +921,30 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-
-          {/* Referrals Tab */}
+          {/* ===================== REFERRALS ===================== */}
           <TabsContent value="referrals">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-headline text-lg">Referral Tracking</h3>
-              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchReferrals}><RefreshCw className="w-4 h-4" /></Button>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => exportCSV(referrals, "referrals")}><Download className="w-3.5 h-3.5 mr-1.5" />Export</Button>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchReferrals}><RefreshCw className="w-4 h-4" /></Button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              <Card className="border-border">
-                <CardContent className="p-3 text-center">
-                  <p className="text-xl font-headline">{referrals.length}</p>
-                  <p className="text-[10px] text-muted-foreground">Total Referrals</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border">
-                <CardContent className="p-3 text-center">
-                  <p className="text-xl font-headline">{referrals.filter(r => r.referral_type === "reporter_signup").length}</p>
-                  <p className="text-[10px] text-muted-foreground">Reporter Referrals</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border">
-                <CardContent className="p-3 text-center">
-                  <p className="text-xl font-headline">{referrals.filter(r => r.referral_type === "supporter_signup").length}</p>
-                  <p className="text-[10px] text-muted-foreground">Supporter Referrals</p>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {[
+                { label: "Total Referrals", value: referrals.length },
+                { label: "Reporter Referrals", value: referrals.filter(r => r.referral_type === "reporter_signup").length },
+                { label: "Supporter Referrals", value: referrals.filter(r => r.referral_type === "supporter_signup").length },
+                { label: "Pending Payout", value: referrals.filter(r => r.status === "pending").length },
+              ].map(s => (
+                <Card key={s.label} className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{s.value}</p>
+                    <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
 
             <div className="rounded-xl border border-border overflow-auto">
@@ -842,9 +973,7 @@ export default function AdminPanel() {
                           <p className="text-[10px] text-muted-foreground capitalize">{r.referrer_role}</p>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <p className="text-sm">{r.referred?.full_name || "Unknown"}</p>
-                      </TableCell>
+                      <TableCell><p className="text-sm">{r.referred?.full_name || "Unknown"}</p></TableCell>
                       <TableCell>
                         <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
                           r.referral_type === "reporter_signup" ? "bg-primary/10 text-primary" : "bg-accent/10 text-accent"
@@ -867,11 +996,8 @@ export default function AdminPanel() {
                         {r.status === "pending" && (
                           <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white" onClick={async () => {
                             await supabase.from("referral_tracking").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", r.id);
-                            toast.success("Marked as paid");
-                            fetchReferrals();
-                          }}>
-                            Mark Paid
-                          </Button>
+                            toast.success("Marked as paid"); fetchReferrals();
+                          }}>Mark Paid</Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -881,7 +1007,7 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-          {/* Payouts Tab */}
+          {/* ===================== PAYOUTS ===================== */}
           <TabsContent value="payouts">
             <div className="grid grid-cols-2 gap-3 mb-4">
               <Card className="border-border">
@@ -899,9 +1025,9 @@ export default function AdminPanel() {
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground mb-1">Payout Categories</p>
                   <div className="space-y-1 text-[10px]">
-                    <p>• Referral Payouts (Reporter: ₹50-300, Bureau: ₹100-150, State: ₹150-300)</p>
-                    <p>• Supporter Referrals: ₹150 to referrer</p>
-                    <p>• Ad Boost Commissions: Bureau ₹100, State ₹150, Self ₹100-250</p>
+                    <p>• Reporter Referrals: ₹50-300</p>
+                    <p>• Supporter Referrals: ₹150</p>
+                    <p>• Ad Boost: Bureau ₹100, State ₹150</p>
                   </div>
                 </CardContent>
               </Card>
@@ -913,7 +1039,7 @@ export default function AdminPanel() {
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">User</TableHead>
-                    <TableHead className="text-xs">Role</TableHead>
+                    <TableHead className="text-xs">Role / ID</TableHead>
                     <TableHead className="text-xs">Location</TableHead>
                     <TableHead className="text-xs">Total Earned</TableHead>
                     <TableHead className="text-xs">Pending</TableHead>
@@ -924,7 +1050,7 @@ export default function AdminPanel() {
                   {users.filter(u => (u.pending_payout || 0) > 0).length === 0 ? (
                     <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">No pending payouts</TableCell></TableRow>
                   ) : users.filter(u => (u.pending_payout || 0) > 0).map((u) => (
-                    <TableRow key={u.id} className="hover:bg-muted/30">
+                    <TableRow key={u.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => openUserDetail(u)}>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Avatar className="w-8 h-8">
@@ -937,11 +1063,14 @@ export default function AdminPanel() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell><span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span></TableCell>
+                      <TableCell>
+                        <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
+                        {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{u.district ? `${u.district}, ` : ""}{u.state || "-"}</TableCell>
                       <TableCell className="text-xs font-medium">₹{u.total_earnings || 0}</TableCell>
                       <TableCell className="text-sm font-bold text-orange-500">₹{u.pending_payout || 0}</TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white" onClick={() => markPayout(u.id, u.pending_payout || 0)}>
                           Mark Paid
                         </Button>
@@ -953,9 +1082,10 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
-          {/* Broadcast Tab */}
+          {/* ===================== BROADCAST ===================== */}
           <TabsContent value="broadcast">
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Send New */}
               <Card className="border-border">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-3 mb-6">
@@ -963,8 +1093,8 @@ export default function AdminPanel() {
                       <Send className="w-6 h-6 text-accent" />
                     </div>
                     <div>
-                      <h3 className="font-headline text-xl">Broadcast Notification</h3>
-                      <p className="text-sm text-muted-foreground">Send a notification to all or specific users</p>
+                      <h3 className="font-headline text-xl">Send Broadcast</h3>
+                      <p className="text-sm text-muted-foreground">Notify all or specific users</p>
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -991,17 +1121,283 @@ export default function AdminPanel() {
                       <Textarea placeholder="Write your broadcast message..." value={broadcastMessage} onChange={(e) => setBroadcastMessage(e.target.value)} rows={4} />
                     </div>
                     <Button className="w-full h-11" onClick={sendBroadcast} disabled={sending || !broadcastTitle.trim() || !broadcastMessage.trim()}>
-                      {sending ? "Sending..." : (
-                        <><Send className="w-4 h-4 mr-2" />Send Broadcast to {broadcastTarget === "all" ? "All Users" : `${ROLE_LABELS[broadcastTarget] || broadcastTarget} users`}</>
-                      )}
+                      {sending ? "Sending..." : <><Send className="w-4 h-4 mr-2" />Send Broadcast</>}
                     </Button>
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
+
+              {/* Broadcast History */}
+              <Card className="border-border">
+                <CardContent className="p-6">
+                  <h3 className="font-headline text-lg mb-4">Broadcast History</h3>
+                  <ScrollArea className="h-[400px]">
+                    {broadcastHistory.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-8">No broadcasts sent yet</p>
+                    ) : broadcastHistory.map((b, i) => (
+                      <div key={i} className="p-3 rounded-lg border border-border mb-2 hover:bg-muted/30">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">{b.title}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{b.message}</p>
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <span className="text-[10px] text-muted-foreground">{new Date(b.created_at).toLocaleString()}</span>
+                              <span className="text-[10px] bg-accent/10 text-accent px-1.5 py-0.5 rounded-full">Sent to {b.count} users</span>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0"
+                            onClick={() => deleteBroadcast(b.title, b.created_at.slice(0, 16))}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* ===================== USER DETAIL MODAL ===================== */}
+      <Dialog open={userDetailOpen} onOpenChange={setUserDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] p-0">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedUser && (
+              <div className="p-6">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-3">
+                    <Avatar className="w-12 h-12 border-2 border-primary/30">
+                      <AvatarImage src={selectedUser.avatar_url || undefined} />
+                      <AvatarFallback className="bg-primary/10 text-primary font-headline">{selectedUser.full_name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="text-lg font-headline">{selectedUser.full_name}</p>
+                      <p className="text-sm text-muted-foreground font-normal">@{selectedUser.username}</p>
+                    </div>
+                    <span className={cn("px-3 py-1 rounded-full text-xs font-medium ml-auto", roleBadge(selectedUser.role))}>
+                      {ROLE_LABELS[selectedUser.role] || selectedUser.role}
+                    </span>
+                  </DialogTitle>
+                </DialogHeader>
+
+                {/* Personal Info */}
+                <div className="mt-4 grid grid-cols-2 gap-x-6">
+                  <InfoRow icon={Mail} label="Email" value={selectedUser.email || "-"} />
+                  <InfoRow icon={Phone} label="Phone" value={selectedUser.phone || "-"} />
+                  <InfoRow icon={MapPin} label="Location" value={`${selectedUser.district ? selectedUser.district + ", " : ""}${selectedUser.state || "-"}`} />
+                  <InfoRow icon={Calendar} label="Joined" value={new Date(selectedUser.created_at).toLocaleDateString()} />
+                  {selectedUser.employment_id && <InfoRow icon={CreditCard} label="Employment ID" value={selectedUser.employment_id} />}
+                  {selectedUser.referral_code && <InfoRow icon={Gift} label="Referral Code" value={selectedUser.referral_code} />}
+                  {selectedUser.date_of_birth && <InfoRow icon={Calendar} label="Date of Birth" value={selectedUser.date_of_birth} />}
+                  {selectedUser.qualification && <InfoRow icon={FileText} label="Qualification" value={selectedUser.qualification} />}
+                  {selectedUser.aadhar_number && <InfoRow icon={Shield} label="Aadhar No." value={selectedUser.aadhar_number} />}
+                </div>
+
+                {/* Aadhar docs */}
+                {(selectedUser.aadhar_front_url || selectedUser.aadhar_back_url) && (
+                  <div className="mt-4">
+                    <p className="text-xs text-muted-foreground mb-2">Aadhar Documents</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {selectedUser.aadhar_front_url && (
+                        <a href={selectedUser.aadhar_front_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg border border-border overflow-hidden hover:border-primary/50 transition-colors">
+                          <img src={selectedUser.aadhar_front_url} alt="Aadhar Front" className="w-full h-24 object-cover" />
+                          <p className="text-[10px] text-center py-1 text-muted-foreground">Front</p>
+                        </a>
+                      )}
+                      {selectedUser.aadhar_back_url && (
+                        <a href={selectedUser.aadhar_back_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg border border-border overflow-hidden hover:border-primary/50 transition-colors">
+                          <img src={selectedUser.aadhar_back_url} alt="Aadhar Back" className="w-full h-24 object-cover" />
+                          <p className="text-[10px] text-center py-1 text-muted-foreground">Back</p>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <Separator className="my-4" />
+
+                {/* Stats Row */}
+                <div className="grid grid-cols-4 gap-3 mb-4">
+                  <Card className="border-border"><CardContent className="p-3 text-center">
+                    <p className="text-lg font-headline">{userFollowers}</p>
+                    <p className="text-[10px] text-muted-foreground">Followers</p>
+                  </CardContent></Card>
+                  <Card className="border-border"><CardContent className="p-3 text-center">
+                    <p className="text-lg font-headline">{userFollowing}</p>
+                    <p className="text-[10px] text-muted-foreground">Following</p>
+                  </CardContent></Card>
+                  <Card className="border-border"><CardContent className="p-3 text-center">
+                    <p className="text-lg font-headline">₹{selectedUser.total_earnings || 0}</p>
+                    <p className="text-[10px] text-muted-foreground">Total Earned</p>
+                  </CardContent></Card>
+                  <Card className="border-border"><CardContent className="p-3 text-center">
+                    <p className="text-lg font-headline text-orange-500">₹{selectedUser.pending_payout || 0}</p>
+                    <p className="text-[10px] text-muted-foreground">Pending Payout</p>
+                  </CardContent></Card>
+                </div>
+
+                {/* Subscription Info */}
+                <Card className="border-border mb-4">
+                  <CardContent className="p-4">
+                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4" /> Subscription</h4>
+                    <div className="grid grid-cols-3 gap-4 text-xs">
+                      <div><p className="text-muted-foreground">Yearly Fee</p><p className="font-medium">{selectedUser.yearly_fee_paid ? "✅ Paid" : "❌ Not Paid"}</p></div>
+                      <div><p className="text-muted-foreground">Monthly Sub</p><p className="font-medium">{selectedUser.monthly_sub_active ? "✅ Active" : "❌ Inactive"}</p></div>
+                      <div><p className="text-muted-foreground">Expires</p><p className="font-medium">{selectedUser.subscription_expires_at ? new Date(selectedUser.subscription_expires_at).toLocaleDateString() : "-"}</p></div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* User's Videos */}
+                {userNews.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><Video className="w-4 h-4" /> Videos ({userNews.length})</h4>
+                    <div className="space-y-2 max-h-48 overflow-auto">
+                      {userNews.map(n => (
+                        <div key={n.id} className="flex items-center gap-3 p-2 rounded-lg border border-border hover:bg-muted/30 cursor-pointer" onClick={() => { setUserDetailOpen(false); setTimeout(() => openNewsDetail(n), 200); }}>
+                          <div className="w-8 h-8 rounded bg-muted flex items-center justify-center shrink-0"><Play className="w-3 h-3 text-primary" /></div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{n.caption}</p>
+                            <p className="text-[10px] text-muted-foreground">{n.category} • {n.views || 0} views • {n.likes || 0} likes</p>
+                          </div>
+                          <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full capitalize", n.status === "approved" ? "bg-green-500/10 text-green-500" : n.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500")}>{n.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* User's Payments */}
+                {userPayments.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><DollarSign className="w-4 h-4" /> Payments ({userPayments.length})</h4>
+                    <div className="space-y-1 max-h-36 overflow-auto">
+                      {userPayments.map(p => (
+                        <div key={p.id} className="flex items-center justify-between p-2 rounded-lg border border-border text-xs">
+                          <span className="capitalize">{p.payment_type.replace(/_/g, " ")}</span>
+                          <span className="font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</span>
+                          <span className={cn("px-1.5 py-0.5 rounded-full capitalize text-[10px]", p.status === "completed" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500")}>{p.status}</span>
+                          <span className="text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* User's Referrals */}
+                {userReferrals.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><Gift className="w-4 h-4" /> Referrals ({userReferrals.length})</h4>
+                    <div className="space-y-1 max-h-36 overflow-auto">
+                      {userReferrals.map((r: any) => (
+                        <div key={r.id} className="flex items-center justify-between p-2 rounded-lg border border-border text-xs">
+                          <span className="capitalize">{r.referral_type.replace(/_/g, " ")}</span>
+                          <span>₹{r.referrer_commission + r.bureau_commission + r.state_bureau_commission}</span>
+                          <span className={cn("px-1.5 py-0.5 rounded-full capitalize text-[10px]", r.status === "paid" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500")}>{r.status}</span>
+                          <span className="text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-2 mt-4">
+                  {(selectedUser.pending_payout || 0) > 0 && (
+                    <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { markPayout(selectedUser.id, selectedUser.pending_payout || 0); setUserDetailOpen(false); }}>
+                      Mark Payout (₹{selectedUser.pending_payout})
+                    </Button>
+                  )}
+                  <Button size="sm" variant="destructive" onClick={() => { banUser(selectedUser.id); setUserDetailOpen(false); }}>
+                    <Ban className="w-3.5 h-3.5 mr-1.5" />Ban User
+                  </Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===================== NEWS DETAIL MODAL ===================== */}
+      <Dialog open={newsDetailOpen} onOpenChange={setNewsDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedNews && (
+              <div className="p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-headline">{selectedNews.caption}</DialogTitle>
+                </DialogHeader>
+
+                {/* Video Player */}
+                <div className="mt-4 rounded-xl overflow-hidden bg-black aspect-[9/16] max-h-[300px]">
+                  <video src={selectedNews.video_url} controls className="w-full h-full object-contain" />
+                </div>
+
+                {/* Meta */}
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-muted-foreground">Reporter</p><p className="font-medium">{selectedNews.reporter?.full_name || "Unknown"}</p></div>
+                  <div><p className="text-muted-foreground">Category</p><p className="font-medium capitalize">{selectedNews.category}</p></div>
+                  <div><p className="text-muted-foreground">Location</p><p className="font-medium">{selectedNews.city ? `${selectedNews.city}, ` : ""}{selectedNews.state || "-"}</p></div>
+                  <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(selectedNews.created_at).toLocaleString()}</p></div>
+                  <div><p className="text-muted-foreground">Views / Likes</p><p className="font-medium">{selectedNews.views || 0} / {selectedNews.likes || 0}</p></div>
+                  <div><p className="text-muted-foreground">Status</p>
+                    <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                      selectedNews.status === "approved" ? "bg-green-500/10 text-green-500" : selectedNews.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                    )}>{selectedNews.status}</span>
+                  </div>
+                </div>
+
+                {selectedNews.tags && selectedNews.tags.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1">
+                    {selectedNews.tags.map((t, i) => <span key={i} className="text-[10px] bg-muted px-2 py-0.5 rounded-full">#{t}</span>)}
+                  </div>
+                )}
+
+                {/* Comments */}
+                <Separator className="my-4" />
+                <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Comments ({newsComments.length})</h4>
+                <div className="space-y-2 max-h-48 overflow-auto">
+                  {newsComments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-4">No comments</p>
+                  ) : newsComments.map((c: any) => (
+                    <div key={c.id} className="p-2 rounded-lg border border-border">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Avatar className="w-5 h-5"><AvatarFallback className="text-[8px]">{c.user?.full_name?.charAt(0) || "?"}</AvatarFallback></Avatar>
+                        <span className="text-[10px] font-medium">{c.user?.full_name || "Unknown"}</span>
+                        <span className="text-[10px] text-muted-foreground ml-auto">{new Date(c.created_at).toLocaleDateString()}</span>
+                      </div>
+                      <p className="text-xs text-foreground">{c.content}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-2 mt-4">
+                  {selectedNews.status === "pending" && (
+                    <>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { approveNews(selectedNews.id); setNewsDetailOpen(false); }}>
+                        <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve
+                      </Button>
+                      <Button size="sm" variant="outline" className="text-red-500 border-red-500/30" onClick={() => { rejectNews(selectedNews.id); setNewsDetailOpen(false); }}>
+                        <XCircle className="w-3.5 h-3.5 mr-1.5" />Reject
+                      </Button>
+                    </>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => { toggleFeatured(selectedNews.id, !!selectedNews.is_featured); setNewsDetailOpen(false); }}>
+                    <Star className={cn("w-3.5 h-3.5 mr-1.5", selectedNews.is_featured ? "text-yellow-500 fill-yellow-500" : "")} />
+                    {selectedNews.is_featured ? "Unfeature" : "Feature"}
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => { deleteNews(selectedNews.id); setNewsDetailOpen(false); }}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
+                  </Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }
