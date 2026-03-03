@@ -292,29 +292,27 @@ export default function UploadPage() {
         {/* Location */}
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="space-y-2">
-            <Label htmlFor="city">City</Label>
-            <div className="relative">
-              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                id="city"
-                placeholder="City name"
-                className="pl-10"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
             <Label>State</Label>
-            <Select value={state} onValueChange={setState}>
+            <Select value={state} onValueChange={(v) => { setState(v); setCity(""); }}>
               <SelectTrigger>
-                <SelectValue placeholder="Select" />
+                <SelectValue placeholder="Select state" />
               </SelectTrigger>
               <SelectContent className="max-h-60">
                 {INDIAN_STATES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>District</Label>
+            <Select value={city} onValueChange={setCity} disabled={!state}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select district" />
+              </SelectTrigger>
+              <SelectContent className="max-h-60">
+                {(DISTRICTS_BY_STATE[state] || []).map((d) => (
+                  <SelectItem key={d} value={d}>{d}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

@@ -1,8 +1,10 @@
-import { Bell, Search, Flame } from "lucide-react";
+import { Bell, Search, Moon, Sun, Globe } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import appLogo from "@/assets/logo.png";
 
 interface HeaderProps {
@@ -12,6 +14,7 @@ interface HeaderProps {
 
 export function Header({ showSearch = true, title }: HeaderProps) {
   const { profile, user } = useAuth();
+  const { theme, setTheme, resolvedTheme } = useTheme();
 
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-xl border-b border-border safe-top">
@@ -40,6 +43,30 @@ export function Header({ showSearch = true, title }: HeaderProps) {
               </Link>
             </Button>
           )}
+
+          {/* Theme Toggle */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-full"
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          >
+            {resolvedTheme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+          </Button>
+
+          {/* Language Selector */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full">
+                <Globe className="w-[18px] h-[18px]" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[120px]">
+              <DropdownMenuItem onClick={() => {}}>English</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => {}}>हिन्दी</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => {}}>मराठी</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           
           <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full" asChild>
             <Link to="/notifications">
