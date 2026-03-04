@@ -5,7 +5,7 @@ import {
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
-  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft
+  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -91,6 +91,14 @@ const CHART_COLORS = [
   "hsl(var(--news-orange))", "hsl(var(--news-gold))", "hsl(var(--news-green))"
 ];
 
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return `${h}h ${m}m`;
+}
+
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -136,11 +144,16 @@ export default function AdminPanel() {
   const [userReferrals, setUserReferrals] = useState<any[]>([]);
   const [userFollowers, setUserFollowers] = useState(0);
   const [userFollowing, setUserFollowing] = useState(0);
+  const [userTotalTime, setUserTotalTime] = useState(0);
+  const [referredByName, setReferredByName] = useState<string | null>(null);
 
   // News detail
   const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
   const [newsComments, setNewsComments] = useState<any[]>([]);
+
+  // User activity data
+  const [userActivityMap, setUserActivityMap] = useState<Map<string, number>>(new Map());
 
   const isAdmin = profile?.role === "admin";
 
@@ -220,6 +233,25 @@ export default function AdminPanel() {
     setUsersLoading(false);
   };
 
+  const fetchUserActivity = async () => {
+    // Get aggregated activity per user (last 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const { data } = await supabase
+      .from("user_activity")
+      .select("user_id, session_start, session_end")
+      .gte("session_start", thirtyDaysAgo.toISOString()) as any;
+
+    const map = new Map<string, number>();
+    (data || []).forEach((a: any) => {
+      if (a.session_start && a.session_end) {
+        const dur = Math.floor((new Date(a.session_end).getTime() - new Date(a.session_start).getTime()) / 1000);
+        map.set(a.user_id, (map.get(a.user_id) || 0) + Math.max(0, dur));
+      }
+    });
+    setUserActivityMap(map);
+  };
+
   const fetchNews = async () => {
     setNewsLoading(true);
     let query = supabase
@@ -261,7 +293,7 @@ export default function AdminPanel() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    
+
     if (data && data.length > 0) {
       const userIds = new Set<string>();
       data.forEach((r: any) => {
@@ -270,14 +302,14 @@ export default function AdminPanel() {
         if (r.bureau_id) userIds.add(r.bureau_id);
         if (r.state_bureau_id) userIds.add(r.state_bureau_id);
       });
-      
+
       const { data: profiles } = await supabase
         .from("profiles")
-        .select("id, full_name, username, role")
+        .select("id, full_name, username, role, referral_code")
         .in("id", Array.from(userIds));
-      
+
       const profileMap = new Map((profiles || []).map(p => [p.id, p]));
-      
+
       setReferrals(data.map((r: any) => ({
         ...r,
         referrer: profileMap.get(r.referrer_id),
@@ -292,15 +324,13 @@ export default function AdminPanel() {
   };
 
   const fetchBroadcastHistory = async () => {
-    // Get distinct broadcast notifications (grouped by title+message)
     const { data } = await supabase
       .from("notifications")
       .select("id, title, message, created_at, type")
       .eq("type", "broadcast")
       .order("created_at", { ascending: false })
       .limit(100);
-    
-    // Group by title+created_at (within same minute = same broadcast)
+
     const grouped: any[] = [];
     const seen = new Set<string>();
     (data || []).forEach((n: any) => {
@@ -317,8 +347,8 @@ export default function AdminPanel() {
   const openUserDetail = async (user: UserProfile) => {
     setSelectedUser(user);
     setUserDetailOpen(true);
+    setReferredByName(null);
 
-    // Fetch user's news, payments, referrals, followers in parallel
     const [newsRes, payRes, refRes, followersRes, followingRes] = await Promise.all([
       supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
       supabase.from("payments").select(`id, amount, payment_type, status, created_at, razorpay_payment_id, razorpay_order_id, user_id, user:profiles!payments_user_id_fkey(full_name, username)`).eq("user_id", user.id).order("created_at", { ascending: false }),
@@ -332,6 +362,22 @@ export default function AdminPanel() {
     setUserReferrals(refRes.data || []);
     setUserFollowers(followersRes.count || 0);
     setUserFollowing(followingRes.count || 0);
+
+    // Fetch user activity time
+    const totalTime = userActivityMap.get(user.id) || 0;
+    setUserTotalTime(totalTime);
+
+    // Fetch referred_by name
+    if (user.referred_by) {
+      const { data: referrerProfile } = await supabase
+        .from("profiles")
+        .select("full_name, referral_code, username")
+        .eq("id", user.referred_by)
+        .single();
+      if (referrerProfile) {
+        setReferredByName(`${referrerProfile.full_name} (@${referrerProfile.username}) - Code: ${referrerProfile.referral_code || "N/A"}`);
+      }
+    }
   };
 
   // Fetch news detail
@@ -343,7 +389,7 @@ export default function AdminPanel() {
       .select("id, content, created_at, user_id")
       .eq("news_id", news.id)
       .order("created_at", { ascending: false });
-    
+
     if (data && data.length > 0) {
       const userIds = [...new Set(data.map(c => c.user_id))];
       const { data: profiles } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", userIds);
@@ -361,6 +407,7 @@ export default function AdminPanel() {
       fetchTopReporters();
       fetchReferrals();
       fetchBroadcastHistory();
+      fetchUserActivity();
     }
   }, [isAdmin]);
 
@@ -374,7 +421,7 @@ export default function AdminPanel() {
 
   if (!isAdmin) {
     return (
-      <AppLayout headerTitle="Admin Panel">
+      <AppLayout headerTitle="Admin Panel" showSearch={false}>
         <div className="flex flex-col items-center justify-center h-[50vh]">
           <Shield className="w-12 h-12 text-muted-foreground mb-4" />
           <p className="text-muted-foreground">Access denied. Admin only.</p>
@@ -472,7 +519,8 @@ export default function AdminPanel() {
     u.full_name.toLowerCase().includes(userSearch.toLowerCase()) ||
     u.username.toLowerCase().includes(userSearch.toLowerCase()) ||
     (u.email || "").toLowerCase().includes(userSearch.toLowerCase()) ||
-    (u.employment_id || "").toLowerCase().includes(userSearch.toLowerCase())
+    (u.employment_id || "").toLowerCase().includes(userSearch.toLowerCase()) ||
+    (u.referral_code || "").toLowerCase().includes(userSearch.toLowerCase())
   );
 
   const filteredNews = newsList.filter(n =>
@@ -524,7 +572,6 @@ export default function AdminPanel() {
   }, {} as Record<string, number>);
   const revenueChartData = Object.entries(revenueByType).map(([name, value]) => ({ name, value }));
 
-  // Helper: info row for user detail
   const InfoRow = ({ icon: Icon, label, value }: { icon: any; label: string; value: string | React.ReactNode }) => (
     <div className="flex items-start gap-3 py-2">
       <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
@@ -681,7 +728,7 @@ export default function AdminPanel() {
             <div className="flex items-center gap-2 mb-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input placeholder="Search by name, username, email, employment ID..." className="pl-10 h-9" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+                <Input placeholder="Search by name, username, email, ID, referral code..." className="pl-10 h-9" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
               </div>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
                 <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
@@ -696,7 +743,7 @@ export default function AdminPanel() {
                 </SelectContent>
               </Select>
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => exportCSV(users, "users")}><Download className="w-4 h-4" /></Button>
-              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchUsers}><RefreshCw className="w-4 h-4" /></Button>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => { fetchUsers(); fetchUserActivity(); }}><RefreshCw className="w-4 h-4" /></Button>
             </div>
             <p className="text-xs text-muted-foreground mb-3">{filteredUsers.length} users found — click any user for full details</p>
             <div className="rounded-xl border border-border overflow-auto">
@@ -705,9 +752,10 @@ export default function AdminPanel() {
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">User</TableHead>
                     <TableHead className="text-xs">Role / ID</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Referral Code</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Location</TableHead>
-                    <TableHead className="text-xs hidden md:table-cell">Earnings</TableHead>
-                    <TableHead className="text-xs hidden lg:table-cell">Joined</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Time (30d)</TableHead>
+                    <TableHead className="text-xs hidden lg:table-cell">Earnings</TableHead>
                     <TableHead className="text-xs">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -730,19 +778,25 @@ export default function AdminPanel() {
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
                         {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
                       </TableCell>
+                      <TableCell className="hidden md:table-cell text-xs font-mono text-muted-foreground">
+                        {u.referral_code || "-"}
+                      </TableCell>
                       <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                         {u.district ? `${u.district}, ` : ""}{u.state || "-"}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-xs">
+                        <div className="flex items-center gap-1">
+                          <Timer className="w-3 h-3 text-muted-foreground" />
+                          <span>{formatDuration(userActivityMap.get(u.id) || 0)}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell text-xs">
                         <div>
                           <span className="font-medium">₹{u.total_earnings || 0}</span>
                           {(u.pending_payout || 0) > 0 && (
                             <span className="text-orange-500 ml-1">(₹{u.pending_payout} pending)</span>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
-                        {new Date(u.created_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1">
@@ -910,7 +964,7 @@ export default function AdminPanel() {
                       <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground font-mono">{p.razorpay_payment_id || "-"}</TableCell>
                       <TableCell>
                         <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
-                          p.status === "completed" ? "bg-green-500/10 text-green-500" : p.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                          p.status === "completed" || p.status === "paid" ? "bg-green-500/10 text-green-500" : p.status === "pending" || p.status === "created" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
                         )}>{p.status}</span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
@@ -947,11 +1001,45 @@ export default function AdminPanel() {
               ))}
             </div>
 
+            {/* Users with referred_by set */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-2">Users Referred By (from profiles)</h4>
+                <div className="rounded-lg border border-border overflow-auto max-h-48">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-xs">User</TableHead>
+                        <TableHead className="text-xs">Role</TableHead>
+                        <TableHead className="text-xs">Referred By</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {users.filter(u => u.referred_by).length === 0 ? (
+                        <TableRow><TableCell colSpan={3} className="text-center text-xs text-muted-foreground py-4">No referred users</TableCell></TableRow>
+                      ) : users.filter(u => u.referred_by).map(u => {
+                        const referrer = users.find(r => r.id === u.referred_by);
+                        return (
+                          <TableRow key={u.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => openUserDetail(u)}>
+                            <TableCell className="text-xs font-medium">{u.full_name} (@{u.username})</TableCell>
+                            <TableCell><span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role]}</span></TableCell>
+                            <TableCell className="text-xs">
+                              {referrer ? `${referrer.full_name} (${referrer.referral_code || "N/A"})` : u.referred_by?.slice(0, 8) + "..."}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
-                    <TableHead className="text-xs">Referrer</TableHead>
+                    <TableHead className="text-xs">Referrer (Code)</TableHead>
                     <TableHead className="text-xs">Referred User</TableHead>
                     <TableHead className="text-xs">Type</TableHead>
                     <TableHead className="text-xs">Commissions</TableHead>
@@ -970,6 +1058,7 @@ export default function AdminPanel() {
                       <TableCell>
                         <div>
                           <p className="text-sm font-medium">{r.referrer?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground font-mono">{r.referrer?.referral_code || "-"}</p>
                           <p className="text-[10px] text-muted-foreground capitalize">{r.referrer_role}</p>
                         </div>
                       </TableCell>
@@ -1085,7 +1174,6 @@ export default function AdminPanel() {
           {/* ===================== BROADCAST ===================== */}
           <TabsContent value="broadcast">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Send New */}
               <Card className="border-border">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-3 mb-6">
@@ -1127,7 +1215,6 @@ export default function AdminPanel() {
                 </CardContent>
               </Card>
 
-              {/* Broadcast History */}
               <Card className="border-border">
                 <CardContent className="p-6">
                   <h3 className="font-headline text-lg mb-4">Broadcast History</h3>
@@ -1193,6 +1280,8 @@ export default function AdminPanel() {
                   {selectedUser.date_of_birth && <InfoRow icon={Calendar} label="Date of Birth" value={selectedUser.date_of_birth} />}
                   {selectedUser.qualification && <InfoRow icon={FileText} label="Qualification" value={selectedUser.qualification} />}
                   {selectedUser.aadhar_number && <InfoRow icon={Shield} label="Aadhar No." value={selectedUser.aadhar_number} />}
+                  <InfoRow icon={Timer} label="Time on App (30d)" value={formatDuration(userTotalTime)} />
+                  {referredByName && <InfoRow icon={Gift} label="Referred By" value={referredByName} />}
                 </div>
 
                 {/* Aadhar docs */}
@@ -1219,22 +1308,26 @@ export default function AdminPanel() {
                 <Separator className="my-4" />
 
                 {/* Stats Row */}
-                <div className="grid grid-cols-4 gap-3 mb-4">
-                  <Card className="border-border"><CardContent className="p-3 text-center">
+                <div className="grid grid-cols-5 gap-2 mb-4">
+                  <Card className="border-border"><CardContent className="p-2 text-center">
                     <p className="text-lg font-headline">{userFollowers}</p>
                     <p className="text-[10px] text-muted-foreground">Followers</p>
                   </CardContent></Card>
-                  <Card className="border-border"><CardContent className="p-3 text-center">
+                  <Card className="border-border"><CardContent className="p-2 text-center">
                     <p className="text-lg font-headline">{userFollowing}</p>
                     <p className="text-[10px] text-muted-foreground">Following</p>
                   </CardContent></Card>
-                  <Card className="border-border"><CardContent className="p-3 text-center">
+                  <Card className="border-border"><CardContent className="p-2 text-center">
                     <p className="text-lg font-headline">₹{selectedUser.total_earnings || 0}</p>
-                    <p className="text-[10px] text-muted-foreground">Total Earned</p>
+                    <p className="text-[10px] text-muted-foreground">Earned</p>
                   </CardContent></Card>
-                  <Card className="border-border"><CardContent className="p-3 text-center">
+                  <Card className="border-border"><CardContent className="p-2 text-center">
                     <p className="text-lg font-headline text-orange-500">₹{selectedUser.pending_payout || 0}</p>
-                    <p className="text-[10px] text-muted-foreground">Pending Payout</p>
+                    <p className="text-[10px] text-muted-foreground">Pending</p>
+                  </CardContent></Card>
+                  <Card className="border-border"><CardContent className="p-2 text-center">
+                    <p className="text-lg font-headline">{userNews.length}</p>
+                    <p className="text-[10px] text-muted-foreground">Videos</p>
                   </CardContent></Card>
                 </div>
 
@@ -1278,7 +1371,7 @@ export default function AdminPanel() {
                         <div key={p.id} className="flex items-center justify-between p-2 rounded-lg border border-border text-xs">
                           <span className="capitalize">{p.payment_type.replace(/_/g, " ")}</span>
                           <span className="font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</span>
-                          <span className={cn("px-1.5 py-0.5 rounded-full capitalize text-[10px]", p.status === "completed" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500")}>{p.status}</span>
+                          <span className={cn("px-1.5 py-0.5 rounded-full capitalize text-[10px]", p.status === "completed" || p.status === "paid" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500")}>{p.status}</span>
                           <span className="text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
                         </div>
                       ))}
