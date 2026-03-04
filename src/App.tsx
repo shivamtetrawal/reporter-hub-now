@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
+import { ActivityTracker } from "@/components/ActivityTracker";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
 import Explore from "./pages/Explore";
@@ -31,6 +32,7 @@ const App = () => (
     <ThemeProvider>
     <TooltipProvider>
       <AuthProvider>
+        <ActivityTracker />
         <Toaster />
         <Sonner />
         <BrowserRouter>
