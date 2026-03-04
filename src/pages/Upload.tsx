@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
-import { INDIAN_STATES, DISTRICTS_BY_STATE, AD_BOOST_PRICE, AD_BOOST_COMMISSIONS, NEWS_CATEGORIES } from "@/lib/constants";
+import { INDIAN_STATES, AD_BOOST_PRICE, NEWS_CATEGORIES } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -37,11 +37,35 @@ export default function UploadPage() {
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [category, setCategory] = useState<string>(profile?.category || "");
-  const [city, setCity] = useState("");
+  const [district, setDistrict] = useState("");
   const [state, setState] = useState(profile?.state || "");
   const [tags, setTags] = useState("");
   const [withAd, setWithAd] = useState<"with" | "without">("without");
   const [uploading, setUploading] = useState(false);
+  const [districts, setDistricts] = useState<string[]>([]);
+
+  // Load districts from JSON file
+  useEffect(() => {
+    let isMounted = true;
+    const normalizeStateName = (s: string) => s.replace(/\(UT\)|\(NCT\)/gi, "").replace(/\s+/g, " ").trim();
+
+    const loadDistricts = async () => {
+      if (!state) { if (isMounted) setDistricts([]); return; }
+      try {
+        const res = await fetch("/india-states-and-districts.json", { cache: "force-cache" });
+        if (!res.ok) throw new Error("Failed to load");
+        const data = (await res.json()) as { states: Array<{ state: string; districts: string[] }> };
+        const byState = new Map<string, string[]>();
+        for (const item of data.states) byState.set(normalizeStateName(item.state), item.districts);
+        const districtsForState = byState.get(normalizeStateName(state)) || [state];
+        if (isMounted) setDistricts(districtsForState);
+      } catch {
+        if (isMounted) setDistricts([state]);
+      }
+    };
+    loadDistricts();
+    return () => { isMounted = false; };
+  }, [state]);
 
   // Check if user can upload
   const canUpload = profile && ["reporter", "bureau", "state_bureau", "admin"].includes(profile.role);
@@ -76,7 +100,6 @@ export default function UploadPage() {
     }
   };
 
-  // Get ad boost commission info based on role
   const getAdBoostInfo = () => {
     if (!profile) return null;
     if (profile.role === "reporter") {
@@ -131,7 +154,7 @@ export default function UploadPage() {
         video_url: urlData.publicUrl,
         caption: caption.trim(),
         category: category as any,
-        city: city.trim() || null,
+        city: district || null,
         state: state || profile.state,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         with_ad: withAd === "with",
@@ -147,7 +170,6 @@ export default function UploadPage() {
       if (insertError) throw insertError;
 
       if (withAd === "with" && insertedNews) {
-        // Initiate ad boost payment via Razorpay
         setUploading(false);
         initiatePayment({
           payment_type: "ad_boost",
@@ -293,7 +315,7 @@ export default function UploadPage() {
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="space-y-2">
             <Label>State</Label>
-            <Select value={state} onValueChange={(v) => { setState(v); setCity(""); }}>
+            <Select value={state} onValueChange={(v) => { setState(v); setDistrict(""); }}>
               <SelectTrigger>
                 <SelectValue placeholder="Select state" />
               </SelectTrigger>
@@ -306,12 +328,12 @@ export default function UploadPage() {
           </div>
           <div className="space-y-2">
             <Label>District</Label>
-            <Select value={city} onValueChange={setCity} disabled={!state}>
+            <Select value={district} onValueChange={setDistrict} disabled={!state}>
               <SelectTrigger>
                 <SelectValue placeholder="Select district" />
               </SelectTrigger>
               <SelectContent className="max-h-60">
-                {(DISTRICTS_BY_STATE[state] || []).map((d) => (
+                {districts.map((d) => (
                   <SelectItem key={d} value={d}>{d}</SelectItem>
                 ))}
               </SelectContent>
