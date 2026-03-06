@@ -10,6 +10,7 @@ import {
   Megaphone,
   Loader2,
   AlertCircle,
+  Lock,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -36,15 +37,17 @@ export default function UploadPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
-  const [category, setCategory] = useState<string>(profile?.category || "");
-  const [district, setDistrict] = useState("");
-  const [state, setState] = useState(profile?.state || "");
   const [tags, setTags] = useState("");
   const [withAd, setWithAd] = useState<"with" | "without">("without");
   const [uploading, setUploading] = useState(false);
   const [districts, setDistricts] = useState<string[]>([]);
 
-  // Load districts from JSON file
+  // Fixed from profile - category, state, district are locked
+  const category = profile?.category || "";
+  const state = profile?.state || "";
+  const district = profile?.district || "";
+
+  // Load districts from JSON for display
   useEffect(() => {
     let isMounted = true;
     const normalizeStateName = (s: string) => s.replace(/\(UT\)|\(NCT\)/gi, "").replace(/\s+/g, " ").trim();
@@ -126,7 +129,7 @@ export default function UploadPage() {
     }
 
     if (!category) {
-      toast.error("Please select a news category");
+      toast.error("No category assigned to your profile. Contact admin.");
       return;
     }
 
@@ -229,27 +232,29 @@ export default function UploadPage() {
   return (
     <AppLayout headerTitle="Upload News">
       <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
-        {/* Category Info */}
-        <div className="flex items-center gap-2 mb-4">
-          <span className="text-sm text-muted-foreground">Your beat:</span>
-          {profile?.category && <CategoryBadge category={profile.category} />}
-        </div>
-
-        <div className="space-y-2 mb-4">
-          <Label>News Category *</Label>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select category" />
-            </SelectTrigger>
-            <SelectContent>
-              {NEWS_CATEGORIES.map((cat) => (
-                <SelectItem key={cat.value} value={cat.value}>
-                  {cat.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {/* Fixed Profile Info */}
+        <Card className="mb-4 border-primary/20 bg-primary/5">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Lock className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium text-primary">Your Assigned Beat & Location</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              <div>
+                <p className="text-muted-foreground">Category</p>
+                <p className="font-medium capitalize">{category || "Not set"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">State</p>
+                <p className="font-medium">{state || "Not set"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">District</p>
+                <p className="font-medium">{district || "Not set"}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Video Upload Area */}
         <Card className="mb-6">
@@ -309,36 +314,6 @@ export default function UploadPage() {
           <p className="text-xs text-muted-foreground text-right">
             {caption.length}/280
           </p>
-        </div>
-
-        {/* Location */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="space-y-2">
-            <Label>State</Label>
-            <Select value={state} onValueChange={(v) => { setState(v); setDistrict(""); }}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select state" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                {INDIAN_STATES.map((s) => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>District</Label>
-            <Select value={district} onValueChange={setDistrict} disabled={!state}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select district" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                {districts.map((d) => (
-                  <SelectItem key={d} value={d}>{d}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
 
         {/* Tags */}
