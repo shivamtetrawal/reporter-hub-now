@@ -898,7 +898,13 @@ export default function AdminPanel() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs">{n.reporter?.full_name || "Unknown"}</TableCell>
+                      <TableCell className="text-xs">
+                        <div>
+                          <p>{n.reporter?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground capitalize">{n.reporter?.category || "-"}</p>
+                          <p className="text-[10px] text-muted-foreground">{n.reporter?.district ? `${n.reporter.district}, ` : ""}{n.reporter?.state || "-"}</p>
+                        </div>
+                      </TableCell>
                       <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                         {n.city ? `${n.city}, ` : ""}{n.state || "-"}
                       </TableCell>
@@ -914,7 +920,7 @@ export default function AdminPanel() {
                         )}>{n.status}</span>
                       </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-0.5">
+                        <div className="flex items-center gap-0.5 flex-wrap">
                           {n.status === "pending" && (
                             <>
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500 hover:text-green-600" onClick={() => approveNews(n.id)}>
@@ -925,6 +931,12 @@ export default function AdminPanel() {
                               </Button>
                             </>
                           )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500 hover:text-blue-600" title="+87 Views" onClick={() => boostViews(n.id)}>
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-500 hover:text-pink-600" title="+17 Likes" onClick={() => boostLikes(n.id)}>
+                            <Heart className="w-3.5 h-3.5" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleFeatured(n.id, !!n.is_featured)}>
                             <Star className={cn("w-3.5 h-3.5", n.is_featured ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground")} />
                           </Button>
