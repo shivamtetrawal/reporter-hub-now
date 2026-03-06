@@ -1464,8 +1464,10 @@ export default function AdminPanel() {
                 {/* Meta */}
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div><p className="text-muted-foreground">Reporter</p><p className="font-medium">{selectedNews.reporter?.full_name || "Unknown"}</p></div>
-                  <div><p className="text-muted-foreground">Category</p><p className="font-medium capitalize">{selectedNews.category}</p></div>
-                  <div><p className="text-muted-foreground">Location</p><p className="font-medium">{selectedNews.city ? `${selectedNews.city}, ` : ""}{selectedNews.state || "-"}</p></div>
+                  <div><p className="text-muted-foreground">Reporter Category</p><p className="font-medium capitalize">{selectedNews.reporter?.category || "-"}</p></div>
+                  <div><p className="text-muted-foreground">Reporter Location</p><p className="font-medium">{selectedNews.reporter?.district ? `${selectedNews.reporter.district}, ` : ""}{selectedNews.reporter?.state || "-"}</p></div>
+                  <div><p className="text-muted-foreground">News Category</p><p className="font-medium capitalize">{selectedNews.category}</p></div>
+                  <div><p className="text-muted-foreground">News Location</p><p className="font-medium">{selectedNews.city ? `${selectedNews.city}, ` : ""}{selectedNews.state || "-"}</p></div>
                   <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(selectedNews.created_at).toLocaleString()}</p></div>
                   <div><p className="text-muted-foreground">Views / Likes</p><p className="font-medium">{selectedNews.views || 0} / {selectedNews.likes || 0}</p></div>
                   <div><p className="text-muted-foreground">Status</p>
@@ -1473,6 +1475,16 @@ export default function AdminPanel() {
                       selectedNews.status === "approved" ? "bg-green-500/10 text-green-500" : selectedNews.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
                     )}>{selectedNews.status}</span>
                   </div>
+                </div>
+
+                {/* Boost Buttons */}
+                <div className="mt-3 flex items-center gap-2">
+                  <Button size="sm" variant="outline" className="text-blue-500 border-blue-500/30" onClick={() => boostViews(selectedNews.id)}>
+                    <Eye className="w-3.5 h-3.5 mr-1.5" />+87 Views
+                  </Button>
+                  <Button size="sm" variant="outline" className="text-pink-500 border-pink-500/30" onClick={() => boostLikes(selectedNews.id)}>
+                    <Heart className="w-3.5 h-3.5 mr-1.5" />+17 Likes
+                  </Button>
                 </div>
 
                 {selectedNews.tags && selectedNews.tags.length > 0 && (
