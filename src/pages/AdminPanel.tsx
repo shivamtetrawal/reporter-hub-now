@@ -256,8 +256,7 @@ export default function AdminPanel() {
     setNewsLoading(true);
     let query = supabase
       .from("news")
-      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id,
-        reporter:profiles!news_reporter_id_fkey(full_name, username)`)
+      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username, category, state, district)`)
       .order("created_at", { ascending: false })
       .limit(200);
     if (newsStatus !== "all") query = query.eq("status", newsStatus as any);
