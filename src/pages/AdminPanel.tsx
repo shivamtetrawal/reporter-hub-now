@@ -462,6 +462,28 @@ export default function AdminPanel() {
     toast.success("News deleted"); fetchNews(); fetchStats();
   };
 
+  const boostViews = async (newsId: string) => {
+    const { error } = await supabase.rpc("increment_views", { news_id: newsId });
+    // Call 87 times worth - use direct update instead
+    const news = newsList.find(n => n.id === newsId);
+    const currentViews = news?.views || 0;
+    const { error: err } = await supabase.from("news").update({ views: currentViews + 87 }).eq("id", newsId);
+    if (err) { toast.error("Failed to boost views"); return; }
+    toast.success("+87 views added");
+    setNewsList(prev => prev.map(n => n.id === newsId ? { ...n, views: (n.views || 0) + 87 } : n));
+    if (selectedNews?.id === newsId) setSelectedNews(prev => prev ? { ...prev, views: (prev.views || 0) + 87 } : prev);
+  };
+
+  const boostLikes = async (newsId: string) => {
+    const news = newsList.find(n => n.id === newsId);
+    const currentLikes = news?.likes || 0;
+    const { error } = await supabase.from("news").update({ likes: currentLikes + 17 }).eq("id", newsId);
+    if (error) { toast.error("Failed to boost likes"); return; }
+    toast.success("+17 likes added");
+    setNewsList(prev => prev.map(n => n.id === newsId ? { ...n, likes: (n.likes || 0) + 17 } : n));
+    if (selectedNews?.id === newsId) setSelectedNews(prev => prev ? { ...prev, likes: (prev.likes || 0) + 17 } : prev);
+  };
+
   const banUser = async (userId: string) => {
     const { error } = await supabase.from("profiles").update({ approval_status: "rejected" as any }).eq("id", userId);
     if (error) { toast.error("Failed to ban user"); return; }
