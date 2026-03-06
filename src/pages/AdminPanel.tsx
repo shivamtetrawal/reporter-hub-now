@@ -350,7 +350,7 @@ export default function AdminPanel() {
     setReferredByName(null);
 
     const [newsRes, payRes, refRes, followersRes, followingRes] = await Promise.all([
-      supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username, category, state, district)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
       supabase.from("payments").select(`id, amount, payment_type, status, created_at, razorpay_payment_id, razorpay_order_id, user_id, user:profiles!payments_user_id_fkey(full_name, username)`).eq("user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("referral_tracking").select("*").or(`referrer_id.eq.${user.id},referred_user_id.eq.${user.id}`).order("created_at", { ascending: false }),
       supabase.from("follows").select("id", { count: "exact", head: true }).eq("following_id", user.id),
