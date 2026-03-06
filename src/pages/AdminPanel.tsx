@@ -71,7 +71,7 @@ interface NewsItem {
   city: string | null;
   tags: string[] | null;
   reporter_id: string;
-  reporter: { full_name: string; username: string } | null;
+  reporter: { full_name: string; username: string; category: string | null; state: string | null; district: string | null } | null;
 }
 
 interface Payment {
