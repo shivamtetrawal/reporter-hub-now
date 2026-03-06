@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, Heart, UserPlus, CheckCircle, XCircle, DollarSign, Video } from "lucide-react";
+import { Bell, Heart, UserPlus, CheckCircle, XCircle, DollarSign, Video, Megaphone } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +25,9 @@ const notificationIcons: Record<string, typeof Bell> = {
   rejected: XCircle,
   payout: DollarSign,
   new_video: Video,
+  new_user: UserPlus,
+  new_content: Video,
+  broadcast: Megaphone,
 };
 
 export default function NotificationsPage() {
