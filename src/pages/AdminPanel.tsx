@@ -773,6 +773,7 @@ export default function AdminPanel() {
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">User</TableHead>
                     <TableHead className="text-xs">Role / ID</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Category</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Referral Code</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Location</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Time (30d)</TableHead>
