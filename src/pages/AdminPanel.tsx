@@ -71,7 +71,7 @@ interface NewsItem {
   city: string | null;
   tags: string[] | null;
   reporter_id: string;
-  reporter: { full_name: string; username: string } | null;
+  reporter: { full_name: string; username: string; category: string | null; state: string | null; district: string | null } | null;
 }
 
 interface Payment {
@@ -256,8 +256,7 @@ export default function AdminPanel() {
     setNewsLoading(true);
     let query = supabase
       .from("news")
-      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id,
-        reporter:profiles!news_reporter_id_fkey(full_name, username)`)
+      .select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username, category, state, district)`)
       .order("created_at", { ascending: false })
       .limit(200);
     if (newsStatus !== "all") query = query.eq("status", newsStatus as any);
@@ -350,7 +349,7 @@ export default function AdminPanel() {
     setReferredByName(null);
 
     const [newsRes, payRes, refRes, followersRes, followingRes] = await Promise.all([
-      supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("news").select(`id, caption, category, status, created_at, views, likes, is_featured, with_ad, video_url, thumbnail_url, state, city, tags, reporter_id, reporter:profiles!news_reporter_id_fkey(full_name, username, category, state, district)`).eq("reporter_id", user.id).order("created_at", { ascending: false }),
       supabase.from("payments").select(`id, amount, payment_type, status, created_at, razorpay_payment_id, razorpay_order_id, user_id, user:profiles!payments_user_id_fkey(full_name, username)`).eq("user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("referral_tracking").select("*").or(`referrer_id.eq.${user.id},referred_user_id.eq.${user.id}`).order("created_at", { ascending: false }),
       supabase.from("follows").select("id", { count: "exact", head: true }).eq("following_id", user.id),
@@ -461,6 +460,28 @@ export default function AdminPanel() {
     const { error } = await supabase.from("news").delete().eq("id", newsId);
     if (error) { toast.error("Failed to delete"); return; }
     toast.success("News deleted"); fetchNews(); fetchStats();
+  };
+
+  const boostViews = async (newsId: string) => {
+    const { error } = await supabase.rpc("increment_views", { news_id: newsId });
+    // Call 87 times worth - use direct update instead
+    const news = newsList.find(n => n.id === newsId);
+    const currentViews = news?.views || 0;
+    const { error: err } = await supabase.from("news").update({ views: currentViews + 87 }).eq("id", newsId);
+    if (err) { toast.error("Failed to boost views"); return; }
+    toast.success("+87 views added");
+    setNewsList(prev => prev.map(n => n.id === newsId ? { ...n, views: (n.views || 0) + 87 } : n));
+    if (selectedNews?.id === newsId) setSelectedNews(prev => prev ? { ...prev, views: (prev.views || 0) + 87 } : prev);
+  };
+
+  const boostLikes = async (newsId: string) => {
+    const news = newsList.find(n => n.id === newsId);
+    const currentLikes = news?.likes || 0;
+    const { error } = await supabase.from("news").update({ likes: currentLikes + 17 }).eq("id", newsId);
+    if (error) { toast.error("Failed to boost likes"); return; }
+    toast.success("+17 likes added");
+    setNewsList(prev => prev.map(n => n.id === newsId ? { ...n, likes: (n.likes || 0) + 17 } : n));
+    if (selectedNews?.id === newsId) setSelectedNews(prev => prev ? { ...prev, likes: (prev.likes || 0) + 17 } : prev);
   };
 
   const banUser = async (userId: string) => {
@@ -752,6 +773,7 @@ export default function AdminPanel() {
                   <TableRow className="bg-muted/50">
                     <TableHead className="text-xs">User</TableHead>
                     <TableHead className="text-xs">Role / ID</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Category</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Referral Code</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Location</TableHead>
                     <TableHead className="text-xs hidden md:table-cell">Time (30d)</TableHead>
@@ -777,6 +799,9 @@ export default function AdminPanel() {
                       <TableCell>
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
                         {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground capitalize">
+                        {u.category || "-"}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-xs font-mono text-muted-foreground">
                         {u.referral_code || "-"}
@@ -877,7 +902,13 @@ export default function AdminPanel() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs">{n.reporter?.full_name || "Unknown"}</TableCell>
+                      <TableCell className="text-xs">
+                        <div>
+                          <p>{n.reporter?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground capitalize">{n.reporter?.category || "-"}</p>
+                          <p className="text-[10px] text-muted-foreground">{n.reporter?.district ? `${n.reporter.district}, ` : ""}{n.reporter?.state || "-"}</p>
+                        </div>
+                      </TableCell>
                       <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                         {n.city ? `${n.city}, ` : ""}{n.state || "-"}
                       </TableCell>
@@ -893,7 +924,7 @@ export default function AdminPanel() {
                         )}>{n.status}</span>
                       </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-0.5">
+                        <div className="flex items-center gap-0.5 flex-wrap">
                           {n.status === "pending" && (
                             <>
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500 hover:text-green-600" onClick={() => approveNews(n.id)}>
@@ -904,6 +935,12 @@ export default function AdminPanel() {
                               </Button>
                             </>
                           )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500 hover:text-blue-600" title="+87 Views" onClick={() => boostViews(n.id)}>
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-500 hover:text-pink-600" title="+17 Likes" onClick={() => boostLikes(n.id)}>
+                            <Heart className="w-3.5 h-3.5" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleFeatured(n.id, !!n.is_featured)}>
                             <Star className={cn("w-3.5 h-3.5", n.is_featured ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground")} />
                           </Button>
@@ -1431,8 +1468,10 @@ export default function AdminPanel() {
                 {/* Meta */}
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div><p className="text-muted-foreground">Reporter</p><p className="font-medium">{selectedNews.reporter?.full_name || "Unknown"}</p></div>
-                  <div><p className="text-muted-foreground">Category</p><p className="font-medium capitalize">{selectedNews.category}</p></div>
-                  <div><p className="text-muted-foreground">Location</p><p className="font-medium">{selectedNews.city ? `${selectedNews.city}, ` : ""}{selectedNews.state || "-"}</p></div>
+                  <div><p className="text-muted-foreground">Reporter Category</p><p className="font-medium capitalize">{selectedNews.reporter?.category || "-"}</p></div>
+                  <div><p className="text-muted-foreground">Reporter Location</p><p className="font-medium">{selectedNews.reporter?.district ? `${selectedNews.reporter.district}, ` : ""}{selectedNews.reporter?.state || "-"}</p></div>
+                  <div><p className="text-muted-foreground">News Category</p><p className="font-medium capitalize">{selectedNews.category}</p></div>
+                  <div><p className="text-muted-foreground">News Location</p><p className="font-medium">{selectedNews.city ? `${selectedNews.city}, ` : ""}{selectedNews.state || "-"}</p></div>
                   <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(selectedNews.created_at).toLocaleString()}</p></div>
                   <div><p className="text-muted-foreground">Views / Likes</p><p className="font-medium">{selectedNews.views || 0} / {selectedNews.likes || 0}</p></div>
                   <div><p className="text-muted-foreground">Status</p>
@@ -1440,6 +1479,16 @@ export default function AdminPanel() {
                       selectedNews.status === "approved" ? "bg-green-500/10 text-green-500" : selectedNews.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
                     )}>{selectedNews.status}</span>
                   </div>
+                </div>
+
+                {/* Boost Buttons */}
+                <div className="mt-3 flex items-center gap-2">
+                  <Button size="sm" variant="outline" className="text-blue-500 border-blue-500/30" onClick={() => boostViews(selectedNews.id)}>
+                    <Eye className="w-3.5 h-3.5 mr-1.5" />+87 Views
+                  </Button>
+                  <Button size="sm" variant="outline" className="text-pink-500 border-pink-500/30" onClick={() => boostLikes(selectedNews.id)}>
+                    <Heart className="w-3.5 h-3.5 mr-1.5" />+17 Likes
+                  </Button>
                 </div>
 
                 {selectedNews.tags && selectedNews.tags.length > 0 && (
