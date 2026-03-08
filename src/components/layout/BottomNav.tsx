@@ -34,8 +34,8 @@ export function BottomNav() {
   const allItems = [...visibleItems, ...adminItems];
 
   return (
-    <nav className="bottom-nav safe-bottom backdrop-blur-xl bg-card/95">
-      <div className="flex items-center justify-around px-1 py-1.5 max-w-lg mx-auto">
+    <nav className="bottom-nav safe-bottom backdrop-blur-2xl bg-card/90">
+      <div className="flex items-center justify-around px-1 py-1 max-w-lg mx-auto">
         {allItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
@@ -45,19 +45,31 @@ export function BottomNav() {
               key={item.path}
               to={item.path}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-all min-w-[52px]",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                "relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-2xl transition-all duration-200 min-w-[48px] interactive",
+                isActive
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="nav-indicator"
-                  className="absolute -top-1.5 w-6 h-[3px] bg-primary rounded-full"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  className="absolute -top-1 w-8 h-[3px] rounded-full bg-primary shadow-glow"
+                  transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
                 />
               )}
-              <Icon className={cn("w-5 h-5 transition-transform", isActive && "text-primary scale-110")} strokeWidth={isActive ? 2.5 : 2} />
-              <span className={cn("text-[9px] font-medium leading-tight", isActive && "font-semibold")}>{item.label}</span>
+              <motion.div
+                animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
+                transition={{ type: "spring", bounce: 0.3, duration: 0.4 }}
+              >
+                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 1.8} />
+              </motion.div>
+              <span className={cn(
+                "text-[9px] leading-tight transition-all",
+                isActive ? "font-bold" : "font-medium"
+              )}>
+                {item.label}
+              </span>
             </NavLink>
           );
         })}
