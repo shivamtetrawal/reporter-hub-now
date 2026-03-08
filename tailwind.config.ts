@@ -57,7 +57,6 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        // News brand colors
         news: {
           red: "hsl(var(--news-red))",
           blue: "hsl(var(--news-blue))",
@@ -105,9 +104,9 @@ export default {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
-        pulse: {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.5" },
+        "float": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-4px)" },
         },
       },
       animation: {
@@ -118,20 +117,22 @@ export default {
         "fade-in": "fade-in 0.3s ease-out",
         "scale-in": "scale-in 0.2s ease-out",
         shimmer: "shimmer 2s linear infinite",
-        pulse: "pulse 2s ease-in-out infinite",
+        "float": "float 3s ease-in-out infinite",
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-breaking": "linear-gradient(135deg, hsl(0 84% 55%) 0%, hsl(25 95% 55%) 100%)",
-        "gradient-news": "linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(270 70% 50%) 100%)",
-        "gradient-live": "linear-gradient(90deg, hsl(0 84% 55%) 0%, hsl(0 84% 45%) 100%)",
-        "gradient-dark": "linear-gradient(180deg, hsl(222 47% 8%) 0%, hsl(222 47% 5%) 100%)",
+        "gradient-breaking": "linear-gradient(135deg, hsl(0 80% 50%) 0%, hsl(25 95% 53%) 100%)",
+        "gradient-news": "linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(265 70% 55%) 100%)",
+        "gradient-live": "linear-gradient(90deg, hsl(0 80% 50%) 0%, hsl(350 80% 42%) 100%)",
+        "gradient-dark": "linear-gradient(180deg, hsl(224 30% 8%) 0%, hsl(224 30% 5%) 100%)",
+        "gradient-gold": "linear-gradient(135deg, hsl(43 96% 50%) 0%, hsl(25 95% 53%) 100%)",
       },
       boxShadow: {
-        glow: "0 0 20px hsl(0 84% 55% / 0.3)",
-        "glow-blue": "0 0 20px hsl(217 91% 55% / 0.3)",
-        card: "0 4px 20px hsl(0 0% 0% / 0.1)",
-        elevated: "0 8px 32px hsl(0 0% 0% / 0.2)",
+        glow: "0 0 20px hsl(0 80% 50% / 0.25)",
+        "glow-blue": "0 0 20px hsl(217 91% 55% / 0.25)",
+        card: "0 4px 24px hsl(0 0% 0% / 0.08)",
+        elevated: "0 8px 40px hsl(0 0% 0% / 0.12)",
+        "inner-glow": "inset 0 1px 0 hsl(0 0% 100% / 0.05)",
       },
     },
   },
