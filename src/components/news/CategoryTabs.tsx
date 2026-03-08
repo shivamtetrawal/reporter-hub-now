@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { INDIAN_STATES, NEWS_CATEGORIES } from "@/lib/constants";
+import { motion } from "framer-motion";
+import { NEWS_CATEGORIES } from "@/lib/constants";
 
 interface CategoryTabsProps {
   tabs: Array<{ value: string; label: string }>;
@@ -35,17 +36,17 @@ export function CategoryTabs({ tabs, activeTab, onTabChange, variant = "primary"
             ref={isActive ? activeRef : null}
             onClick={() => onTabChange(tab.value)}
             className={cn(
-              "whitespace-nowrap px-4 py-1.5 text-[13px] font-medium transition-all shrink-0",
+              "relative whitespace-nowrap px-4 py-1.5 text-[13px] font-medium transition-all duration-200 shrink-0 interactive",
               variant === "primary" ? (
                 cn(
                   "rounded-full",
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30"
-                    : "bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted"
+                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/25"
+                    : "bg-muted/70 text-muted-foreground hover:text-foreground hover:bg-muted"
                 )
               ) : (
                 cn(
-                  "rounded-none border-b-2 px-3 py-2",
+                  "rounded-none border-b-2 px-3 py-2.5",
                   isActive
                     ? "text-primary border-primary font-semibold"
                     : "text-muted-foreground border-transparent hover:text-foreground hover:border-border"
