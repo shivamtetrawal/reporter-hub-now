@@ -488,6 +488,10 @@ export default function AdminPanel() {
     if (isAdmin) fetchNews();
   }, [isAdmin, newsStatus]);
 
+  useEffect(() => {
+    if (isAdmin) fetchChannelPosts();
+  }, [isAdmin, channelPostStatus]);
+
   if (!isAdmin) {
     return (
       <AppLayout headerTitle="Admin Panel" showSearch={false}>
