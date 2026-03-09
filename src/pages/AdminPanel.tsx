@@ -1907,14 +1907,37 @@ export default function AdminPanel() {
                 )}
 
                 {/* Actions */}
-                <div className="flex gap-2 mt-4">
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Select value={selectedUser.role} onValueChange={(v) => { updateUserRole(selectedUser.id, v); setSelectedUser({ ...selectedUser, role: v }); }}>
+                    <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="free">Free</SelectItem>
+                      <SelectItem value="paid">Supporter</SelectItem>
+                      <SelectItem value="reporter">Reporter</SelectItem>
+                      <SelectItem value="bureau">Bureau</SelectItem>
+                      <SelectItem value="state_bureau">State Bureau</SelectItem>
+                      <SelectItem value="channel">Channel</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
                   {(selectedUser.pending_payout || 0) > 0 && (
                     <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { markPayout(selectedUser.id, selectedUser.pending_payout || 0); setUserDetailOpen(false); }}>
                       Mark Payout (₹{selectedUser.pending_payout})
                     </Button>
                   )}
+                  {selectedUser.approval_status === "rejected" && (
+                    <Button size="sm" variant="outline" className="text-green-500 border-green-500/30" onClick={() => { approveUser(selectedUser.id); setUserDetailOpen(false); }}>
+                      <UserCheck className="w-3.5 h-3.5 mr-1.5" />Approve
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => { resetUserPayout(selectedUser.id); setUserDetailOpen(false); }}>
+                    <RotateCcw className="w-3.5 h-3.5 mr-1.5" />Reset Earnings
+                  </Button>
                   <Button size="sm" variant="destructive" onClick={() => { banUser(selectedUser.id); setUserDetailOpen(false); }}>
-                    <Ban className="w-3.5 h-3.5 mr-1.5" />Ban User
+                    <Ban className="w-3.5 h-3.5 mr-1.5" />Ban
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => { if (window.confirm(`Permanently delete ${selectedUser.full_name}?`)) { deleteUser(selectedUser.id); setUserDetailOpen(false); } }}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
                   </Button>
                 </div>
               </div>
