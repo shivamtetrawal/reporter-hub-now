@@ -148,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           state: data.state,
           district: data.district,
           approval_status: data.role === "reporter" ? "pending" : "approved",
+          ...(data.role === "channel" ? { referral_code: null } : {}),
         };
         
         // Only add category if it's a valid value

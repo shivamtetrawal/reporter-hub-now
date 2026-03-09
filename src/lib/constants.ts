@@ -146,4 +146,5 @@ export const ROLE_LABELS: Record<string, string> = {
   bureau: "Bureau Chief",
   state_bureau: "State Bureau Chief",
   admin: "Admin",
+  channel: "Channel",
 };
