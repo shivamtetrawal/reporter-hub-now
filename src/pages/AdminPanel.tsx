@@ -919,6 +919,7 @@ export default function AdminPanel() {
                               <SelectItem value="reporter">Reporter</SelectItem>
                               <SelectItem value="bureau">Bureau</SelectItem>
                               <SelectItem value="state_bureau">State Bureau</SelectItem>
+                              <SelectItem value="channel">Channel</SelectItem>
                               <SelectItem value="admin">Admin</SelectItem>
                             </SelectContent>
                           </Select>
