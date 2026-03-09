@@ -687,10 +687,11 @@ export default function AdminPanel() {
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-7 mb-4 h-10">
+          <TabsList className="grid w-full grid-cols-8 mb-4 h-10">
             <TabsTrigger value="overview" className="text-xs"><BarChart3 className="w-3.5 h-3.5 mr-1" />Overview</TabsTrigger>
             <TabsTrigger value="users" className="text-xs"><Users className="w-3.5 h-3.5 mr-1" />Users</TabsTrigger>
-            <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />Content</TabsTrigger>
+            <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />News</TabsTrigger>
+            <TabsTrigger value="channels" className="text-xs"><Tv className="w-3.5 h-3.5 mr-1" />Channels</TabsTrigger>
             <TabsTrigger value="payments" className="text-xs"><DollarSign className="w-3.5 h-3.5 mr-1" />Payments</TabsTrigger>
             <TabsTrigger value="referrals" className="text-xs"><Gift className="w-3.5 h-3.5 mr-1" />Referrals</TabsTrigger>
             <TabsTrigger value="payouts" className="text-xs"><Wallet className="w-3.5 h-3.5 mr-1" />Payouts</TabsTrigger>
