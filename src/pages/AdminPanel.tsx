@@ -119,7 +119,8 @@ export default function AdminPanel() {
     pendingNews: 0, todaySignups: 0, totalViews: 0, freeUsers: 0, supporters: 0,
     bureauChiefs: 0, stateBureaus: 0, approvedNews: 0, rejectedNews: 0,
     totalLikes: 0, totalComments: 0, adBoostNews: 0, totalPendingPayouts: 0,
-    totalFollows: 0
+    totalFollows: 0, totalChannels: 0, totalChannelPosts: 0, pendingChannelPosts: 0,
+    totalChannelSubscriptions: 0
   });
 
   // Broadcast
@@ -154,6 +155,14 @@ export default function AdminPanel() {
 
   // User activity data
   const [userActivityMap, setUserActivityMap] = useState<Map<string, number>>(new Map());
+
+  // Channel posts
+  const [channelPosts, setChannelPosts] = useState<any[]>([]);
+  const [channelPostsLoading, setChannelPostsLoading] = useState(true);
+  const [channelPostStatus, setChannelPostStatus] = useState("all");
+  const [channelPostSearch, setChannelPostSearch] = useState("");
+  const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
+  const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
 
   const isAdmin = profile?.role === "admin";
 
