@@ -571,6 +571,7 @@ export type Database = {
         | "bureau"
         | "admin"
         | "state_bureau"
+        | "channel"
       approval_status: "pending" | "approved" | "rejected"
       news_category:
         | "crime"
@@ -733,7 +734,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["free", "paid", "reporter", "bureau", "admin", "state_bureau"],
+      app_role: [
+        "free",
+        "paid",
+        "reporter",
+        "bureau",
+        "admin",
+        "state_bureau",
+        "channel",
+      ],
       approval_status: ["pending", "approved", "rejected"],
       news_category: [
         "crime",
