@@ -5,7 +5,8 @@ import {
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
-  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image
+  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image,
+  Settings, UserCheck, UserX, Database, Globe, Lock, Unlock, RotateCcw
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -163,6 +164,14 @@ export default function AdminPanel() {
   const [channelPostSearch, setChannelPostSearch] = useState("");
   const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
   const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
+
+  // Comments management
+  const [allComments, setAllComments] = useState<any[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentSearch, setCommentSearch] = useState("");
+
+  // System settings
+  const [systemAction, setSystemAction] = useState("");
 
   const isAdmin = profile?.role === "admin";
 
@@ -434,6 +443,77 @@ export default function AdminPanel() {
     setChannelPostsLoading(false);
   };
 
+  const fetchAllComments = async () => {
+    setCommentsLoading(true);
+    const { data } = await supabase
+      .from("comments")
+      .select(`id, content, created_at, user_id, news_id`)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (data && data.length > 0) {
+      const userIds = [...new Set(data.map(c => c.user_id))];
+      const newsIds = [...new Set(data.map(c => c.news_id))];
+      const [usersRes, newsRes] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", userIds),
+        supabase.from("news").select("id, caption").in("id", newsIds),
+      ]);
+      const userMap = new Map((usersRes.data || []).map(u => [u.id, u]));
+      const newsMap = new Map((newsRes.data || []).map(n => [n.id, n]));
+      setAllComments(data.map(c => ({ ...c, user: userMap.get(c.user_id), news: newsMap.get(c.news_id) })));
+    } else {
+      setAllComments([]);
+    }
+    setCommentsLoading(false);
+  };
+
+  const deleteComment = async (commentId: string) => {
+    const { error } = await supabase.from("comments").delete().eq("id", commentId);
+    if (error) { toast.error("Failed to delete comment"); return; }
+    toast.success("Comment deleted");
+    setAllComments(prev => prev.filter(c => c.id !== commentId));
+  };
+
+  const deleteUser = async (userId: string) => {
+    await Promise.all([
+      supabase.from("news_likes").delete().eq("user_id", userId),
+      supabase.from("comments").delete().eq("user_id", userId),
+      supabase.from("follows").delete().eq("follower_id", userId),
+      supabase.from("follows").delete().eq("following_id", userId),
+      supabase.from("notifications").delete().eq("user_id", userId),
+      supabase.from("channel_post_likes").delete().eq("user_id", userId),
+      supabase.from("channel_subscriptions").delete().eq("subscriber_id", userId),
+    ]);
+    const { error } = await supabase.from("profiles").delete().eq("id", userId);
+    if (error) { toast.error("Cannot delete user: " + error.message); return; }
+    toast.success("User removed from platform");
+    fetchUsers(); fetchStats();
+  };
+
+  const approveUser = async (userId: string) => {
+    const { error } = await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("User approved"); fetchUsers();
+  };
+
+  const resetUserPayout = async (userId: string) => {
+    const { error } = await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("Earnings reset"); fetchUsers(); fetchStats();
+  };
+
+  const bulkApproveAllPendingNews = async () => {
+    const { error } = await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("All pending news approved"); fetchNews(); fetchStats();
+  };
+
+  const bulkApproveAllPendingChannelPosts = async () => {
+    const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("All pending channel posts approved"); fetchChannelPosts(); fetchStats();
+  };
+
   const approveChannelPost = async (postId: string) => {
     const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId);
     if (error) { toast.error("Failed to approve"); return; }
@@ -477,6 +557,7 @@ export default function AdminPanel() {
       fetchBroadcastHistory();
       fetchUserActivity();
       fetchChannelPosts();
+      fetchAllComments();
     }
   }, [isAdmin]);
 
@@ -687,16 +768,20 @@ export default function AdminPanel() {
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-8 mb-4 h-10">
-            <TabsTrigger value="overview" className="text-xs"><BarChart3 className="w-3.5 h-3.5 mr-1" />Overview</TabsTrigger>
-            <TabsTrigger value="users" className="text-xs"><Users className="w-3.5 h-3.5 mr-1" />Users</TabsTrigger>
-            <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />News</TabsTrigger>
-            <TabsTrigger value="channels" className="text-xs"><Tv className="w-3.5 h-3.5 mr-1" />Channels</TabsTrigger>
-            <TabsTrigger value="payments" className="text-xs"><DollarSign className="w-3.5 h-3.5 mr-1" />Payments</TabsTrigger>
-            <TabsTrigger value="referrals" className="text-xs"><Gift className="w-3.5 h-3.5 mr-1" />Referrals</TabsTrigger>
-            <TabsTrigger value="payouts" className="text-xs"><Wallet className="w-3.5 h-3.5 mr-1" />Payouts</TabsTrigger>
-            <TabsTrigger value="broadcast" className="text-xs"><Send className="w-3.5 h-3.5 mr-1" />Broadcast</TabsTrigger>
-          </TabsList>
+          <ScrollArea className="w-full">
+            <TabsList className="inline-flex w-auto min-w-full mb-4 h-10">
+              <TabsTrigger value="overview" className="text-xs"><BarChart3 className="w-3.5 h-3.5 mr-1" />Overview</TabsTrigger>
+              <TabsTrigger value="users" className="text-xs"><Users className="w-3.5 h-3.5 mr-1" />Users</TabsTrigger>
+              <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />News</TabsTrigger>
+              <TabsTrigger value="channels" className="text-xs"><Tv className="w-3.5 h-3.5 mr-1" />Channels</TabsTrigger>
+              <TabsTrigger value="comments" className="text-xs"><MessageSquare className="w-3.5 h-3.5 mr-1" />Comments</TabsTrigger>
+              <TabsTrigger value="payments" className="text-xs"><DollarSign className="w-3.5 h-3.5 mr-1" />Payments</TabsTrigger>
+              <TabsTrigger value="referrals" className="text-xs"><Gift className="w-3.5 h-3.5 mr-1" />Referrals</TabsTrigger>
+              <TabsTrigger value="payouts" className="text-xs"><Wallet className="w-3.5 h-3.5 mr-1" />Payouts</TabsTrigger>
+              <TabsTrigger value="broadcast" className="text-xs"><Send className="w-3.5 h-3.5 mr-1" />Broadcast</TabsTrigger>
+              <TabsTrigger value="settings" className="text-xs"><Settings className="w-3.5 h-3.5 mr-1" />Settings</TabsTrigger>
+            </TabsList>
+          </ScrollArea>
 
           {/* ===================== OVERVIEW ===================== */}
           <TabsContent value="overview">
@@ -918,11 +1003,23 @@ export default function AdminPanel() {
                               <SelectItem value="reporter">Reporter</SelectItem>
                               <SelectItem value="bureau">Bureau</SelectItem>
                               <SelectItem value="state_bureau">State Bureau</SelectItem>
+                              <SelectItem value="channel">Channel</SelectItem>
                               <SelectItem value="admin">Admin</SelectItem>
                             </SelectContent>
                           </Select>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => banUser(u.id)}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => banUser(u.id)} title="Ban User">
                             <Ban className="w-3.5 h-3.5" />
+                          </Button>
+                          {u.approval_status === "rejected" && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500 hover:text-green-600" onClick={() => approveUser(u.id)} title="Approve User">
+                              <UserCheck className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-orange-500 hover:text-orange-600" onClick={() => resetUserPayout(u.id)} title="Reset Earnings">
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => { if (window.confirm(`Delete ${u.full_name}? This cannot be undone.`)) deleteUser(u.id); }} title="Delete User">
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -952,6 +1049,11 @@ export default function AdminPanel() {
               <Button variant="outline" size="sm" className="h-9" onClick={() => exportCSV(newsList, "content")}>
                 <Download className="w-3.5 h-3.5 mr-1.5" />Export
               </Button>
+              {stats.pendingNews > 0 && (
+                <Button size="sm" className="h-9 bg-green-600 hover:bg-green-700 text-white" onClick={() => { if (window.confirm(`Approve all ${stats.pendingNews} pending news?`)) bulkApproveAllPendingNews(); }}>
+                  <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve All
+                </Button>
+              )}
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchNews}><RefreshCw className="w-4 h-4" /></Button>
             </div>
             <p className="text-xs text-muted-foreground mb-3">{filteredNews.length} items — click to view & play</p>
@@ -1078,6 +1180,11 @@ export default function AdminPanel() {
                     <SelectItem value="rejected">Rejected</SelectItem>
                   </SelectContent>
                 </Select>
+                {stats.pendingChannelPosts > 0 && (
+                  <Button size="sm" className="h-9 bg-green-600 hover:bg-green-700 text-white" onClick={() => { if (window.confirm(`Approve all ${stats.pendingChannelPosts} pending channel posts?`)) bulkApproveAllPendingChannelPosts(); }}>
+                    <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve All
+                  </Button>
+                )}
                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchChannelPosts}><RefreshCw className="w-4 h-4" /></Button>
               </div>
             </div>
@@ -1478,6 +1585,175 @@ export default function AdminPanel() {
               </Card>
             </div>
           </TabsContent>
+
+          {/* ===================== COMMENTS ===================== */}
+          <TabsContent value="comments">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input placeholder="Search comments..." className="pl-10 h-9" value={commentSearch} onChange={(e) => setCommentSearch(e.target.value)} />
+              </div>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchAllComments}><RefreshCw className="w-4 h-4" /></Button>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">{allComments.length} total comments</p>
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">User</TableHead>
+                    <TableHead className="text-xs">Comment</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">On News</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Date</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {commentsLoading ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8 text-sm text-muted-foreground">Loading...</TableCell></TableRow>
+                  ) : allComments.filter(c =>
+                    c.content.toLowerCase().includes(commentSearch.toLowerCase()) ||
+                    (c.user?.full_name || "").toLowerCase().includes(commentSearch.toLowerCase())
+                  ).length === 0 ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8 text-sm text-muted-foreground">No comments found</TableCell></TableRow>
+                  ) : allComments.filter(c =>
+                    c.content.toLowerCase().includes(commentSearch.toLowerCase()) ||
+                    (c.user?.full_name || "").toLowerCase().includes(commentSearch.toLowerCase())
+                  ).map(c => (
+                    <TableRow key={c.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Avatar className="w-7 h-7">
+                            <AvatarImage src={c.user?.avatar_url || undefined} />
+                            <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{c.user?.full_name?.charAt(0) || "?"}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-xs font-medium">{c.user?.full_name || "Unknown"}</p>
+                            <p className="text-[10px] text-muted-foreground">@{c.user?.username || "?"}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[300px]">
+                        <p className="text-xs line-clamp-2">{c.content}</p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <p className="text-xs truncate max-w-[150px] text-muted-foreground">{c.news?.caption || "Deleted"}</p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground">
+                        {new Date(c.created_at).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => deleteComment(c.id)}>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
+          {/* ===================== SETTINGS ===================== */}
+          <TabsContent value="settings">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-border">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Settings className="w-6 h-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-headline text-xl">Quick Actions</h3>
+                      <p className="text-sm text-muted-foreground">System-wide administrative actions</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { if (window.confirm("Approve all pending news?")) bulkApproveAllPendingNews(); }}>
+                      <CheckCircle className="w-4 h-4 mr-3 text-green-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Approve All Pending News</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.pendingNews} pending items</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { if (window.confirm("Approve all pending channel posts?")) bulkApproveAllPendingChannelPosts(); }}>
+                      <CheckCircle className="w-4 h-4 mr-3 text-green-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Approve All Pending Channel Posts</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.pendingChannelPosts} pending items</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { fetchStats(); fetchUsers(); fetchNews(); fetchPayments(); fetchReferrals(); fetchAllComments(); fetchChannelPosts(); toast.success("All data refreshed"); }}>
+                      <RefreshCw className="w-4 h-4 mr-3 text-blue-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Refresh All Data</p>
+                        <p className="text-[10px] text-muted-foreground">Reload all tabs and statistics</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(users, "all-users")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Users CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.totalUsers} users</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(payments, "all-payments")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Payments CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{payments.length} transactions</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(referrals, "all-referrals")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Referrals CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{referrals.length} referrals</p>
+                      </div>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center">
+                      <Database className="w-6 h-6 text-accent" />
+                    </div>
+                    <div>
+                      <h3 className="font-headline text-xl">Platform Summary</h3>
+                      <p className="text-sm text-muted-foreground">Current system status</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {[
+                      { label: "Total Users", value: stats.totalUsers, icon: Users },
+                      { label: "Free Users", value: stats.freeUsers, icon: Users },
+                      { label: "Supporters (₹560/yr)", value: stats.supporters, icon: Heart },
+                      { label: "Reporters (₹3000/yr)", value: stats.activeReporters, icon: Video },
+                      { label: "Channels (₹3000/yr)", value: stats.totalChannels, icon: Tv },
+                      { label: "Bureau Chiefs", value: stats.bureauChiefs, icon: Shield },
+                      { label: "State Bureaus", value: stats.stateBureaus, icon: Globe },
+                      { label: "Total Revenue", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign },
+                      { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet },
+                      { label: "Total News", value: stats.totalNews, icon: Video },
+                      { label: "Total Channel Posts", value: stats.totalChannelPosts, icon: FileText },
+                      { label: "Total Comments", value: stats.totalComments, icon: MessageSquare },
+                    ].map((item, i) => (
+                      <div key={i} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                        <div className="flex items-center gap-2">
+                          <item.icon className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm">{item.label}</span>
+                        </div>
+                        <span className="text-sm font-bold font-headline">{item.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
         </Tabs>
       </div>
 
@@ -1631,14 +1907,37 @@ export default function AdminPanel() {
                 )}
 
                 {/* Actions */}
-                <div className="flex gap-2 mt-4">
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Select value={selectedUser.role} onValueChange={(v) => { updateUserRole(selectedUser.id, v); setSelectedUser({ ...selectedUser, role: v }); }}>
+                    <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="free">Free</SelectItem>
+                      <SelectItem value="paid">Supporter</SelectItem>
+                      <SelectItem value="reporter">Reporter</SelectItem>
+                      <SelectItem value="bureau">Bureau</SelectItem>
+                      <SelectItem value="state_bureau">State Bureau</SelectItem>
+                      <SelectItem value="channel">Channel</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
                   {(selectedUser.pending_payout || 0) > 0 && (
                     <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { markPayout(selectedUser.id, selectedUser.pending_payout || 0); setUserDetailOpen(false); }}>
                       Mark Payout (₹{selectedUser.pending_payout})
                     </Button>
                   )}
+                  {selectedUser.approval_status === "rejected" && (
+                    <Button size="sm" variant="outline" className="text-green-500 border-green-500/30" onClick={() => { approveUser(selectedUser.id); setUserDetailOpen(false); }}>
+                      <UserCheck className="w-3.5 h-3.5 mr-1.5" />Approve
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => { resetUserPayout(selectedUser.id); setUserDetailOpen(false); }}>
+                    <RotateCcw className="w-3.5 h-3.5 mr-1.5" />Reset Earnings
+                  </Button>
                   <Button size="sm" variant="destructive" onClick={() => { banUser(selectedUser.id); setUserDetailOpen(false); }}>
-                    <Ban className="w-3.5 h-3.5 mr-1.5" />Ban User
+                    <Ban className="w-3.5 h-3.5 mr-1.5" />Ban
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => { if (window.confirm(`Permanently delete ${selectedUser.full_name}?`)) { deleteUser(selectedUser.id); setUserDetailOpen(false); } }}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
                   </Button>
                 </div>
               </div>
