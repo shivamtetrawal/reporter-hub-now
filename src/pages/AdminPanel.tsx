@@ -1736,6 +1736,78 @@ export default function AdminPanel() {
           </ScrollArea>
         </DialogContent>
       </Dialog>
+
+      {/* ===================== CHANNEL POST DETAIL MODAL ===================== */}
+      <Dialog open={channelPostDetailOpen} onOpenChange={setChannelPostDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedChannelPost && (
+              <div className="p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-headline">{selectedChannelPost.title}</DialogTitle>
+                </DialogHeader>
+
+                {selectedChannelPost.post_type === "video" && selectedChannelPost.video_url && (
+                  <div className="mt-4 rounded-xl overflow-hidden bg-black aspect-video max-h-[300px]">
+                    <video src={selectedChannelPost.video_url} controls className="w-full h-full object-contain" />
+                  </div>
+                )}
+                {selectedChannelPost.post_type === "image" && selectedChannelPost.image_urls?.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {selectedChannelPost.image_urls.map((url: string, i: number) => (
+                      <img key={i} src={url} alt="" className="rounded-lg w-full aspect-square object-cover" />
+                    ))}
+                  </div>
+                )}
+                {selectedChannelPost.post_type === "text" && selectedChannelPost.content && (
+                  <div className="mt-4 p-4 rounded-xl bg-muted text-sm whitespace-pre-wrap">{selectedChannelPost.content}</div>
+                )}
+
+                {selectedChannelPost.description && (
+                  <p className="mt-3 text-sm text-muted-foreground">{selectedChannelPost.description}</p>
+                )}
+
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-muted-foreground">Channel</p><p className="font-medium">{selectedChannelPost.channel?.full_name || "Unknown"}</p></div>
+                  <div><p className="text-muted-foreground">Type</p><p className="font-medium capitalize">{selectedChannelPost.post_type}</p></div>
+                  <div><p className="text-muted-foreground">Views / Likes</p><p className="font-medium">{selectedChannelPost.views || 0} / {selectedChannelPost.likes || 0}</p></div>
+                  <div><p className="text-muted-foreground">Status</p>
+                    <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                      selectedChannelPost.status === "approved" ? "bg-green-500/10 text-green-500" : selectedChannelPost.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                    )}>{selectedChannelPost.status}</span>
+                  </div>
+                  <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(selectedChannelPost.created_at).toLocaleString()}</p></div>
+                </div>
+
+                <div className="mt-3 flex items-center gap-2">
+                  <Button size="sm" variant="outline" className="text-blue-500 border-blue-500/30" onClick={() => boostChannelPostViews(selectedChannelPost.id)}>
+                    <Eye className="w-3.5 h-3.5 mr-1.5" />+87 Views
+                  </Button>
+                  <Button size="sm" variant="outline" className="text-pink-500 border-pink-500/30" onClick={() => boostChannelPostLikes(selectedChannelPost.id)}>
+                    <Heart className="w-3.5 h-3.5 mr-1.5" />+17 Likes
+                  </Button>
+                </div>
+
+                <div className="flex gap-2 mt-4">
+                  {selectedChannelPost.status === "pending" && (
+                    <>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { approveChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
+                        <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve
+                      </Button>
+                      <Button size="sm" variant="outline" className="text-red-500 border-red-500/30" onClick={() => { rejectChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
+                        <XCircle className="w-3.5 h-3.5 mr-1.5" />Reject
+                      </Button>
+                    </>
+                  )}
+                  <Button size="sm" variant="destructive" onClick={() => { deleteChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
+                  </Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }
