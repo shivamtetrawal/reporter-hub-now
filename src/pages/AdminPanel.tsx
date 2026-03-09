@@ -1585,6 +1585,175 @@ export default function AdminPanel() {
               </Card>
             </div>
           </TabsContent>
+
+          {/* ===================== COMMENTS ===================== */}
+          <TabsContent value="comments">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input placeholder="Search comments..." className="pl-10 h-9" value={commentSearch} onChange={(e) => setCommentSearch(e.target.value)} />
+              </div>
+              <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchAllComments}><RefreshCw className="w-4 h-4" /></Button>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">{allComments.length} total comments</p>
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">User</TableHead>
+                    <TableHead className="text-xs">Comment</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">On News</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Date</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {commentsLoading ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8 text-sm text-muted-foreground">Loading...</TableCell></TableRow>
+                  ) : allComments.filter(c =>
+                    c.content.toLowerCase().includes(commentSearch.toLowerCase()) ||
+                    (c.user?.full_name || "").toLowerCase().includes(commentSearch.toLowerCase())
+                  ).length === 0 ? (
+                    <TableRow><TableCell colSpan={5} className="text-center py-8 text-sm text-muted-foreground">No comments found</TableCell></TableRow>
+                  ) : allComments.filter(c =>
+                    c.content.toLowerCase().includes(commentSearch.toLowerCase()) ||
+                    (c.user?.full_name || "").toLowerCase().includes(commentSearch.toLowerCase())
+                  ).map(c => (
+                    <TableRow key={c.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Avatar className="w-7 h-7">
+                            <AvatarImage src={c.user?.avatar_url || undefined} />
+                            <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{c.user?.full_name?.charAt(0) || "?"}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-xs font-medium">{c.user?.full_name || "Unknown"}</p>
+                            <p className="text-[10px] text-muted-foreground">@{c.user?.username || "?"}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[300px]">
+                        <p className="text-xs line-clamp-2">{c.content}</p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <p className="text-xs truncate max-w-[150px] text-muted-foreground">{c.news?.caption || "Deleted"}</p>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground">
+                        {new Date(c.created_at).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => deleteComment(c.id)}>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
+          {/* ===================== SETTINGS ===================== */}
+          <TabsContent value="settings">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-border">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Settings className="w-6 h-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-headline text-xl">Quick Actions</h3>
+                      <p className="text-sm text-muted-foreground">System-wide administrative actions</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { if (window.confirm("Approve all pending news?")) bulkApproveAllPendingNews(); }}>
+                      <CheckCircle className="w-4 h-4 mr-3 text-green-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Approve All Pending News</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.pendingNews} pending items</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { if (window.confirm("Approve all pending channel posts?")) bulkApproveAllPendingChannelPosts(); }}>
+                      <CheckCircle className="w-4 h-4 mr-3 text-green-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Approve All Pending Channel Posts</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.pendingChannelPosts} pending items</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => { fetchStats(); fetchUsers(); fetchNews(); fetchPayments(); fetchReferrals(); fetchAllComments(); fetchChannelPosts(); toast.success("All data refreshed"); }}>
+                      <RefreshCw className="w-4 h-4 mr-3 text-blue-500" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Refresh All Data</p>
+                        <p className="text-[10px] text-muted-foreground">Reload all tabs and statistics</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(users, "all-users")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Users CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{stats.totalUsers} users</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(payments, "all-payments")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Payments CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{payments.length} transactions</p>
+                      </div>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start h-12" onClick={() => exportCSV(referrals, "all-referrals")}>
+                      <Download className="w-4 h-4 mr-3 text-accent" />
+                      <div className="text-left">
+                        <p className="text-sm font-medium">Export All Referrals CSV</p>
+                        <p className="text-[10px] text-muted-foreground">{referrals.length} referrals</p>
+                      </div>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center">
+                      <Database className="w-6 h-6 text-accent" />
+                    </div>
+                    <div>
+                      <h3 className="font-headline text-xl">Platform Summary</h3>
+                      <p className="text-sm text-muted-foreground">Current system status</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {[
+                      { label: "Total Users", value: stats.totalUsers, icon: Users },
+                      { label: "Free Users", value: stats.freeUsers, icon: Users },
+                      { label: "Supporters (₹560/yr)", value: stats.supporters, icon: Heart },
+                      { label: "Reporters (₹3000/yr)", value: stats.activeReporters, icon: Video },
+                      { label: "Channels (₹3000/yr)", value: stats.totalChannels, icon: Tv },
+                      { label: "Bureau Chiefs", value: stats.bureauChiefs, icon: Shield },
+                      { label: "State Bureaus", value: stats.stateBureaus, icon: Globe },
+                      { label: "Total Revenue", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign },
+                      { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet },
+                      { label: "Total News", value: stats.totalNews, icon: Video },
+                      { label: "Total Channel Posts", value: stats.totalChannelPosts, icon: FileText },
+                      { label: "Total Comments", value: stats.totalComments, icon: MessageSquare },
+                    ].map((item, i) => (
+                      <div key={i} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                        <div className="flex items-center gap-2">
+                          <item.icon className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm">{item.label}</span>
+                        </div>
+                        <span className="text-sm font-bold font-headline">{item.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
         </Tabs>
       </div>
 
