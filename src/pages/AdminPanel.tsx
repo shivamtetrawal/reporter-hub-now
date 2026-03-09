@@ -165,6 +165,14 @@ export default function AdminPanel() {
   const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
   const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
 
+  // Comments management
+  const [allComments, setAllComments] = useState<any[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentSearch, setCommentSearch] = useState("");
+
+  // System settings
+  const [systemAction, setSystemAction] = useState("");
+
   const isAdmin = profile?.role === "admin";
 
   // ----------- FETCHERS -----------
