@@ -170,7 +170,7 @@ export default function AdminPanel() {
   const fetchStats = async () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes, followsRes] = await Promise.all([
+    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes, followsRes, channelsRes, channelPostsRes, pendingChPostsRes, chSubsRes] = await Promise.all([
       supabase.from("profiles").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }),
       supabase.from("payments").select("amount").eq("status", "completed"),
@@ -187,6 +187,10 @@ export default function AdminPanel() {
       supabase.from("comments").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }).eq("with_ad", true),
       supabase.from("follows").select("id", { count: "exact", head: true }),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "channel" as any),
+      supabase.from("channel_posts").select("id", { count: "exact", head: true }),
+      supabase.from("channel_posts").select("id", { count: "exact", head: true }).eq("status", "pending" as any),
+      supabase.from("channel_subscriptions").select("id", { count: "exact", head: true }),
     ]);
 
     const { data: payoutData } = await supabase.from("profiles").select("pending_payout").gt("pending_payout", 0);
@@ -214,6 +218,10 @@ export default function AdminPanel() {
       adBoostNews: adBoostRes.count || 0,
       totalPendingPayouts: totalPending,
       totalFollows: followsRes.count || 0,
+      totalChannels: channelsRes.count || 0,
+      totalChannelPosts: channelPostsRes.count || 0,
+      pendingChannelPosts: pendingChPostsRes.count || 0,
+      totalChannelSubscriptions: chSubsRes.count || 0,
     });
   };
 
