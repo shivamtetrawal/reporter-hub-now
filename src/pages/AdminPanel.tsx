@@ -714,6 +714,10 @@ export default function AdminPanel() {
                 { label: "Followers (Total)", value: stats.totalFollows.toLocaleString(), icon: UserPlus, color: "text-blue-500", bg: "bg-blue-500/10" },
                 { label: "Ad Boost News", value: stats.adBoostNews, icon: Megaphone, color: "text-yellow-500", bg: "bg-yellow-500/10" },
                 { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-orange-500", bg: "bg-orange-500/10", click: () => setActiveTab("payouts") },
+                { label: "Channels", value: stats.totalChannels, icon: Tv, color: "text-blue-500", bg: "bg-blue-500/10", click: () => setActiveTab("channels") },
+                { label: "Channel Posts", value: stats.totalChannelPosts, icon: FileText, color: "text-accent", bg: "bg-accent/10", click: () => setActiveTab("channels") },
+                { label: "Pending Ch. Posts", value: stats.pendingChannelPosts, icon: Clock, color: "text-yellow-500", bg: "bg-yellow-500/10", click: () => { setChannelPostStatus("pending"); setActiveTab("channels"); } },
+                { label: "Subscriptions", value: stats.totalChannelSubscriptions, icon: Users, color: "text-purple-500", bg: "bg-purple-500/10" },
               ].map((stat) => (
                 <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                   className={stat.click ? "cursor-pointer" : ""} onClick={stat.click}>
