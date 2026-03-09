@@ -23,6 +23,9 @@ import TermsAndConditions from "./pages/TermsAndConditions";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import About from "./pages/About";
 import HelpSupport from "./pages/HelpSupport";
+import Channels from "./pages/Channels";
+import ChannelUpload from "./pages/ChannelUpload";
+import ChannelProfile from "./pages/ChannelProfile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -44,6 +47,9 @@ const App = () => (
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/:username" element={<PublicProfile />} />
             <Route path="/upload" element={<Upload />} />
+            <Route path="/channels" element={<Channels />} />
+            <Route path="/channel-upload" element={<ChannelUpload />} />
+            <Route path="/channel/:username" element={<ChannelProfile />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
             <Route path="/state-bureau" element={<StateBureauPanel />} />
