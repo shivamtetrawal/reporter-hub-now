@@ -1049,6 +1049,11 @@ export default function AdminPanel() {
               <Button variant="outline" size="sm" className="h-9" onClick={() => exportCSV(newsList, "content")}>
                 <Download className="w-3.5 h-3.5 mr-1.5" />Export
               </Button>
+              {stats.pendingNews > 0 && (
+                <Button size="sm" className="h-9 bg-green-600 hover:bg-green-700 text-white" onClick={() => { if (window.confirm(`Approve all ${stats.pendingNews} pending news?`)) bulkApproveAllPendingNews(); }}>
+                  <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve All
+                </Button>
+              )}
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchNews}><RefreshCw className="w-4 h-4" /></Button>
             </div>
             <p className="text-xs text-muted-foreground mb-3">{filteredNews.length} items — click to view & play</p>
