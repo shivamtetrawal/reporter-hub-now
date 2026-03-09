@@ -443,6 +443,77 @@ export default function AdminPanel() {
     setChannelPostsLoading(false);
   };
 
+  const fetchAllComments = async () => {
+    setCommentsLoading(true);
+    const { data } = await supabase
+      .from("comments")
+      .select(`id, content, created_at, user_id, news_id`)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (data && data.length > 0) {
+      const userIds = [...new Set(data.map(c => c.user_id))];
+      const newsIds = [...new Set(data.map(c => c.news_id))];
+      const [usersRes, newsRes] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", userIds),
+        supabase.from("news").select("id, caption").in("id", newsIds),
+      ]);
+      const userMap = new Map((usersRes.data || []).map(u => [u.id, u]));
+      const newsMap = new Map((newsRes.data || []).map(n => [n.id, n]));
+      setAllComments(data.map(c => ({ ...c, user: userMap.get(c.user_id), news: newsMap.get(c.news_id) })));
+    } else {
+      setAllComments([]);
+    }
+    setCommentsLoading(false);
+  };
+
+  const deleteComment = async (commentId: string) => {
+    const { error } = await supabase.from("comments").delete().eq("id", commentId);
+    if (error) { toast.error("Failed to delete comment"); return; }
+    toast.success("Comment deleted");
+    setAllComments(prev => prev.filter(c => c.id !== commentId));
+  };
+
+  const deleteUser = async (userId: string) => {
+    await Promise.all([
+      supabase.from("news_likes").delete().eq("user_id", userId),
+      supabase.from("comments").delete().eq("user_id", userId),
+      supabase.from("follows").delete().eq("follower_id", userId),
+      supabase.from("follows").delete().eq("following_id", userId),
+      supabase.from("notifications").delete().eq("user_id", userId),
+      supabase.from("channel_post_likes").delete().eq("user_id", userId),
+      supabase.from("channel_subscriptions").delete().eq("subscriber_id", userId),
+    ]);
+    const { error } = await supabase.from("profiles").delete().eq("id", userId);
+    if (error) { toast.error("Cannot delete user: " + error.message); return; }
+    toast.success("User removed from platform");
+    fetchUsers(); fetchStats();
+  };
+
+  const approveUser = async (userId: string) => {
+    const { error } = await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("User approved"); fetchUsers();
+  };
+
+  const resetUserPayout = async (userId: string) => {
+    const { error } = await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("Earnings reset"); fetchUsers(); fetchStats();
+  };
+
+  const bulkApproveAllPendingNews = async () => {
+    const { error } = await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("All pending news approved"); fetchNews(); fetchStats();
+  };
+
+  const bulkApproveAllPendingChannelPosts = async () => {
+    const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("All pending channel posts approved"); fetchChannelPosts(); fetchStats();
+  };
+
   const approveChannelPost = async (postId: string) => {
     const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId);
     if (error) { toast.error("Failed to approve"); return; }
@@ -486,6 +557,7 @@ export default function AdminPanel() {
       fetchBroadcastHistory();
       fetchUserActivity();
       fetchChannelPosts();
+      fetchAllComments();
     }
   }, [isAdmin]);
 
