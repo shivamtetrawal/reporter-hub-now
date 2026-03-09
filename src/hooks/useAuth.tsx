@@ -50,7 +50,7 @@ interface SignUpData {
   fullName: string;
   username: string;
   phone?: string;
-  role: "free" | "paid" | "reporter";
+  role: "free" | "paid" | "reporter" | "channel";
   state?: string;
   district?: string;
   category?: string;
