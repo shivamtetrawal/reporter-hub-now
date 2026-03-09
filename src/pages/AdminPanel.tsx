@@ -1007,8 +1007,19 @@ export default function AdminPanel() {
                               <SelectItem value="admin">Admin</SelectItem>
                             </SelectContent>
                           </Select>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => banUser(u.id)}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => banUser(u.id)} title="Ban User">
                             <Ban className="w-3.5 h-3.5" />
+                          </Button>
+                          {u.approval_status === "rejected" && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500 hover:text-green-600" onClick={() => approveUser(u.id)} title="Approve User">
+                              <UserCheck className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-orange-500 hover:text-orange-600" onClick={() => resetUserPayout(u.id)} title="Reset Earnings">
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => { if (window.confirm(`Delete ${u.full_name}? This cannot be undone.`)) deleteUser(u.id); }} title="Delete User">
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </TableCell>
