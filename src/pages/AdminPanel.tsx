@@ -5,7 +5,7 @@ import {
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
-  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer
+  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
