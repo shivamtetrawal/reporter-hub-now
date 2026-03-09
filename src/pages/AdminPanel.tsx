@@ -416,6 +416,58 @@ export default function AdminPanel() {
     }
   };
 
+  const fetchChannelPosts = async () => {
+    setChannelPostsLoading(true);
+    let query = supabase
+      .from("channel_posts")
+      .select(`id, channel_id, post_type, title, description, video_url, image_urls, content, thumbnail_url, views, likes, status, created_at, tags,
+        channel:profiles!channel_posts_channel_id_fkey(full_name, username, avatar_url, state, district)`)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (channelPostStatus !== "all") query = query.eq("status", channelPostStatus as any);
+    const { data } = await query;
+    const formatted = (data || []).map(item => ({
+      ...item,
+      channel: Array.isArray(item.channel) ? item.channel[0] : item.channel,
+    }));
+    setChannelPosts(formatted);
+    setChannelPostsLoading(false);
+  };
+
+  const approveChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId);
+    if (error) { toast.error("Failed to approve"); return; }
+    toast.success("Channel post approved"); fetchChannelPosts(); fetchStats();
+  };
+
+  const rejectChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId);
+    if (error) { toast.error("Failed to reject"); return; }
+    toast.success("Channel post rejected"); fetchChannelPosts(); fetchStats();
+  };
+
+  const deleteChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").delete().eq("id", postId);
+    if (error) { toast.error("Failed to delete"); return; }
+    toast.success("Channel post deleted"); fetchChannelPosts(); fetchStats();
+  };
+
+  const boostChannelPostViews = async (postId: string) => {
+    const post = channelPosts.find(p => p.id === postId);
+    const { error } = await supabase.from("channel_posts").update({ views: (post?.views || 0) + 87 } as any).eq("id", postId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("+87 views");
+    setChannelPosts(prev => prev.map(p => p.id === postId ? { ...p, views: (p.views || 0) + 87 } : p));
+  };
+
+  const boostChannelPostLikes = async (postId: string) => {
+    const post = channelPosts.find(p => p.id === postId);
+    const { error } = await supabase.from("channel_posts").update({ likes: (post?.likes || 0) + 17 } as any).eq("id", postId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("+17 likes");
+    setChannelPosts(prev => prev.map(p => p.id === postId ? { ...p, likes: (p.likes || 0) + 17 } : p));
+  };
+
   useEffect(() => {
     if (isAdmin) {
       fetchStats();
@@ -424,6 +476,7 @@ export default function AdminPanel() {
       fetchReferrals();
       fetchBroadcastHistory();
       fetchUserActivity();
+      fetchChannelPosts();
     }
   }, [isAdmin]);
 
