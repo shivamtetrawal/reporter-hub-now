@@ -138,7 +138,7 @@ export default function AuthPage() {
           }
         }
 
-        if (selectedRole === "free") {
+        if (selectedRole === "free" || selectedRole === "channel") {
           navigate("/");
         } else if (selectedRole === "paid") {
           initiatePayment({
