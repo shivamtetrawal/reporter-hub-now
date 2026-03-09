@@ -1041,6 +1041,117 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
+          {/* ===================== CHANNELS ===================== */}
+          <TabsContent value="channels">
+            <div className="flex flex-col md:flex-row gap-3 mb-4">
+              <div className="grid grid-cols-3 gap-3 flex-1">
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannels}</p>
+                    <p className="text-[10px] text-muted-foreground">Channels</p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannelPosts}</p>
+                    <p className="text-[10px] text-muted-foreground">Total Posts</p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannelSubscriptions}</p>
+                    <p className="text-[10px] text-muted-foreground">Subscriptions</p>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input placeholder="Search channel posts..." className="pl-9 h-9 text-sm" value={channelPostSearch} onChange={e => setChannelPostSearch(e.target.value)} />
+                </div>
+                <Select value={channelPostStatus} onValueChange={setChannelPostStatus}>
+                  <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchChannelPosts}><RefreshCw className="w-4 h-4" /></Button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">Post</TableHead>
+                    <TableHead className="text-xs">Channel</TableHead>
+                    <TableHead className="text-xs">Type</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Stats</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {channelPostsLoading ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-8 text-sm text-muted-foreground">Loading...</TableCell></TableRow>
+                  ) : filteredChannelPosts.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-8 text-sm text-muted-foreground">No channel posts</TableCell></TableRow>
+                  ) : filteredChannelPosts.map(p => (
+                    <TableRow key={p.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => { setSelectedChannelPost(p); setChannelPostDetailOpen(true); }}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                            {p.post_type === "video" ? <Play className="w-4 h-4 text-primary" /> : p.post_type === "image" ? <Image className="w-4 h-4 text-accent" /> : <FileText className="w-4 h-4 text-muted-foreground" />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium truncate max-w-[200px]">{p.title}</p>
+                            <p className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <p className="text-xs font-medium">{p.channel?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground">@{p.channel?.username}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-[10px] font-medium capitalize px-2 py-0.5 rounded-full bg-muted">{p.post_type}</span>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{p.views || 0}</span>
+                          <span className="flex items-center gap-0.5"><Heart className="w-3 h-3" />{p.likes || 0}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          p.status === "approved" ? "bg-green-500/10 text-green-500" : p.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                        )}>{p.status}</span>
+                      </TableCell>
+                      <TableCell onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center gap-0.5 flex-wrap">
+                          {p.status === "pending" && (
+                            <>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500" onClick={() => approveChannelPost(p.id)}><CheckCircle className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => rejectChannelPost(p.id)}><XCircle className="w-4 h-4" /></Button>
+                            </>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" title="+87 Views" onClick={() => boostChannelPostViews(p.id)}><Eye className="w-3.5 h-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-500" title="+17 Likes" onClick={() => boostChannelPostLikes(p.id)}><Heart className="w-3.5 h-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteChannelPost(p.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
           {/* ===================== PAYMENTS ===================== */}
           <TabsContent value="payments">
             <div className="flex justify-between mb-4">
