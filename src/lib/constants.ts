@@ -113,9 +113,10 @@ export const USER_ROLES = [
   { value: "free", label: "Free User", description: "Watch news with ads, explore content", price: 0 },
   { value: "paid", label: "Supporter", description: "Ad-free experience, support journalism", price: 560, period: "year" },
   { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", price: 3000, period: "year" },
+  { value: "channel", label: "Channel", description: "Create your channel, post videos/images/text like YouTube", price: 0 },
 ] as const;
 
-export type UserRole = "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin";
+export type UserRole = "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin" | "channel";
 
 // Referral payout structure
 export const REFERRAL_PAYOUTS = {
