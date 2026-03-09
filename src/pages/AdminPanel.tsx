@@ -1430,6 +1430,7 @@ export default function AdminPanel() {
                           <SelectItem value="reporter">Reporters ({stats.activeReporters})</SelectItem>
                           <SelectItem value="bureau">Bureau Chiefs ({stats.bureauChiefs})</SelectItem>
                           <SelectItem value="state_bureau">State Bureaus ({stats.stateBureaus})</SelectItem>
+                          <SelectItem value="channel">Channels ({stats.totalChannels})</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
