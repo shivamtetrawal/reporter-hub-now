@@ -1180,6 +1180,11 @@ export default function AdminPanel() {
                     <SelectItem value="rejected">Rejected</SelectItem>
                   </SelectContent>
                 </Select>
+                {stats.pendingChannelPosts > 0 && (
+                  <Button size="sm" className="h-9 bg-green-600 hover:bg-green-700 text-white" onClick={() => { if (window.confirm(`Approve all ${stats.pendingChannelPosts} pending channel posts?`)) bulkApproveAllPendingChannelPosts(); }}>
+                    <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve All
+                  </Button>
+                )}
                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchChannelPosts}><RefreshCw className="w-4 h-4" /></Button>
               </div>
             </div>
