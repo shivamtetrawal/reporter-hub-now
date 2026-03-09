@@ -5,7 +5,7 @@ import {
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
-  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer
+  Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -119,7 +119,8 @@ export default function AdminPanel() {
     pendingNews: 0, todaySignups: 0, totalViews: 0, freeUsers: 0, supporters: 0,
     bureauChiefs: 0, stateBureaus: 0, approvedNews: 0, rejectedNews: 0,
     totalLikes: 0, totalComments: 0, adBoostNews: 0, totalPendingPayouts: 0,
-    totalFollows: 0
+    totalFollows: 0, totalChannels: 0, totalChannelPosts: 0, pendingChannelPosts: 0,
+    totalChannelSubscriptions: 0
   });
 
   // Broadcast
@@ -155,13 +156,21 @@ export default function AdminPanel() {
   // User activity data
   const [userActivityMap, setUserActivityMap] = useState<Map<string, number>>(new Map());
 
+  // Channel posts
+  const [channelPosts, setChannelPosts] = useState<any[]>([]);
+  const [channelPostsLoading, setChannelPostsLoading] = useState(true);
+  const [channelPostStatus, setChannelPostStatus] = useState("all");
+  const [channelPostSearch, setChannelPostSearch] = useState("");
+  const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
+  const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
+
   const isAdmin = profile?.role === "admin";
 
   // ----------- FETCHERS -----------
   const fetchStats = async () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes, followsRes] = await Promise.all([
+    const [usersRes, newsRes, paymentsRes, reportersRes, pendingRes, todayRes, freeRes, supportersRes, bureauRes, stateBureauRes, approvedRes, rejectedRes, likesRes, commentsRes, adBoostRes, followsRes, channelsRes, channelPostsRes, pendingChPostsRes, chSubsRes] = await Promise.all([
       supabase.from("profiles").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }),
       supabase.from("payments").select("amount").eq("status", "completed"),
@@ -178,6 +187,10 @@ export default function AdminPanel() {
       supabase.from("comments").select("id", { count: "exact", head: true }),
       supabase.from("news").select("id", { count: "exact", head: true }).eq("with_ad", true),
       supabase.from("follows").select("id", { count: "exact", head: true }),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "channel" as any),
+      supabase.from("channel_posts").select("id", { count: "exact", head: true }),
+      supabase.from("channel_posts").select("id", { count: "exact", head: true }).eq("status", "pending" as any),
+      supabase.from("channel_subscriptions").select("id", { count: "exact", head: true }),
     ]);
 
     const { data: payoutData } = await supabase.from("profiles").select("pending_payout").gt("pending_payout", 0);
@@ -205,6 +218,10 @@ export default function AdminPanel() {
       adBoostNews: adBoostRes.count || 0,
       totalPendingPayouts: totalPending,
       totalFollows: followsRes.count || 0,
+      totalChannels: channelsRes.count || 0,
+      totalChannelPosts: channelPostsRes.count || 0,
+      pendingChannelPosts: pendingChPostsRes.count || 0,
+      totalChannelSubscriptions: chSubsRes.count || 0,
     });
   };
 
@@ -399,6 +416,58 @@ export default function AdminPanel() {
     }
   };
 
+  const fetchChannelPosts = async () => {
+    setChannelPostsLoading(true);
+    let query = supabase
+      .from("channel_posts")
+      .select(`id, channel_id, post_type, title, description, video_url, image_urls, content, thumbnail_url, views, likes, status, created_at, tags,
+        channel:profiles!channel_posts_channel_id_fkey(full_name, username, avatar_url, state, district)`)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (channelPostStatus !== "all") query = query.eq("status", channelPostStatus as any);
+    const { data } = await query;
+    const formatted = (data || []).map(item => ({
+      ...item,
+      channel: Array.isArray(item.channel) ? item.channel[0] : item.channel,
+    }));
+    setChannelPosts(formatted);
+    setChannelPostsLoading(false);
+  };
+
+  const approveChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId);
+    if (error) { toast.error("Failed to approve"); return; }
+    toast.success("Channel post approved"); fetchChannelPosts(); fetchStats();
+  };
+
+  const rejectChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId);
+    if (error) { toast.error("Failed to reject"); return; }
+    toast.success("Channel post rejected"); fetchChannelPosts(); fetchStats();
+  };
+
+  const deleteChannelPost = async (postId: string) => {
+    const { error } = await supabase.from("channel_posts").delete().eq("id", postId);
+    if (error) { toast.error("Failed to delete"); return; }
+    toast.success("Channel post deleted"); fetchChannelPosts(); fetchStats();
+  };
+
+  const boostChannelPostViews = async (postId: string) => {
+    const post = channelPosts.find(p => p.id === postId);
+    const { error } = await supabase.from("channel_posts").update({ views: (post?.views || 0) + 87 } as any).eq("id", postId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("+87 views");
+    setChannelPosts(prev => prev.map(p => p.id === postId ? { ...p, views: (p.views || 0) + 87 } : p));
+  };
+
+  const boostChannelPostLikes = async (postId: string) => {
+    const post = channelPosts.find(p => p.id === postId);
+    const { error } = await supabase.from("channel_posts").update({ likes: (post?.likes || 0) + 17 } as any).eq("id", postId);
+    if (error) { toast.error("Failed"); return; }
+    toast.success("+17 likes");
+    setChannelPosts(prev => prev.map(p => p.id === postId ? { ...p, likes: (p.likes || 0) + 17 } : p));
+  };
+
   useEffect(() => {
     if (isAdmin) {
       fetchStats();
@@ -407,6 +476,7 @@ export default function AdminPanel() {
       fetchReferrals();
       fetchBroadcastHistory();
       fetchUserActivity();
+      fetchChannelPosts();
     }
   }, [isAdmin]);
 
@@ -417,6 +487,10 @@ export default function AdminPanel() {
   useEffect(() => {
     if (isAdmin) fetchNews();
   }, [isAdmin, newsStatus]);
+
+  useEffect(() => {
+    if (isAdmin) fetchChannelPosts();
+  }, [isAdmin, channelPostStatus]);
 
   if (!isAdmin) {
     return (
@@ -549,6 +623,11 @@ export default function AdminPanel() {
     (n.reporter?.full_name || "").toLowerCase().includes(newsSearch.toLowerCase())
   );
 
+  const filteredChannelPosts = channelPosts.filter(p =>
+    p.title.toLowerCase().includes(channelPostSearch.toLowerCase()) ||
+    (p.channel?.full_name || "").toLowerCase().includes(channelPostSearch.toLowerCase())
+  );
+
   const roleBadge = (role: string) => {
     const colors: Record<string, string> = {
       free: "bg-muted text-muted-foreground",
@@ -557,6 +636,7 @@ export default function AdminPanel() {
       bureau: "bg-purple-500/10 text-purple-500",
       state_bureau: "bg-orange-500/10 text-orange-500",
       admin: "bg-yellow-500/10 text-yellow-500",
+      channel: "bg-blue-500/10 text-blue-500",
     };
     return colors[role] || colors.free;
   };
@@ -607,10 +687,11 @@ export default function AdminPanel() {
     <AppLayout headerTitle="Admin Panel" showSearch={false}>
       <div className="p-4 pb-24 max-w-6xl mx-auto">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-7 mb-4 h-10">
+          <TabsList className="grid w-full grid-cols-8 mb-4 h-10">
             <TabsTrigger value="overview" className="text-xs"><BarChart3 className="w-3.5 h-3.5 mr-1" />Overview</TabsTrigger>
             <TabsTrigger value="users" className="text-xs"><Users className="w-3.5 h-3.5 mr-1" />Users</TabsTrigger>
-            <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />Content</TabsTrigger>
+            <TabsTrigger value="news" className="text-xs"><Video className="w-3.5 h-3.5 mr-1" />News</TabsTrigger>
+            <TabsTrigger value="channels" className="text-xs"><Tv className="w-3.5 h-3.5 mr-1" />Channels</TabsTrigger>
             <TabsTrigger value="payments" className="text-xs"><DollarSign className="w-3.5 h-3.5 mr-1" />Payments</TabsTrigger>
             <TabsTrigger value="referrals" className="text-xs"><Gift className="w-3.5 h-3.5 mr-1" />Referrals</TabsTrigger>
             <TabsTrigger value="payouts" className="text-xs"><Wallet className="w-3.5 h-3.5 mr-1" />Payouts</TabsTrigger>
@@ -633,6 +714,10 @@ export default function AdminPanel() {
                 { label: "Followers (Total)", value: stats.totalFollows.toLocaleString(), icon: UserPlus, color: "text-blue-500", bg: "bg-blue-500/10" },
                 { label: "Ad Boost News", value: stats.adBoostNews, icon: Megaphone, color: "text-yellow-500", bg: "bg-yellow-500/10" },
                 { label: "Pending Payouts", value: `₹${stats.totalPendingPayouts.toLocaleString()}`, icon: Wallet, color: "text-orange-500", bg: "bg-orange-500/10", click: () => setActiveTab("payouts") },
+                { label: "Channels", value: stats.totalChannels, icon: Tv, color: "text-blue-500", bg: "bg-blue-500/10", click: () => setActiveTab("channels") },
+                { label: "Channel Posts", value: stats.totalChannelPosts, icon: FileText, color: "text-accent", bg: "bg-accent/10", click: () => setActiveTab("channels") },
+                { label: "Pending Ch. Posts", value: stats.pendingChannelPosts, icon: Clock, color: "text-yellow-500", bg: "bg-yellow-500/10", click: () => { setChannelPostStatus("pending"); setActiveTab("channels"); } },
+                { label: "Subscriptions", value: stats.totalChannelSubscriptions, icon: Users, color: "text-purple-500", bg: "bg-purple-500/10" },
               ].map((stat) => (
                 <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                   className={stat.click ? "cursor-pointer" : ""} onClick={stat.click}>
@@ -956,6 +1041,117 @@ export default function AdminPanel() {
             </div>
           </TabsContent>
 
+          {/* ===================== CHANNELS ===================== */}
+          <TabsContent value="channels">
+            <div className="flex flex-col md:flex-row gap-3 mb-4">
+              <div className="grid grid-cols-3 gap-3 flex-1">
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannels}</p>
+                    <p className="text-[10px] text-muted-foreground">Channels</p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannelPosts}</p>
+                    <p className="text-[10px] text-muted-foreground">Total Posts</p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-headline">{stats.totalChannelSubscriptions}</p>
+                    <p className="text-[10px] text-muted-foreground">Subscriptions</p>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input placeholder="Search channel posts..." className="pl-9 h-9 text-sm" value={channelPostSearch} onChange={e => setChannelPostSearch(e.target.value)} />
+                </div>
+                <Select value={channelPostStatus} onValueChange={setChannelPostStatus}>
+                  <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={fetchChannelPosts}><RefreshCw className="w-4 h-4" /></Button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="text-xs">Post</TableHead>
+                    <TableHead className="text-xs">Channel</TableHead>
+                    <TableHead className="text-xs">Type</TableHead>
+                    <TableHead className="text-xs hidden md:table-cell">Stats</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
+                    <TableHead className="text-xs">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {channelPostsLoading ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-8 text-sm text-muted-foreground">Loading...</TableCell></TableRow>
+                  ) : filteredChannelPosts.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-8 text-sm text-muted-foreground">No channel posts</TableCell></TableRow>
+                  ) : filteredChannelPosts.map(p => (
+                    <TableRow key={p.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => { setSelectedChannelPost(p); setChannelPostDetailOpen(true); }}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                            {p.post_type === "video" ? <Play className="w-4 h-4 text-primary" /> : p.post_type === "image" ? <Image className="w-4 h-4 text-accent" /> : <FileText className="w-4 h-4 text-muted-foreground" />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium truncate max-w-[200px]">{p.title}</p>
+                            <p className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <p className="text-xs font-medium">{p.channel?.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-muted-foreground">@{p.channel?.username}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-[10px] font-medium capitalize px-2 py-0.5 rounded-full bg-muted">{p.post_type}</span>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{p.views || 0}</span>
+                          <span className="flex items-center gap-0.5"><Heart className="w-3 h-3" />{p.likes || 0}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          p.status === "approved" ? "bg-green-500/10 text-green-500" : p.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                        )}>{p.status}</span>
+                      </TableCell>
+                      <TableCell onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center gap-0.5 flex-wrap">
+                          {p.status === "pending" && (
+                            <>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500" onClick={() => approveChannelPost(p.id)}><CheckCircle className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => rejectChannelPost(p.id)}><XCircle className="w-4 h-4" /></Button>
+                            </>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" title="+87 Views" onClick={() => boostChannelPostViews(p.id)}><Eye className="w-3.5 h-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-500" title="+17 Likes" onClick={() => boostChannelPostLikes(p.id)}><Heart className="w-3.5 h-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteChannelPost(p.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
           {/* ===================== PAYMENTS ===================== */}
           <TabsContent value="payments">
             <div className="flex justify-between mb-4">
@@ -1234,6 +1430,7 @@ export default function AdminPanel() {
                           <SelectItem value="reporter">Reporters ({stats.activeReporters})</SelectItem>
                           <SelectItem value="bureau">Bureau Chiefs ({stats.bureauChiefs})</SelectItem>
                           <SelectItem value="state_bureau">State Bureaus ({stats.stateBureaus})</SelectItem>
+                          <SelectItem value="channel">Channels ({stats.totalChannels})</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1532,6 +1729,78 @@ export default function AdminPanel() {
                     {selectedNews.is_featured ? "Unfeature" : "Feature"}
                   </Button>
                   <Button size="sm" variant="destructive" onClick={() => { deleteNews(selectedNews.id); setNewsDetailOpen(false); }}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
+                  </Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===================== CHANNEL POST DETAIL MODAL ===================== */}
+      <Dialog open={channelPostDetailOpen} onOpenChange={setChannelPostDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedChannelPost && (
+              <div className="p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-headline">{selectedChannelPost.title}</DialogTitle>
+                </DialogHeader>
+
+                {selectedChannelPost.post_type === "video" && selectedChannelPost.video_url && (
+                  <div className="mt-4 rounded-xl overflow-hidden bg-black aspect-video max-h-[300px]">
+                    <video src={selectedChannelPost.video_url} controls className="w-full h-full object-contain" />
+                  </div>
+                )}
+                {selectedChannelPost.post_type === "image" && selectedChannelPost.image_urls?.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {selectedChannelPost.image_urls.map((url: string, i: number) => (
+                      <img key={i} src={url} alt="" className="rounded-lg w-full aspect-square object-cover" />
+                    ))}
+                  </div>
+                )}
+                {selectedChannelPost.post_type === "text" && selectedChannelPost.content && (
+                  <div className="mt-4 p-4 rounded-xl bg-muted text-sm whitespace-pre-wrap">{selectedChannelPost.content}</div>
+                )}
+
+                {selectedChannelPost.description && (
+                  <p className="mt-3 text-sm text-muted-foreground">{selectedChannelPost.description}</p>
+                )}
+
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-muted-foreground">Channel</p><p className="font-medium">{selectedChannelPost.channel?.full_name || "Unknown"}</p></div>
+                  <div><p className="text-muted-foreground">Type</p><p className="font-medium capitalize">{selectedChannelPost.post_type}</p></div>
+                  <div><p className="text-muted-foreground">Views / Likes</p><p className="font-medium">{selectedChannelPost.views || 0} / {selectedChannelPost.likes || 0}</p></div>
+                  <div><p className="text-muted-foreground">Status</p>
+                    <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                      selectedChannelPost.status === "approved" ? "bg-green-500/10 text-green-500" : selectedChannelPost.status === "pending" ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"
+                    )}>{selectedChannelPost.status}</span>
+                  </div>
+                  <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(selectedChannelPost.created_at).toLocaleString()}</p></div>
+                </div>
+
+                <div className="mt-3 flex items-center gap-2">
+                  <Button size="sm" variant="outline" className="text-blue-500 border-blue-500/30" onClick={() => boostChannelPostViews(selectedChannelPost.id)}>
+                    <Eye className="w-3.5 h-3.5 mr-1.5" />+87 Views
+                  </Button>
+                  <Button size="sm" variant="outline" className="text-pink-500 border-pink-500/30" onClick={() => boostChannelPostLikes(selectedChannelPost.id)}>
+                    <Heart className="w-3.5 h-3.5 mr-1.5" />+17 Likes
+                  </Button>
+                </div>
+
+                <div className="flex gap-2 mt-4">
+                  {selectedChannelPost.status === "pending" && (
+                    <>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { approveChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
+                        <CheckCircle className="w-3.5 h-3.5 mr-1.5" />Approve
+                      </Button>
+                      <Button size="sm" variant="outline" className="text-red-500 border-red-500/30" onClick={() => { rejectChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
+                        <XCircle className="w-3.5 h-3.5 mr-1.5" />Reject
+                      </Button>
+                    </>
+                  )}
+                  <Button size="sm" variant="destructive" onClick={() => { deleteChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>
                     <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
                   </Button>
                 </div>

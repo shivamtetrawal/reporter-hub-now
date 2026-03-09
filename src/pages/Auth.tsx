@@ -138,7 +138,7 @@ export default function AuthPage() {
           }
         }
 
-        if (selectedRole === "free" || selectedRole === "channel") {
+        if (selectedRole === "free") {
           navigate("/");
         } else if (selectedRole === "paid") {
           initiatePayment({
@@ -150,6 +150,12 @@ export default function AuthPage() {
           initiatePayment({
             payment_type: "subscription_reporter",
             onSuccess: () => navigate("/"),
+            onFailure: () => toast.error("Payment failed. You can retry from your profile."),
+          });
+        } else if (selectedRole === "channel") {
+          initiatePayment({
+            payment_type: "subscription_paid",
+            onSuccess: () => navigate("/channels"),
             onFailure: () => toast.error("Payment failed. You can retry from your profile."),
           });
         }
