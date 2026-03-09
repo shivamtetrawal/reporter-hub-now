@@ -30,7 +30,7 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"free" | "paid" | "reporter">("free");
+  const [selectedRole, setSelectedRole] = useState<"free" | "paid" | "reporter" | "channel">("free");
   const [state, setState] = useState("");
   const [district, setDistrict] = useState("");
   const [category, setCategory] = useState("");
