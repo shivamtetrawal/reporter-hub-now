@@ -1,4 +1,4 @@
-import { Home, Search, PlusCircle, Bell, User, Shield } from "lucide-react";
+import { Home, Search, PlusCircle, Bell, User, Shield, Tv } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,9 @@ import { useAuth } from "@/hooks/useAuth";
 const navItems = [
   { icon: Home, label: "होम", labelEn: "Home", path: "/" },
   { icon: Search, label: "डिस्कवर", labelEn: "Explore", path: "/explore" },
+  { icon: Tv, label: "चैनल", labelEn: "Channels", path: "/channels" },
   { icon: PlusCircle, label: "बनाएं", labelEn: "Create", path: "/upload", roles: ["reporter", "bureau", "state_bureau", "admin"] },
+  { icon: PlusCircle, label: "पोस्ट", labelEn: "Post", path: "/channel-upload", roles: ["channel"] },
   { icon: Bell, label: "नोटिफिकेशन", labelEn: "Alerts", path: "/notifications" },
   { icon: User, label: "प्रोफ़ाइल", labelEn: "Profile", path: "/profile" },
 ];

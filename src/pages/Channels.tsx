@@ -1,0 +1,254 @@
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Search, Play, Image, FileText, Heart, Eye, Users, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent } from "@/components/ui/card";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
+
+interface ChannelProfile {
+  id: string;
+  full_name: string;
+  username: string;
+  avatar_url: string | null;
+  subscriber_count?: number;
+}
+
+interface ChannelPost {
+  id: string;
+  channel_id: string;
+  post_type: string;
+  title: string;
+  description: string | null;
+  video_url: string | null;
+  image_urls: string[] | null;
+  content: string | null;
+  thumbnail_url: string | null;
+  views: number;
+  likes: number;
+  created_at: string;
+  channel: {
+    id: string;
+    full_name: string;
+    username: string;
+    avatar_url: string | null;
+  };
+}
+
+export default function ChannelsPage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [search, setSearch] = useState("");
+  const [channels, setChannels] = useState<ChannelProfile[]>([]);
+  const [posts, setPosts] = useState<ChannelPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [subscribedChannels, setSubscribedChannels] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<"feed" | "channels">("feed");
+
+  const fetchChannels = useCallback(async () => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, full_name, username, avatar_url")
+      .eq("role", "channel" as any)
+      .order("created_at", { ascending: false });
+
+    if (data) {
+      // Get subscriber counts
+      const channelIds = data.map(c => c.id);
+      const { data: subs } = await supabase
+        .from("channel_subscriptions")
+        .select("channel_id")
+        .in("channel_id", channelIds);
+
+      const countMap = new Map<string, number>();
+      (subs || []).forEach(s => countMap.set(s.channel_id, (countMap.get(s.channel_id) || 0) + 1));
+
+      setChannels(data.map(c => ({ ...c, subscriber_count: countMap.get(c.id) || 0 })));
+    }
+  }, []);
+
+  const fetchPosts = useCallback(async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from("channel_posts")
+      .select(`id, channel_id, post_type, title, description, video_url, image_urls, content, thumbnail_url, views, likes, created_at,
+        channel:profiles!channel_posts_channel_id_fkey(id, full_name, username, avatar_url)`)
+      .eq("status", "approved" as any)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    const formatted = (data || []).map(item => ({
+      ...item,
+      channel: Array.isArray(item.channel) ? item.channel[0] : item.channel,
+    })) as ChannelPost[];
+    setPosts(formatted);
+    setLoading(false);
+  }, []);
+
+  const fetchSubscriptions = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("channel_subscriptions")
+      .select("channel_id")
+      .eq("subscriber_id", user.id);
+    if (data) setSubscribedChannels(new Set(data.map(s => s.channel_id)));
+  }, [user]);
+
+  useEffect(() => {
+    fetchChannels();
+    fetchPosts();
+    fetchSubscriptions();
+  }, [fetchChannels, fetchPosts, fetchSubscriptions]);
+
+  const toggleSubscribe = async (channelId: string) => {
+    if (!user) { toast.error("Please sign in to subscribe"); return; }
+    const isSubscribed = subscribedChannels.has(channelId);
+    try {
+      if (isSubscribed) {
+        await supabase.from("channel_subscriptions").delete().eq("subscriber_id", user.id).eq("channel_id", channelId);
+        setSubscribedChannels(prev => { const n = new Set(prev); n.delete(channelId); return n; });
+        setChannels(prev => prev.map(c => c.id === channelId ? { ...c, subscriber_count: Math.max(0, (c.subscriber_count || 1) - 1) } : c));
+      } else {
+        await supabase.from("channel_subscriptions").insert({ subscriber_id: user.id, channel_id: channelId });
+        setSubscribedChannels(prev => new Set(prev).add(channelId));
+        setChannels(prev => prev.map(c => c.id === channelId ? { ...c, subscriber_count: (c.subscriber_count || 0) + 1 } : c));
+      }
+    } catch (e) { console.error(e); }
+  };
+
+  const filteredChannels = channels.filter(c =>
+    c.full_name.toLowerCase().includes(search.toLowerCase()) ||
+    c.username.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const postTypeIcon = (type: string) => {
+    if (type === "video") return <Play className="w-3 h-3" />;
+    if (type === "image") return <Image className="w-3 h-3" />;
+    return <FileText className="w-3 h-3" />;
+  };
+
+  return (
+    <AppLayout headerTitle="Channels">
+      {/* Tabs */}
+      <div className="flex border-b border-border sticky top-[52px] z-30 bg-card/95 backdrop-blur-xl">
+        {["feed", "channels"].map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab as any)}
+            className={`flex-1 py-3 text-sm font-medium capitalize transition-colors relative ${activeTab === tab ? "text-primary" : "text-muted-foreground"}`}
+          >
+            {tab === "feed" ? "Latest Posts" : "All Channels"}
+            {activeTab === tab && (
+              <motion.div layoutId="channel-tab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "channels" && (
+        <div className="p-4 space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input placeholder="Search channels..." className="pl-10" value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+
+          {filteredChannels.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8 text-sm">No channels found</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredChannels.map(channel => (
+                <Card key={channel.id} className="overflow-hidden">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <Avatar className="w-12 h-12 cursor-pointer" onClick={() => navigate(`/channel/${channel.username}`)}>
+                      <AvatarImage src={channel.avatar_url || ""} />
+                      <AvatarFallback className="bg-primary/10 text-primary font-bold">{channel.full_name[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/channel/${channel.username}`)}>
+                      <p className="font-medium truncate">{channel.full_name}</p>
+                      <p className="text-xs text-muted-foreground">@{channel.username}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                        <Users className="w-3 h-3" /> {channel.subscriber_count || 0} subscribers
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={subscribedChannels.has(channel.id) ? "outline" : "default"}
+                      onClick={() => toggleSubscribe(channel.id)}
+                      className="shrink-0"
+                    >
+                      {subscribedChannels.has(channel.id) ? "Subscribed" : "Subscribe"}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "feed" && (
+        <div className="p-4 space-y-4">
+          {loading ? (
+            <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+          ) : posts.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8 text-sm">No channel posts yet</p>
+          ) : (
+            posts.map(post => (
+              <motion.div key={post.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                <Card className="overflow-hidden">
+                  {/* Video/Image thumbnail */}
+                  {post.post_type === "video" && post.video_url && (
+                    <div className="aspect-video bg-black relative">
+                      <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full bg-primary/90 flex items-center justify-center">
+                          <Play className="w-5 h-5 text-primary-foreground ml-0.5" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {post.post_type === "image" && post.image_urls && post.image_urls.length > 0 && (
+                    <div className="aspect-video bg-muted">
+                      <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <Avatar className="w-9 h-9 cursor-pointer shrink-0" onClick={() => navigate(`/channel/${post.channel.username}`)}>
+                        <AvatarImage src={post.channel.avatar_url || ""} />
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">{post.channel.full_name[0]}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          {postTypeIcon(post.post_type)}
+                          <h3 className="font-medium text-sm line-clamp-2">{post.title}</h3>
+                        </div>
+                        <p className="text-xs text-muted-foreground cursor-pointer" onClick={() => navigate(`/channel/${post.channel.username}`)}>
+                          {post.channel.full_name} • {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                        </p>
+                        {post.post_type === "text" && post.content && (
+                          <p className="text-sm text-muted-foreground mt-2 line-clamp-3">{post.content}</p>
+                        )}
+                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1"><Eye className="w-3 h-3" /> {post.views}</span>
+                          <span className="flex items-center gap-1"><Heart className="w-3 h-3" /> {post.likes}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))
+          )}
+        </div>
+      )}
+    </AppLayout>
+  );
+}

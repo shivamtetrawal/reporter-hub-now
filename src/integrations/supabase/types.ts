@@ -14,6 +14,153 @@ export type Database = {
   }
   public: {
     Tables: {
+      channel_post_likes: {
+        Row: {
+          created_at: string
+          id: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_post_likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "channel_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_post_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_posts: {
+        Row: {
+          approved_by: string | null
+          category: string | null
+          channel_id: string
+          content: string | null
+          created_at: string
+          description: string | null
+          id: string
+          image_urls: string[] | null
+          likes: number | null
+          post_type: string
+          status: Database["public"]["Enums"]["approval_status"] | null
+          tags: string[] | null
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+          video_url: string | null
+          views: number | null
+        }
+        Insert: {
+          approved_by?: string | null
+          category?: string | null
+          channel_id: string
+          content?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_urls?: string[] | null
+          likes?: number | null
+          post_type?: string
+          status?: Database["public"]["Enums"]["approval_status"] | null
+          tags?: string[] | null
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Update: {
+          approved_by?: string | null
+          category?: string | null
+          channel_id?: string
+          content?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_urls?: string[] | null
+          likes?: number | null
+          post_type?: string
+          status?: Database["public"]["Enums"]["approval_status"] | null
+          tags?: string[] | null
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_posts_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_posts_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_subscriptions: {
+        Row: {
+          channel_id: string
+          created_at: string
+          id: string
+          subscriber_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          id?: string
+          subscriber_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          id?: string
+          subscriber_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_subscriptions_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_subscriptions_subscriber_id_fkey"
+            columns: ["subscriber_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           content: string
@@ -553,6 +700,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_channel_post_views: {
+        Args: { post_id: string }
+        Returns: undefined
+      }
       increment_payout: {
         Args: { payout_amount: number; target_id: string }
         Returns: undefined
@@ -571,6 +722,7 @@ export type Database = {
         | "bureau"
         | "admin"
         | "state_bureau"
+        | "channel"
       approval_status: "pending" | "approved" | "rejected"
       news_category:
         | "crime"
@@ -733,7 +885,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["free", "paid", "reporter", "bureau", "admin", "state_bureau"],
+      app_role: [
+        "free",
+        "paid",
+        "reporter",
+        "bureau",
+        "admin",
+        "state_bureau",
+        "channel",
+      ],
       approval_status: ["pending", "approved", "rejected"],
       news_category: [
         "crime",

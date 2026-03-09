@@ -20,7 +20,7 @@ export interface Profile {
   username: string;
   phone: string | null;
   avatar_url: string | null;
-  role: "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin";
+  role: "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin" | "channel";
   state: string | null;
   district: string | null;
   category: string | null;
@@ -50,7 +50,7 @@ interface SignUpData {
   fullName: string;
   username: string;
   phone?: string;
-  role: "free" | "paid" | "reporter";
+  role: "free" | "paid" | "reporter" | "channel";
   state?: string;
   district?: string;
   category?: string;
@@ -148,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           state: data.state,
           district: data.district,
           approval_status: data.role === "reporter" ? "pending" : "approved",
+          ...(data.role === "channel" ? { referral_code: null } : {}),
         };
         
         // Only add category if it's a valid value
