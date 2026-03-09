@@ -623,6 +623,11 @@ export default function AdminPanel() {
     (n.reporter?.full_name || "").toLowerCase().includes(newsSearch.toLowerCase())
   );
 
+  const filteredChannelPosts = channelPosts.filter(p =>
+    p.title.toLowerCase().includes(channelPostSearch.toLowerCase()) ||
+    (p.channel?.full_name || "").toLowerCase().includes(channelPostSearch.toLowerCase())
+  );
+
   const roleBadge = (role: string) => {
     const colors: Record<string, string> = {
       free: "bg-muted text-muted-foreground",
@@ -631,6 +636,7 @@ export default function AdminPanel() {
       bureau: "bg-purple-500/10 text-purple-500",
       state_bureau: "bg-orange-500/10 text-orange-500",
       admin: "bg-yellow-500/10 text-yellow-500",
+      channel: "bg-blue-500/10 text-blue-500",
     };
     return colors[role] || colors.free;
   };
