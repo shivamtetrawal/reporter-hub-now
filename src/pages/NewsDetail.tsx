@@ -74,6 +74,8 @@ export default function NewsDetailPage() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
 
+  const viewedPostRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!id) return;
     fetchNewsDetail();
