@@ -2081,6 +2081,14 @@ export default function AdminPanel() {
                       <SelectItem value="admin">Admin</SelectItem>
                     </SelectContent>
                   </Select>
+                  <Select value={selectedUser.category || ""} onValueChange={(v) => { updateUserCategory(selectedUser.id, v); setSelectedUser({ ...selectedUser, category: v }); }}>
+                    <SelectTrigger className="w-36 h-8 text-xs"><SelectValue placeholder="Set category" /></SelectTrigger>
+                    <SelectContent>
+                      {NEWS_CATEGORIES.map(cat => (
+                        <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {(selectedUser.pending_payout || 0) > 0 && (
                     <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { markPayout(selectedUser.id, selectedUser.pending_payout || 0); setUserDetailOpen(false); }}>
                       Mark Payout (₹{selectedUser.pending_payout})
