@@ -146,8 +146,11 @@ export default function NewsDetailPage() {
 
       setNews(formatted);
 
-      // Increment views
-      await supabase.rpc("increment_views" as any, { news_id: id });
+      // Increment views only once per post per page load
+      if (viewedPostRef.current !== id) {
+        viewedPostRef.current = id!;
+        await supabase.rpc("increment_views" as any, { news_id: id });
+      }
 
       // Fetch related news
       const { data: related } = await supabase
