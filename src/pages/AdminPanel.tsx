@@ -1303,6 +1303,12 @@ export default function AdminPanel() {
                 </TableBody>
               </Table>
             </div>
+
+            {/* ===== Channel Subscribers Detail ===== */}
+            <ChannelSubscribersSection users={users} />
+
+            {/* ===== Reporter Followers Detail ===== */}
+            <ReporterFollowersSection users={users} />
           </TabsContent>
 
           {/* ===================== PAYMENTS ===================== */}
