@@ -105,6 +105,8 @@ export const NEWS_CATEGORIES = [
   { value: "business", label: "Business", color: "badge-business" },
   { value: "environment", label: "Environment", color: "badge-technology" },
   { value: "local", label: "Local", color: "badge-entertainment" },
+  { value: "social", label: "Social", color: "badge-technology" },
+  { value: "administration", label: "Administration", color: "badge-politics" },
 ] as const;
 
 export type NewsCategory = typeof NEWS_CATEGORIES[number]["value"];
