@@ -100,6 +100,191 @@ function formatDuration(seconds: number): string {
   return `${h}h ${m}m`;
 }
 
+// Sub-components for admin panel sections
+function ChannelSubscribersSection({ users }: { users: UserProfile[] }) {
+  const [channelSubs, setChannelSubs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const channels = users.filter(u => u.role === "channel");
+
+  const fetchSubs = async (channelId: string) => {
+    if (expanded === channelId) { setExpanded(null); return; }
+    setLoading(true);
+    const { data } = await supabase
+      .from("channel_subscriptions")
+      .select("subscriber_id, created_at")
+      .eq("channel_id", channelId);
+    if (data && data.length > 0) {
+      const subIds = data.map(s => s.subscriber_id);
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url, role").in("id", subIds);
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      setChannelSubs(data.map(s => ({ ...s, profile: profileMap.get(s.subscriber_id) })));
+    } else {
+      setChannelSubs([]);
+    }
+    setExpanded(channelId);
+    setLoading(false);
+  };
+
+  if (channels.length === 0) return null;
+
+  return (
+    <Card className="border-border mt-4">
+      <CardContent className="p-4">
+        <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><Users className="w-4 h-4 text-blue-500" /> Channel Subscribers Detail</h4>
+        <div className="space-y-2">
+          {channels.map(ch => (
+            <div key={ch.id}>
+              <div
+                className="flex items-center gap-3 p-2 rounded-lg border border-border hover:bg-muted/30 cursor-pointer"
+                onClick={() => fetchSubs(ch.id)}
+              >
+                <Avatar className="w-8 h-8">
+                  <AvatarImage src={ch.avatar_url || undefined} />
+                  <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{ch.full_name[0]}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{ch.full_name}</p>
+                  <p className="text-[10px] text-muted-foreground">@{ch.username}</p>
+                </div>
+                <span className="text-xs text-muted-foreground">{expanded === ch.id ? "▲" : "▼"}</span>
+              </div>
+              {expanded === ch.id && (
+                <div className="ml-11 mt-1 mb-2 space-y-1">
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-2">Loading...</p>
+                  ) : channelSubs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-2">No subscribers</p>
+                  ) : (
+                    <>
+                      <p className="text-[10px] text-muted-foreground mb-1">{channelSubs.length} subscriber(s)</p>
+                      {channelSubs.map((sub, i) => (
+                        <div key={i} className="flex items-center gap-2 p-1.5 rounded bg-muted/30 text-xs">
+                          <Avatar className="w-5 h-5">
+                            <AvatarFallback className="text-[8px]">{sub.profile?.full_name?.[0] || "?"}</AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium">{sub.profile?.full_name || "Unknown"}</span>
+                          <span className="text-muted-foreground">@{sub.profile?.username || "?"}</span>
+                          <span className="text-[10px] text-muted-foreground ml-auto">{new Date(sub.created_at).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReporterFollowersSection({ users }: { users: UserProfile[] }) {
+  const [followers, setFollowers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [followerCounts, setFollowerCounts] = useState<Map<string, number>>(new Map());
+
+  const reporters = users.filter(u => ["reporter", "bureau", "state_bureau", "channel"].includes(u.role));
+
+  useEffect(() => {
+    // Fetch follower counts for all reporters
+    const fetchCounts = async () => {
+      if (reporters.length === 0) return;
+      const ids = reporters.map(r => r.id);
+      const { data } = await supabase
+        .from("follows")
+        .select("following_id")
+        .in("following_id", ids);
+      const counts = new Map<string, number>();
+      (data || []).forEach(f => counts.set(f.following_id, (counts.get(f.following_id) || 0) + 1));
+      setFollowerCounts(counts);
+    };
+    fetchCounts();
+  }, [users]);
+
+  const fetchFollowers = async (userId: string) => {
+    if (expanded === userId) { setExpanded(null); return; }
+    setLoading(true);
+    const { data } = await supabase
+      .from("follows")
+      .select("follower_id, created_at")
+      .eq("following_id", userId);
+    if (data && data.length > 0) {
+      const fIds = data.map(f => f.follower_id);
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url, role").in("id", fIds);
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      setFollowers(data.map(f => ({ ...f, profile: profileMap.get(f.follower_id) })));
+    } else {
+      setFollowers([]);
+    }
+    setExpanded(userId);
+    setLoading(false);
+  };
+
+  // Sort by follower count desc
+  const sorted = [...reporters].sort((a, b) => (followerCounts.get(b.id) || 0) - (followerCounts.get(a.id) || 0));
+
+  if (sorted.length === 0) return null;
+
+  return (
+    <Card className="border-border mt-4">
+      <CardContent className="p-4">
+        <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><UserPlus className="w-4 h-4 text-accent" /> Reporter / Channel Followers Detail</h4>
+        <div className="space-y-2 max-h-[400px] overflow-auto">
+          {sorted.map(rep => (
+            <div key={rep.id}>
+              <div
+                className="flex items-center gap-3 p-2 rounded-lg border border-border hover:bg-muted/30 cursor-pointer"
+                onClick={() => fetchFollowers(rep.id)}
+              >
+                <Avatar className="w-8 h-8">
+                  <AvatarImage src={rep.avatar_url || undefined} />
+                  <AvatarFallback className="text-[10px] bg-primary/10 text-primary">{rep.full_name[0]}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{rep.full_name}</p>
+                  <p className="text-[10px] text-muted-foreground">@{rep.username} • {ROLE_LABELS[rep.role] || rep.role}</p>
+                </div>
+                <span className="text-xs font-medium text-primary">{followerCounts.get(rep.id) || 0} followers</span>
+                <span className="text-xs text-muted-foreground">{expanded === rep.id ? "▲" : "▼"}</span>
+              </div>
+              {expanded === rep.id && (
+                <div className="ml-11 mt-1 mb-2 space-y-1">
+                  {loading ? (
+                    <p className="text-xs text-muted-foreground py-2">Loading...</p>
+                  ) : followers.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-2">No followers</p>
+                  ) : (
+                    <>
+                      <p className="text-[10px] text-muted-foreground mb-1">{followers.length} follower(s)</p>
+                      {followers.map((f, i) => (
+                        <div key={i} className="flex items-center gap-2 p-1.5 rounded bg-muted/30 text-xs">
+                          <Avatar className="w-5 h-5">
+                            <AvatarFallback className="text-[8px]">{f.profile?.full_name?.[0] || "?"}</AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium">{f.profile?.full_name || "Unknown"}</span>
+                          <span className="text-muted-foreground">@{f.profile?.username || "?"}</span>
+                          <span className={cn("px-1.5 py-0.5 rounded-full text-[10px]", 
+                            f.profile?.role === "reporter" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                          )}>{ROLE_LABELS[f.profile?.role] || f.profile?.role || "?"}</span>
+                          <span className="text-[10px] text-muted-foreground ml-auto">{new Date(f.created_at).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
