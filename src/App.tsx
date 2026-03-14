@@ -26,6 +26,7 @@ import HelpSupport from "./pages/HelpSupport";
 import Channels from "./pages/Channels";
 import ChannelUpload from "./pages/ChannelUpload";
 import ChannelProfile from "./pages/ChannelProfile";
+import ChannelPostDetail from "./pages/ChannelPostDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -50,6 +51,7 @@ const App = () => (
             <Route path="/channels" element={<Channels />} />
             <Route path="/channel-upload" element={<ChannelUpload />} />
             <Route path="/channel/:username" element={<ChannelProfile />} />
+            <Route path="/channel-post/:postId" element={<ChannelPostDetail />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
             <Route path="/state-bureau" element={<StateBureauPanel />} />

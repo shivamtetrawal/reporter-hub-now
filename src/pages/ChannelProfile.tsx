@@ -265,7 +265,8 @@ export default function ChannelProfilePage() {
                 transition={{ delay: i * 0.03 }}
                 onViewportEnter={() => handlePostView(post.id)}
               >
-                <Card className="overflow-hidden group cursor-pointer hover:shadow-lg transition-all border-border hover:border-primary/20">
+                <Card className="overflow-hidden group cursor-pointer hover:shadow-lg transition-all border-border hover:border-primary/20"
+                  onClick={() => navigate(`/channel-post/${post.id}`)}>
                   {post.post_type === "video" && post.video_url ? (
                     <div className="aspect-square bg-black relative overflow-hidden">
                       <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
@@ -313,7 +314,7 @@ export default function ChannelProfilePage() {
                 transition={{ delay: i * 0.03 }}
                 onViewportEnter={() => handlePostView(post.id)}
               >
-                <Card className="overflow-hidden hover:shadow-md transition-all border-border">
+                <Card className="overflow-hidden hover:shadow-md transition-all border-border cursor-pointer" onClick={() => navigate(`/channel-post/${post.id}`)}>
                   <div className="flex">
                     {/* Thumbnail */}
                     <div className="w-32 md:w-48 shrink-0">
