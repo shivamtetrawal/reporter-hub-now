@@ -74,6 +74,8 @@ export default function NewsDetailPage() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
 
+  const viewedPostRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!id) return;
     fetchNewsDetail();
@@ -144,8 +146,11 @@ export default function NewsDetailPage() {
 
       setNews(formatted);
 
-      // Increment views
-      await supabase.rpc("increment_views" as any, { news_id: id });
+      // Increment views only once per post per page load
+      if (viewedPostRef.current !== id) {
+        viewedPostRef.current = id!;
+        await supabase.rpc("increment_views" as any, { news_id: id });
+      }
 
       // Fetch related news
       const { data: related } = await supabase
