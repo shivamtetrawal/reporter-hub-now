@@ -1009,8 +1009,15 @@ export default function AdminPanel() {
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
                         {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
                       </TableCell>
-                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground capitalize">
-                        {u.category || "-"}
+                      <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
+                        <Select value={u.category || ""} onValueChange={(v) => updateUserCategory(u.id, v)}>
+                          <SelectTrigger className="w-28 h-7 text-[10px]"><SelectValue placeholder="Set category" /></SelectTrigger>
+                          <SelectContent>
+                            {NEWS_CATEGORIES.map(cat => (
+                              <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-xs font-mono text-muted-foreground">
                         {u.referral_code || "-"}
