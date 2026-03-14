@@ -752,6 +752,8 @@ export type Database = {
         | "art"
         | "comedy"
         | "science"
+        | "social"
+        | "administration"
       payment_type:
         | "subscription_paid"
         | "subscription_reporter"
@@ -923,6 +925,8 @@ export const Constants = {
         "art",
         "comedy",
         "science",
+        "social",
+        "administration",
       ],
       payment_type: [
         "subscription_paid",
