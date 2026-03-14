@@ -1425,11 +1425,12 @@ export default function AdminPanel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
               {[
                 { label: "Total Referrals", value: referrals.length },
                 { label: "Reporter Referrals", value: referrals.filter(r => r.referral_type === "reporter_signup").length },
                 { label: "Supporter Referrals", value: referrals.filter(r => r.referral_type === "supporter_signup").length },
+                { label: "Ad Boost News", value: stats.adBoostNews },
                 { label: "Pending Payout", value: referrals.filter(r => r.status === "pending").length },
               ].map(s => (
                 <Card key={s.label} className="border-border">
@@ -1440,6 +1441,41 @@ export default function AdminPanel() {
                 </Card>
               ))}
             </div>
+
+            {/* Ad Boost Payment Tracking */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><Megaphone className="w-4 h-4 text-yellow-500" /> Ad Boost Payment Tracking</h4>
+                <div className="rounded-lg border border-border overflow-auto max-h-48">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-xs">Reporter</TableHead>
+                        <TableHead className="text-xs">Amount</TableHead>
+                        <TableHead className="text-xs">Status</TableHead>
+                        <TableHead className="text-xs">Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {payments.filter(p => p.payment_type === "ad_boost").length === 0 ? (
+                        <TableRow><TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-4">No ad boost payments</TableCell></TableRow>
+                      ) : payments.filter(p => p.payment_type === "ad_boost").map(p => (
+                        <TableRow key={p.id} className="hover:bg-muted/30">
+                          <TableCell className="text-xs font-medium">{p.user?.full_name || "Unknown"}</TableCell>
+                          <TableCell className="text-xs font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
+                          <TableCell>
+                            <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                              p.status === "paid" || p.status === "completed" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500"
+                            )}>{p.status}</span>
+                          </TableCell>
+                          <TableCell className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Users with referred_by set */}
             <Card className="border-border mb-4">
