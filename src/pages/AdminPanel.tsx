@@ -600,6 +600,38 @@ export default function AdminPanel() {
     fetchUsers(); fetchStats();
   };
 
+  const updateUserCategory = async (userId: string, newCategory: string) => {
+    const { error } = await supabase.from("profiles").update({ category: newCategory as any }).eq("id", userId);
+    if (error) { toast.error("Failed to update category"); return; }
+    toast.success("Category updated");
+    fetchUsers();
+  };
+
+  const addManualPayment = async () => {
+    if (!manualPaymentUserId || !manualPaymentAmount) { toast.error("Select user and enter amount"); return; }
+    const { error } = await supabase.from("payments").insert({
+      user_id: manualPaymentUserId,
+      amount: Number(manualPaymentAmount),
+      payment_type: manualPaymentType as any,
+      status: "paid",
+      razorpay_payment_id: `manual_${Date.now()}`,
+    });
+    if (error) { toast.error("Failed: " + error.message); return; }
+    toast.success("Manual payment recorded");
+    setManualPaymentUserId(""); setManualPaymentAmount("");
+    fetchPayments(); fetchStats();
+  };
+
+  const addManualPayout = async () => {
+    if (!manualPayoutUserId || !manualPayoutAmount) { toast.error("Select user and enter amount"); return; }
+    const amount = Number(manualPayoutAmount);
+    const { error } = await supabase.rpc("increment_payout" as any, { target_id: manualPayoutUserId, payout_amount: amount });
+    if (error) { toast.error("Failed: " + error.message); return; }
+    toast.success(`₹${amount} payout added`);
+    setManualPayoutUserId(""); setManualPayoutAmount("");
+    fetchUsers(); fetchStats();
+  };
+
   const approveNews = async (newsId: string) => {
     const { error } = await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId);
     if (error) { toast.error("Failed to approve"); return; }
