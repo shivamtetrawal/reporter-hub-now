@@ -1307,16 +1307,66 @@ export default function AdminPanel() {
 
           {/* ===================== PAYMENTS ===================== */}
           <TabsContent value="payments">
-            <div className="flex justify-between mb-4">
-              <Card className="border-border">
-                <CardContent className="p-3 flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-green-500" />
-                  <div>
-                    <p className="text-lg font-headline">₹{stats.totalRevenue.toLocaleString()}</p>
-                    <p className="text-[10px] text-muted-foreground">Total Revenue</p>
+            {/* Stats cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {[
+                { label: "Total Revenue", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign },
+                { label: "Subscriptions", value: payments.filter(p => p.payment_type.includes("subscription")).length, icon: CreditCard },
+                { label: "Ad Boost Payments", value: payments.filter(p => p.payment_type === "ad_boost").length, icon: Megaphone },
+                { label: "Ad Boost Revenue", value: `₹${payments.filter(p => p.payment_type === "ad_boost" && (p.status === "paid" || p.status === "completed")).reduce((s, p) => s + Number(p.amount), 0).toLocaleString()}`, icon: TrendingUp },
+              ].map(s => (
+                <Card key={s.label} className="border-border">
+                  <CardContent className="p-3 flex items-center gap-2">
+                    <s.icon className="w-4 h-4 text-primary shrink-0" />
+                    <div>
+                      <p className="text-lg font-headline">{s.value}</p>
+                      <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Manual Payment Form */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><DollarSign className="w-4 h-4" /> Add Manual Payment</h4>
+                <div className="flex flex-col md:flex-row items-end gap-3">
+                  <div className="flex-1 w-full">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">User</label>
+                    <Select value={manualPaymentUserId} onValueChange={setManualPaymentUserId}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select user" /></SelectTrigger>
+                      <SelectContent>
+                        {users.slice(0, 100).map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.full_name} (@{u.username})</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Amount (₹)</label>
+                    <Input type="number" placeholder="560" value={manualPaymentAmount} onChange={e => setManualPaymentAmount(e.target.value)} className="h-9 text-xs" />
+                  </div>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Type</label>
+                    <Select value={manualPaymentType} onValueChange={setManualPaymentType}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="subscription_paid">Supporter Sub</SelectItem>
+                        <SelectItem value="subscription_reporter">Reporter Sub</SelectItem>
+                        <SelectItem value="ad_boost">Ad Boost</SelectItem>
+                        <SelectItem value="referral_payout">Referral Payout</SelectItem>
+                        <SelectItem value="likes_payout">Likes Payout</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button size="sm" className="h-9" onClick={addManualPayment}>Add Payment</Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between mb-3">
+              <p className="text-xs text-muted-foreground">{payments.length} total payments</p>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => exportCSV(payments, "payments")}>
                   <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
@@ -1345,7 +1395,11 @@ export default function AdminPanel() {
                       if (user) openUserDetail(user);
                     }}>
                       <TableCell className="text-sm font-medium">{p.user?.full_name || "Unknown"}</TableCell>
-                      <TableCell className="text-[11px] capitalize">{p.payment_type.replace(/_/g, " ")}</TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          p.payment_type === "ad_boost" ? "bg-yellow-500/10 text-yellow-500" : p.payment_type.includes("subscription") ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                        )}>{p.payment_type.replace(/_/g, " ")}</span>
+                      </TableCell>
                       <TableCell className="text-sm font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
                       <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground font-mono">{p.razorpay_payment_id || "-"}</TableCell>
                       <TableCell>
