@@ -26,6 +26,7 @@ import HelpSupport from "./pages/HelpSupport";
 import Channels from "./pages/Channels";
 import ChannelUpload from "./pages/ChannelUpload";
 import ChannelProfile from "./pages/ChannelProfile";
+import ChannelPostDetail from "./pages/ChannelPostDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
