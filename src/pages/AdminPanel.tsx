@@ -173,6 +173,13 @@ export default function AdminPanel() {
   // System settings
   const [systemAction, setSystemAction] = useState("");
 
+  // Manual payment/payout forms
+  const [manualPaymentUserId, setManualPaymentUserId] = useState("");
+  const [manualPaymentAmount, setManualPaymentAmount] = useState("");
+  const [manualPaymentType, setManualPaymentType] = useState("subscription_paid");
+  const [manualPayoutUserId, setManualPayoutUserId] = useState("");
+  const [manualPayoutAmount, setManualPayoutAmount] = useState("");
+
   const isAdmin = profile?.role === "admin";
 
   // ----------- FETCHERS -----------
