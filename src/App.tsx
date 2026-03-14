@@ -51,6 +51,7 @@ const App = () => (
             <Route path="/channels" element={<Channels />} />
             <Route path="/channel-upload" element={<ChannelUpload />} />
             <Route path="/channel/:username" element={<ChannelProfile />} />
+            <Route path="/channel-post/:postId" element={<ChannelPostDetail />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/bureau" element={<BureauPanel />} />
             <Route path="/state-bureau" element={<StateBureauPanel />} />
