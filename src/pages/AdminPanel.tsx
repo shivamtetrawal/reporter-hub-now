@@ -25,7 +25,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { ROLE_LABELS } from "@/lib/constants";
+import { ROLE_LABELS, NEWS_CATEGORIES } from "@/lib/constants";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 interface UserProfile {
@@ -172,6 +172,13 @@ export default function AdminPanel() {
 
   // System settings
   const [systemAction, setSystemAction] = useState("");
+
+  // Manual payment/payout forms
+  const [manualPaymentUserId, setManualPaymentUserId] = useState("");
+  const [manualPaymentAmount, setManualPaymentAmount] = useState("");
+  const [manualPaymentType, setManualPaymentType] = useState("subscription_paid");
+  const [manualPayoutUserId, setManualPayoutUserId] = useState("");
+  const [manualPayoutAmount, setManualPayoutAmount] = useState("");
 
   const isAdmin = profile?.role === "admin";
 
@@ -593,6 +600,38 @@ export default function AdminPanel() {
     fetchUsers(); fetchStats();
   };
 
+  const updateUserCategory = async (userId: string, newCategory: string) => {
+    const { error } = await supabase.from("profiles").update({ category: newCategory as any }).eq("id", userId);
+    if (error) { toast.error("Failed to update category"); return; }
+    toast.success("Category updated");
+    fetchUsers();
+  };
+
+  const addManualPayment = async () => {
+    if (!manualPaymentUserId || !manualPaymentAmount) { toast.error("Select user and enter amount"); return; }
+    const { error } = await supabase.from("payments").insert({
+      user_id: manualPaymentUserId,
+      amount: Number(manualPaymentAmount),
+      payment_type: manualPaymentType as any,
+      status: "paid",
+      razorpay_payment_id: `manual_${Date.now()}`,
+    });
+    if (error) { toast.error("Failed: " + error.message); return; }
+    toast.success("Manual payment recorded");
+    setManualPaymentUserId(""); setManualPaymentAmount("");
+    fetchPayments(); fetchStats();
+  };
+
+  const addManualPayout = async () => {
+    if (!manualPayoutUserId || !manualPayoutAmount) { toast.error("Select user and enter amount"); return; }
+    const amount = Number(manualPayoutAmount);
+    const { error } = await supabase.rpc("increment_payout" as any, { target_id: manualPayoutUserId, payout_amount: amount });
+    if (error) { toast.error("Failed: " + error.message); return; }
+    toast.success(`₹${amount} payout added`);
+    setManualPayoutUserId(""); setManualPayoutAmount("");
+    fetchUsers(); fetchStats();
+  };
+
   const approveNews = async (newsId: string) => {
     const { error } = await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId);
     if (error) { toast.error("Failed to approve"); return; }
@@ -970,8 +1009,15 @@ export default function AdminPanel() {
                         <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium", roleBadge(u.role))}>{ROLE_LABELS[u.role] || u.role}</span>
                         {u.employment_id && <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{u.employment_id}</p>}
                       </TableCell>
-                      <TableCell className="hidden md:table-cell text-xs text-muted-foreground capitalize">
-                        {u.category || "-"}
+                      <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
+                        <Select value={u.category || ""} onValueChange={(v) => updateUserCategory(u.id, v)}>
+                          <SelectTrigger className="w-28 h-7 text-[10px]"><SelectValue placeholder="Set category" /></SelectTrigger>
+                          <SelectContent>
+                            {NEWS_CATEGORIES.map(cat => (
+                              <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-xs font-mono text-muted-foreground">
                         {u.referral_code || "-"}
@@ -1261,16 +1307,66 @@ export default function AdminPanel() {
 
           {/* ===================== PAYMENTS ===================== */}
           <TabsContent value="payments">
-            <div className="flex justify-between mb-4">
-              <Card className="border-border">
-                <CardContent className="p-3 flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-green-500" />
-                  <div>
-                    <p className="text-lg font-headline">₹{stats.totalRevenue.toLocaleString()}</p>
-                    <p className="text-[10px] text-muted-foreground">Total Revenue</p>
+            {/* Stats cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {[
+                { label: "Total Revenue", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: DollarSign },
+                { label: "Subscriptions", value: payments.filter(p => p.payment_type.includes("subscription")).length, icon: CreditCard },
+                { label: "Ad Boost Payments", value: payments.filter(p => p.payment_type === "ad_boost").length, icon: Megaphone },
+                { label: "Ad Boost Revenue", value: `₹${payments.filter(p => p.payment_type === "ad_boost" && (p.status === "paid" || p.status === "completed")).reduce((s, p) => s + Number(p.amount), 0).toLocaleString()}`, icon: TrendingUp },
+              ].map(s => (
+                <Card key={s.label} className="border-border">
+                  <CardContent className="p-3 flex items-center gap-2">
+                    <s.icon className="w-4 h-4 text-primary shrink-0" />
+                    <div>
+                      <p className="text-lg font-headline">{s.value}</p>
+                      <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Manual Payment Form */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><DollarSign className="w-4 h-4" /> Add Manual Payment</h4>
+                <div className="flex flex-col md:flex-row items-end gap-3">
+                  <div className="flex-1 w-full">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">User</label>
+                    <Select value={manualPaymentUserId} onValueChange={setManualPaymentUserId}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select user" /></SelectTrigger>
+                      <SelectContent>
+                        {users.slice(0, 100).map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.full_name} (@{u.username})</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Amount (₹)</label>
+                    <Input type="number" placeholder="560" value={manualPaymentAmount} onChange={e => setManualPaymentAmount(e.target.value)} className="h-9 text-xs" />
+                  </div>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Type</label>
+                    <Select value={manualPaymentType} onValueChange={setManualPaymentType}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="subscription_paid">Supporter Sub</SelectItem>
+                        <SelectItem value="subscription_reporter">Reporter Sub</SelectItem>
+                        <SelectItem value="ad_boost">Ad Boost</SelectItem>
+                        <SelectItem value="referral_payout">Referral Payout</SelectItem>
+                        <SelectItem value="likes_payout">Likes Payout</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button size="sm" className="h-9" onClick={addManualPayment}>Add Payment</Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between mb-3">
+              <p className="text-xs text-muted-foreground">{payments.length} total payments</p>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => exportCSV(payments, "payments")}>
                   <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
@@ -1299,7 +1395,11 @@ export default function AdminPanel() {
                       if (user) openUserDetail(user);
                     }}>
                       <TableCell className="text-sm font-medium">{p.user?.full_name || "Unknown"}</TableCell>
-                      <TableCell className="text-[11px] capitalize">{p.payment_type.replace(/_/g, " ")}</TableCell>
+                      <TableCell>
+                        <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                          p.payment_type === "ad_boost" ? "bg-yellow-500/10 text-yellow-500" : p.payment_type.includes("subscription") ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                        )}>{p.payment_type.replace(/_/g, " ")}</span>
+                      </TableCell>
                       <TableCell className="text-sm font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
                       <TableCell className="hidden md:table-cell text-[10px] text-muted-foreground font-mono">{p.razorpay_payment_id || "-"}</TableCell>
                       <TableCell>
@@ -1325,11 +1425,12 @@ export default function AdminPanel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
               {[
                 { label: "Total Referrals", value: referrals.length },
                 { label: "Reporter Referrals", value: referrals.filter(r => r.referral_type === "reporter_signup").length },
                 { label: "Supporter Referrals", value: referrals.filter(r => r.referral_type === "supporter_signup").length },
+                { label: "Ad Boost News", value: stats.adBoostNews },
                 { label: "Pending Payout", value: referrals.filter(r => r.status === "pending").length },
               ].map(s => (
                 <Card key={s.label} className="border-border">
@@ -1340,6 +1441,41 @@ export default function AdminPanel() {
                 </Card>
               ))}
             </div>
+
+            {/* Ad Boost Payment Tracking */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><Megaphone className="w-4 h-4 text-yellow-500" /> Ad Boost Payment Tracking</h4>
+                <div className="rounded-lg border border-border overflow-auto max-h-48">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-xs">Reporter</TableHead>
+                        <TableHead className="text-xs">Amount</TableHead>
+                        <TableHead className="text-xs">Status</TableHead>
+                        <TableHead className="text-xs">Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {payments.filter(p => p.payment_type === "ad_boost").length === 0 ? (
+                        <TableRow><TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-4">No ad boost payments</TableCell></TableRow>
+                      ) : payments.filter(p => p.payment_type === "ad_boost").map(p => (
+                        <TableRow key={p.id} className="hover:bg-muted/30">
+                          <TableCell className="text-xs font-medium">{p.user?.full_name || "Unknown"}</TableCell>
+                          <TableCell className="text-xs font-bold text-green-500">₹{Number(p.amount).toLocaleString()}</TableCell>
+                          <TableCell>
+                            <span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full",
+                              p.status === "paid" || p.status === "completed" ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500"
+                            )}>{p.status}</span>
+                          </TableCell>
+                          <TableCell className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Users with referred_by set */}
             <Card className="border-border mb-4">
@@ -1461,6 +1597,31 @@ export default function AdminPanel() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Manual Payout Form */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><Wallet className="w-4 h-4" /> Add Manual Payout</h4>
+                <div className="flex flex-col md:flex-row items-end gap-3">
+                  <div className="flex-1 w-full">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">User</label>
+                    <Select value={manualPayoutUserId} onValueChange={setManualPayoutUserId}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select user" /></SelectTrigger>
+                      <SelectContent>
+                        {users.filter(u => ["reporter", "bureau", "state_bureau"].includes(u.role)).map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.full_name} (@{u.username}) - {ROLE_LABELS[u.role]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Amount (₹)</label>
+                    <Input type="number" placeholder="150" value={manualPayoutAmount} onChange={e => setManualPayoutAmount(e.target.value)} className="h-9 text-xs" />
+                  </div>
+                  <Button size="sm" className="h-9" onClick={addManualPayout}>Add Payout</Button>
+                </div>
+              </CardContent>
+            </Card>
 
             <h3 className="font-headline text-lg mb-3">Pending Payouts</h3>
             <div className="rounded-xl border border-border overflow-auto">
@@ -1918,6 +2079,14 @@ export default function AdminPanel() {
                       <SelectItem value="state_bureau">State Bureau</SelectItem>
                       <SelectItem value="channel">Channel</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={selectedUser.category || ""} onValueChange={(v) => { updateUserCategory(selectedUser.id, v); setSelectedUser({ ...selectedUser, category: v }); }}>
+                    <SelectTrigger className="w-36 h-8 text-xs"><SelectValue placeholder="Set category" /></SelectTrigger>
+                    <SelectContent>
+                      {NEWS_CATEGORIES.map(cat => (
+                        <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   {(selectedUser.pending_payout || 0) > 0 && (

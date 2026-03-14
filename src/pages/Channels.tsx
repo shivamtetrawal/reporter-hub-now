@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, Play, Image, FileText, Heart, Eye, Users, Loader2 } from "lucide-react";
+import { Search, Play, Image, FileText, Heart, Eye, Users, Loader2, Tv, TrendingUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
 
 interface ChannelProfile {
   id: string;
@@ -59,7 +60,6 @@ export default function ChannelsPage() {
       .order("created_at", { ascending: false });
 
     if (data) {
-      // Get subscriber counts
       const channelIds = data.map(c => c.id);
       const { data: subs } = await supabase
         .from("channel_subscriptions")
@@ -68,7 +68,6 @@ export default function ChannelsPage() {
 
       const countMap = new Map<string, number>();
       (subs || []).forEach(s => countMap.set(s.channel_id, (countMap.get(s.channel_id) || 0) + 1));
-
       setChannels(data.map(c => ({ ...c, subscriber_count: countMap.get(c.id) || 0 })));
     }
   }, []);
@@ -127,10 +126,10 @@ export default function ChannelsPage() {
     c.username.toLowerCase().includes(search.toLowerCase())
   );
 
-  const postTypeIcon = (type: string) => {
-    if (type === "video") return <Play className="w-3 h-3" />;
-    if (type === "image") return <Image className="w-3 h-3" />;
-    return <FileText className="w-3 h-3" />;
+  const formatCount = (count: number) => {
+    if (count >= 100000) return `${(count / 100000).toFixed(1)} lakh`;
+    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+    return count.toString();
   };
 
   return (
@@ -141,51 +140,83 @@ export default function ChannelsPage() {
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
-            className={`flex-1 py-3 text-sm font-medium capitalize transition-colors relative ${activeTab === tab ? "text-primary" : "text-muted-foreground"}`}
+            className={cn(
+              "flex-1 py-3 text-sm font-medium capitalize transition-colors relative flex items-center justify-center gap-2",
+              activeTab === tab ? "text-primary" : "text-muted-foreground"
+            )}
           >
-            {tab === "feed" ? "Latest Posts" : "All Channels"}
+            {tab === "feed" ? <><TrendingUp className="w-4 h-4" /> Latest Posts</> : <><Tv className="w-4 h-4" /> All Channels</>}
             {activeTab === tab && (
-              <motion.div layoutId="channel-tab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+              <motion.div layoutId="channel-tab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t-full" />
             )}
           </button>
         ))}
       </div>
 
       {activeTab === "channels" && (
-        <div className="p-4 space-y-4">
+        <div className="p-4 space-y-4 max-w-4xl mx-auto">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Search channels..." className="pl-10" value={search} onChange={e => setSearch(e.target.value)} />
+            <Input placeholder="Search channels..." className="pl-10 h-11 rounded-xl" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
 
           {filteredChannels.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8 text-sm">No channels found</p>
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Tv className="w-12 h-12 text-muted-foreground mb-3" />
+              <p className="text-muted-foreground text-sm">No channels found</p>
+            </div>
           ) : (
-            <div className="space-y-3">
-              {filteredChannels.map(channel => (
-                <Card key={channel.id} className="overflow-hidden">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <Avatar className="w-12 h-12 cursor-pointer" onClick={() => navigate(`/channel/${channel.username}`)}>
-                      <AvatarImage src={channel.avatar_url || ""} />
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold">{channel.full_name[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/channel/${channel.username}`)}>
-                      <p className="font-medium truncate">{channel.full_name}</p>
-                      <p className="text-xs text-muted-foreground">@{channel.username}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                        <Users className="w-3 h-3" /> {channel.subscriber_count || 0} subscribers
-                      </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredChannels.map((channel, i) => (
+                <motion.div
+                  key={channel.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                >
+                  <Card className="overflow-hidden group hover:shadow-lg transition-all border-border hover:border-primary/30">
+                    {/* Banner gradient */}
+                    <div className="h-20 bg-gradient-to-br from-primary/20 via-accent/10 to-primary/5 relative">
+                      <div className="absolute -bottom-8 left-4">
+                        <Avatar
+                          className="w-16 h-16 border-4 border-card shadow-lg cursor-pointer"
+                          onClick={() => navigate(`/channel/${channel.username}`)}
+                        >
+                          <AvatarImage src={channel.avatar_url || ""} />
+                          <AvatarFallback className="bg-primary text-primary-foreground text-lg font-bold">
+                            {channel.full_name[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                      </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={subscribedChannels.has(channel.id) ? "outline" : "default"}
-                      onClick={() => toggleSubscribe(channel.id)}
-                      className="shrink-0"
-                    >
-                      {subscribedChannels.has(channel.id) ? "Subscribed" : "Subscribe"}
-                    </Button>
-                  </CardContent>
-                </Card>
+                    <CardContent className="pt-10 pb-4 px-4">
+                      <div
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/channel/${channel.username}`)}
+                      >
+                        <h3 className="font-headline text-base truncate group-hover:text-primary transition-colors">
+                          {channel.full_name}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">@{channel.username}</p>
+                      </div>
+                      <div className="flex items-center justify-between mt-3">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Users className="w-3.5 h-3.5" />
+                          <span className="font-semibold text-foreground">{formatCount(channel.subscriber_count || 0)}</span>
+                          <span>subscribers</span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={subscribedChannels.has(channel.id) ? "outline" : "default"}
+                          onClick={() => toggleSubscribe(channel.id)}
+                          className="rounded-full h-8 px-4 text-xs"
+                        >
+                          {subscribedChannels.has(channel.id) ? "Subscribed ✓" : "Subscribe"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
               ))}
             </div>
           )}
@@ -193,59 +224,87 @@ export default function ChannelsPage() {
       )}
 
       {activeTab === "feed" && (
-        <div className="p-4 space-y-4">
+        <div className="max-w-4xl mx-auto">
           {loading ? (
-            <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+            <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
           ) : posts.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8 text-sm">No channel posts yet</p>
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Play className="w-12 h-12 text-muted-foreground mb-3" />
+              <p className="text-muted-foreground text-sm">No channel posts yet</p>
+            </div>
           ) : (
-            posts.map(post => (
-              <motion.div key={post.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                <Card className="overflow-hidden">
-                  {/* Video/Image thumbnail */}
-                  {post.post_type === "video" && post.video_url && (
-                    <div className="aspect-video bg-black relative">
-                      <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-primary/90 flex items-center justify-center">
-                          <Play className="w-5 h-5 text-primary-foreground ml-0.5" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+              {posts.map((post, i) => (
+                <motion.div
+                  key={post.id}
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                >
+                  <Card className="overflow-hidden group hover:shadow-lg transition-all border-border hover:border-primary/20 cursor-pointer">
+                    {/* Media */}
+                    {post.post_type === "video" && post.video_url && (
+                      <div className="aspect-video bg-black relative overflow-hidden">
+                        <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
+                          <div className="w-14 h-14 rounded-full bg-primary/90 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                            <Play className="w-6 h-6 text-primary-foreground ml-0.5" fill="currentColor" />
+                          </div>
+                        </div>
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1 bg-black/70 rounded-full px-2 py-0.5 text-[10px] text-white">
+                          <Eye className="w-3 h-3" /> {formatCount(post.views)}
                         </div>
                       </div>
-                    </div>
-                  )}
-                  {post.post_type === "image" && post.image_urls && post.image_urls.length > 0 && (
-                    <div className="aspect-video bg-muted">
-                      <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover" />
-                    </div>
-                  )}
+                    )}
+                    {post.post_type === "image" && post.image_urls && post.image_urls.length > 0 && (
+                      <div className="aspect-video bg-muted overflow-hidden">
+                        <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      </div>
+                    )}
+                    {post.post_type === "text" && (
+                      <div className="aspect-[16/7] bg-gradient-to-br from-primary/5 to-accent/5 flex items-center justify-center p-6">
+                        <FileText className="w-10 h-10 text-muted-foreground" />
+                      </div>
+                    )}
 
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-3">
-                      <Avatar className="w-9 h-9 cursor-pointer shrink-0" onClick={() => navigate(`/channel/${post.channel.username}`)}>
-                        <AvatarImage src={post.channel.avatar_url || ""} />
-                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">{post.channel.full_name[0]}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          {postTypeIcon(post.post_type)}
-                          <h3 className="font-medium text-sm line-clamp-2">{post.title}</h3>
+                    <CardContent className="p-4">
+                      <h3 className="font-medium text-sm line-clamp-2 mb-2 group-hover:text-primary transition-colors">
+                        {post.title}
+                      </h3>
+                      {post.post_type === "text" && post.content && (
+                        <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{post.content}</p>
+                      )}
+                      <div className="flex items-center gap-3">
+                        <Avatar
+                          className="w-8 h-8 cursor-pointer"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}
+                        >
+                          <AvatarImage src={post.channel.avatar_url || ""} />
+                          <AvatarFallback className="bg-primary/10 text-primary text-[10px] font-bold">
+                            {post.channel.full_name[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p
+                            className="text-xs font-medium truncate cursor-pointer hover:text-primary transition-colors"
+                            onClick={(e) => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}
+                          >
+                            {post.channel.full_name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                          </p>
                         </div>
-                        <p className="text-xs text-muted-foreground cursor-pointer" onClick={() => navigate(`/channel/${post.channel.username}`)}>
-                          {post.channel.full_name} • {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                        </p>
-                        {post.post_type === "text" && post.content && (
-                          <p className="text-sm text-muted-foreground mt-2 line-clamp-3">{post.content}</p>
-                        )}
-                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1"><Eye className="w-3 h-3" /> {post.views}</span>
-                          <span className="flex items-center gap-1"><Heart className="w-3 h-3" /> {post.likes}</span>
+                        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                          <span className="flex items-center gap-0.5"><Eye className="w-3 h-3" /> {formatCount(post.views)}</span>
+                          <span className="flex items-center gap-0.5"><Heart className="w-3 h-3" /> {formatCount(post.likes)}</span>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
           )}
         </div>
       )}
