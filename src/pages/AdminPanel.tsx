@@ -1598,6 +1598,31 @@ export default function AdminPanel() {
               </Card>
             </div>
 
+            {/* Manual Payout Form */}
+            <Card className="border-border mb-4">
+              <CardContent className="p-4">
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2"><Wallet className="w-4 h-4" /> Add Manual Payout</h4>
+                <div className="flex flex-col md:flex-row items-end gap-3">
+                  <div className="flex-1 w-full">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">User</label>
+                    <Select value={manualPayoutUserId} onValueChange={setManualPayoutUserId}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select user" /></SelectTrigger>
+                      <SelectContent>
+                        {users.filter(u => ["reporter", "bureau", "state_bureau"].includes(u.role)).map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.full_name} (@{u.username}) - {ROLE_LABELS[u.role]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-full md:w-40">
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Amount (₹)</label>
+                    <Input type="number" placeholder="150" value={manualPayoutAmount} onChange={e => setManualPayoutAmount(e.target.value)} className="h-9 text-xs" />
+                  </div>
+                  <Button size="sm" className="h-9" onClick={addManualPayout}>Add Payout</Button>
+                </div>
+              </CardContent>
+            </Card>
+
             <h3 className="font-headline text-lg mb-3">Pending Payouts</h3>
             <div className="rounded-xl border border-border overflow-auto">
               <Table>
