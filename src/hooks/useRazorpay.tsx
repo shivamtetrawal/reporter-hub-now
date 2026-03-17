@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
-type PaymentType = "subscription_paid" | "subscription_reporter" | "ad_boost";
+type PaymentType = "subscription_paid" | "subscription_reporter" | "subscription_reporter_monthly" | "subscription_channel" | "subscription_channel_monthly" | "ad_boost";
 
 interface RazorpayOptions {
   payment_type: PaymentType;
