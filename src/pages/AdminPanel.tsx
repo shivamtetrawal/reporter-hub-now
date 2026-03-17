@@ -54,6 +54,7 @@ interface UserProfile {
   subscription_expires_at: string | null;
   monthly_sub_active: boolean | null;
   referred_by: string | null;
+  subscription_type: string | null;
 }
 
 interface NewsItem {
