@@ -65,12 +65,7 @@ export function useRazorpay() {
           amount: data.amount,
           currency: data.currency,
           name: "MSS Newz",
-          description:
-            payment_type === "subscription_paid"
-              ? "Supporter Subscription (₹560/year)"
-              : payment_type === "subscription_reporter"
-              ? "Reporter Registration (₹3000/year)"
-              : "News Ad Boost (₹560)",
+          description: data.description || "MSS Newz Payment",
           order_id: data.order_id,
           prefill: {
             name: profile.full_name,

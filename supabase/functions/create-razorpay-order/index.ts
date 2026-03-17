@@ -40,15 +40,31 @@ Deno.serve(async (req) => {
 
     // Determine amount based on payment type
     let amount: number;
+    let description: string;
     switch (payment_type) {
       case "subscription_paid":
         amount = 56000; // ₹560 in paise
+        description = "Supporter Subscription (₹560/year)";
         break;
       case "subscription_reporter":
         amount = 300000; // ₹3000 in paise
+        description = "Reporter Registration (₹3000/year)";
+        break;
+      case "subscription_reporter_monthly":
+        amount = 30000; // ₹300 in paise
+        description = "Reporter Registration (₹300/month)";
+        break;
+      case "subscription_channel":
+        amount = 100000; // ₹1000 in paise
+        description = "Channel Registration (₹1000/year)";
+        break;
+      case "subscription_channel_monthly":
+        amount = 10000; // ₹100 in paise
+        description = "Channel Registration (₹100/month)";
         break;
       case "ad_boost":
         amount = 56000; // ₹560 in paise
+        description = "News Ad Boost (₹560)";
         break;
       default:
         return new Response(JSON.stringify({ error: "Invalid payment type" }), {
@@ -86,6 +102,9 @@ Deno.serve(async (req) => {
 
     const order = await razorpayRes.json();
 
+    // Normalize payment_type for DB storage (strip _monthly suffix for DB enum)
+    const dbPaymentType = payment_type.replace("_monthly", "").replace("_channel", "_paid");
+
     // Save payment record
     const serviceClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -95,10 +114,10 @@ Deno.serve(async (req) => {
     await serviceClient.from("payments").insert({
       user_id: userId,
       amount: amount / 100,
-      payment_type,
+      payment_type: dbPaymentType,
       razorpay_order_id: order.id,
       status: "created",
-      metadata: { news_id: news_id || null },
+      metadata: { news_id: news_id || null, original_payment_type: payment_type, description },
     });
 
     return new Response(
@@ -107,6 +126,7 @@ Deno.serve(async (req) => {
         amount: order.amount,
         currency: order.currency,
         key_id: RAZORPAY_KEY_ID,
+        description,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
