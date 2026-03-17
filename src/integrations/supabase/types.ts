@@ -473,6 +473,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           state: string | null
           subscription_expires_at: string | null
+          subscription_type: string | null
           total_earnings: number | null
           updated_at: string
           username: string
@@ -505,6 +506,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
           state?: string | null
           subscription_expires_at?: string | null
+          subscription_type?: string | null
           total_earnings?: number | null
           updated_at?: string
           username: string
@@ -537,6 +539,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
           state?: string | null
           subscription_expires_at?: string | null
+          subscription_type?: string | null
           total_earnings?: number | null
           updated_at?: string
           username?: string
