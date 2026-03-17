@@ -2198,10 +2198,17 @@ export default function AdminPanel() {
                 <Card className="border-border mb-4">
                   <CardContent className="p-4">
                     <h4 className="text-sm font-medium mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4" /> Subscription</h4>
-                    <div className="grid grid-cols-3 gap-4 text-xs">
+                    <div className="grid grid-cols-4 gap-4 text-xs">
+                      <div><p className="text-muted-foreground">Type</p><p className="font-medium capitalize">{(selectedUser as any).subscription_type || "N/A"}</p></div>
                       <div><p className="text-muted-foreground">Yearly Fee</p><p className="font-medium">{selectedUser.yearly_fee_paid ? "✅ Paid" : "❌ Not Paid"}</p></div>
                       <div><p className="text-muted-foreground">Monthly Sub</p><p className="font-medium">{selectedUser.monthly_sub_active ? "✅ Active" : "❌ Inactive"}</p></div>
-                      <div><p className="text-muted-foreground">Expires</p><p className="font-medium">{selectedUser.subscription_expires_at ? new Date(selectedUser.subscription_expires_at).toLocaleDateString() : "-"}</p></div>
+                      <div>
+                        <p className="text-muted-foreground">Expires</p>
+                        <p className={cn("font-medium", selectedUser.subscription_expires_at && new Date(selectedUser.subscription_expires_at) < new Date() ? "text-red-500" : "")}>
+                          {selectedUser.subscription_expires_at ? new Date(selectedUser.subscription_expires_at).toLocaleDateString() : "-"}
+                          {selectedUser.subscription_expires_at && new Date(selectedUser.subscription_expires_at) < new Date() && " (Expired)"}
+                        </p>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
