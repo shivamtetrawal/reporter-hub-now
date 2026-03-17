@@ -101,8 +101,18 @@ Deno.serve(async (req) => {
       .update({ razorpay_payment_id, status: "paid" })
       .eq("id", payment.id);
 
+    // Determine subscription period from metadata
+    const originalPaymentType = (payment.metadata as any)?.original_payment_type || payment.payment_type;
+    const isMonthly = originalPaymentType.includes("monthly");
+
     const expiresAt = new Date();
-    expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+    if (isMonthly) {
+      expiresAt.setMonth(expiresAt.getMonth() + 1);
+    } else {
+      expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+    }
+
+    const subscriptionType = isMonthly ? "monthly" : "yearly";
 
     // Get user profile for referral processing
     const { data: userProfile } = await serviceClient
@@ -111,20 +121,40 @@ Deno.serve(async (req) => {
       .eq("id", userId)
       .single();
 
+    // Check if this is a channel subscription
+    const isChannelSub = originalPaymentType.includes("channel");
+
     switch (payment.payment_type) {
       case "subscription_paid": {
-        await serviceClient
-          .from("profiles")
-          .update({
-            role: "paid",
-            monthly_sub_active: true,
-            yearly_fee_paid: true,
-            subscription_expires_at: expiresAt.toISOString(),
-            approval_status: "approved",
-          })
-          .eq("id", userId);
+        if (isChannelSub) {
+          // Channel subscription
+          await serviceClient
+            .from("profiles")
+            .update({
+              role: "channel",
+              monthly_sub_active: true,
+              yearly_fee_paid: !isMonthly,
+              subscription_expires_at: expiresAt.toISOString(),
+              subscription_type: subscriptionType,
+              approval_status: "approved",
+            })
+            .eq("id", userId);
+        } else {
+          // Supporter subscription
+          await serviceClient
+            .from("profiles")
+            .update({
+              role: "paid",
+              monthly_sub_active: true,
+              yearly_fee_paid: true,
+              subscription_expires_at: expiresAt.toISOString(),
+              subscription_type: subscriptionType,
+              approval_status: "approved",
+            })
+            .eq("id", userId);
+        }
 
-        // Process supporter referral
+        // Process supporter/channel referral
         if (userProfile?.referred_by) {
           const { data: referrer } = await serviceClient
             .from("profiles")
@@ -133,14 +163,11 @@ Deno.serve(async (req) => {
             .single();
 
           if (referrer) {
-            // Referrer gets ₹150
             await serviceClient.rpc("increment_payout", { target_id: referrer.id, payout_amount: 150 });
-
-            // Track referral
             await serviceClient.from("referral_tracking").insert({
               referrer_id: referrer.id,
               referred_user_id: userId,
-              referral_type: "supporter_signup",
+              referral_type: isChannelSub ? "channel_signup" : "supporter_signup",
               referrer_role: referrer.role,
               referrer_commission: 150,
               status: "pending",
@@ -153,8 +180,9 @@ Deno.serve(async (req) => {
         await serviceClient
           .from("profiles")
           .update({
-            yearly_fee_paid: true,
+            yearly_fee_paid: !isMonthly,
             subscription_expires_at: expiresAt.toISOString(),
+            subscription_type: subscriptionType,
           })
           .eq("id", userId);
 
@@ -175,7 +203,6 @@ Deno.serve(async (req) => {
 
             if (referrer.role === "reporter") {
               referrerCommission = 50;
-              // District bureau gets ₹100
               if (userProfile.district) {
                 const { data: bureau } = await serviceClient
                   .from("profiles")
@@ -185,7 +212,6 @@ Deno.serve(async (req) => {
                   .maybeSingle();
                 if (bureau) { bureauCommission = 100; bureauId = bureau.id; }
               }
-              // State bureau gets ₹150
               if (userProfile.state) {
                 const { data: stateBureau } = await serviceClient
                   .from("profiles")
@@ -197,7 +223,6 @@ Deno.serve(async (req) => {
               }
             } else if (referrer.role === "bureau") {
               referrerCommission = 150;
-              // State bureau gets ₹150
               if (userProfile.state) {
                 const { data: stateBureau } = await serviceClient
                   .from("profiles")
@@ -211,7 +236,6 @@ Deno.serve(async (req) => {
               referrerCommission = 300;
             }
 
-            // Pay commissions
             if (referrerCommission > 0) {
               await serviceClient.rpc("increment_payout", { target_id: referrer.id, payout_amount: referrerCommission });
             }
@@ -222,7 +246,6 @@ Deno.serve(async (req) => {
               await serviceClient.rpc("increment_payout", { target_id: stateBureauId, payout_amount: stateBureauCommission });
             }
 
-            // Track referral
             await serviceClient.from("referral_tracking").insert({
               referrer_id: referrer.id,
               referred_user_id: userId,

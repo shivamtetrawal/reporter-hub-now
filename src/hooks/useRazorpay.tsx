@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
-type PaymentType = "subscription_paid" | "subscription_reporter" | "ad_boost";
+type PaymentType = "subscription_paid" | "subscription_reporter" | "subscription_reporter_monthly" | "subscription_channel" | "subscription_channel_monthly" | "ad_boost";
 
 interface RazorpayOptions {
   payment_type: PaymentType;
@@ -65,12 +65,7 @@ export function useRazorpay() {
           amount: data.amount,
           currency: data.currency,
           name: "MSS Newz",
-          description:
-            payment_type === "subscription_paid"
-              ? "Supporter Subscription (₹560/year)"
-              : payment_type === "subscription_reporter"
-              ? "Reporter Registration (₹3000/year)"
-              : "News Ad Boost (₹560)",
+          description: data.description || "MSS Newz Payment",
           order_id: data.order_id,
           prefill: {
             name: profile.full_name,

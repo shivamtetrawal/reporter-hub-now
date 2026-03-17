@@ -114,9 +114,15 @@ export type NewsCategory = typeof NEWS_CATEGORIES[number]["value"];
 export const USER_ROLES = [
   { value: "free", label: "Free User", description: "Watch news with ads, explore content", price: 0 },
   { value: "paid", label: "Supporter", description: "Ad-free experience, support journalism", price: 560, period: "year" },
-  { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", price: 3000, period: "year" },
-  { value: "channel", label: "Channel", description: "Create your channel, post videos/images/text like YouTube", price: 3000, period: "year" },
+  { value: "reporter", label: "Reporter", description: "Upload news, earn from likes & referrals", yearlyPrice: 3000, monthlyPrice: 300 },
+  { value: "channel", label: "Channel", description: "Create your channel, post videos/images/text like YouTube", yearlyPrice: 1000, monthlyPrice: 100 },
 ] as const;
+
+export const SUBSCRIPTION_PRICES = {
+  reporter: { monthly: 300, yearly: 3000 },
+  channel: { monthly: 100, yearly: 1000 },
+  paid: { monthly: 0, yearly: 560 },
+} as const;
 
 export type UserRole = "free" | "paid" | "reporter" | "bureau" | "state_bureau" | "admin" | "channel";
 
