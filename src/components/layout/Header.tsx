@@ -1,4 +1,4 @@
-import { Bell, Search, Moon, Sun, Globe } from "lucide-react";
+import { Bell, Search, Moon, Sun, Globe, Menu, Video } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -6,7 +6,6 @@ import { useTheme } from "@/hooks/useTheme";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import appLogo from "@/assets/logo.png";
-import { motion } from "framer-motion";
 
 interface HeaderProps {
   showSearch?: boolean;
@@ -18,33 +17,44 @@ export function Header({ showSearch = true, title }: HeaderProps) {
   const { theme, setTheme, resolvedTheme } = useTheme();
 
   return (
-    <header className="sticky top-0 z-40 glass safe-top">
-      <div className="flex items-center justify-between px-4 py-2.5 max-w-7xl mx-auto">
+    <header className="sticky top-0 z-40 bg-card border-b border-border safe-top">
+      <div className="flex items-center justify-between px-4 py-2 max-w-screen-2xl mx-auto">
         {/* Logo / Title */}
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <motion.div
-            whileHover={{ rotate: [0, -5, 5, 0] }}
-            transition={{ duration: 0.4 }}
-            className="w-9 h-9 rounded-xl overflow-hidden shadow-glow ring-1 ring-primary/20"
-          >
+        <Link to="/" className="flex items-center gap-2 group shrink-0">
+          <div className="w-8 h-8 rounded-lg overflow-hidden">
             <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
-          </motion.div>
+          </div>
           {!title && (
-            <span className="font-headline text-xl gradient-text tracking-wide group-hover:tracking-wider transition-all duration-300">
-              MSS NEWZ
+            <span className="font-bold text-lg text-foreground tracking-tight hidden sm:inline">
+              MSS <span className="text-primary">NEWZ</span>
             </span>
           )}
           {title && (
-            <h1 className="font-headline text-xl text-foreground tracking-wide">{title}</h1>
+            <h1 className="font-bold text-lg text-foreground tracking-tight">{title}</h1>
           )}
         </Link>
+
+        {/* YouTube-style search bar (center) */}
+        {showSearch && (
+          <Link
+            to="/explore"
+            className="hidden sm:flex items-center flex-1 max-w-md mx-6 h-10 border border-border rounded-full overflow-hidden hover:border-accent/50 transition-colors"
+          >
+            <div className="flex-1 px-4 text-sm text-muted-foreground">
+              Search news, reporters...
+            </div>
+            <div className="h-full px-5 bg-secondary flex items-center justify-center border-l border-border">
+              <Search className="w-4 h-4 text-foreground" />
+            </div>
+          </Link>
+        )}
 
         {/* Actions */}
         <div className="flex items-center gap-1">
           {showSearch && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-muted/80 interactive" asChild>
+            <Button variant="ghost" size="icon" className="sm:hidden h-10 w-10 rounded-full" asChild>
               <Link to="/explore">
-                <Search className="w-[18px] h-[18px]" />
+                <Search className="w-5 h-5" />
               </Link>
             </Button>
           )}
@@ -52,51 +62,53 @@ export function Header({ showSearch = true, title }: HeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-full hover:bg-muted/80 interactive"
+            className="h-10 w-10 rounded-full"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           >
-            <motion.div
-              key={resolvedTheme}
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              transition={{ duration: 0.25 }}
-            >
-              {resolvedTheme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-            </motion.div>
+            {resolvedTheme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-muted/80 interactive">
-                <Globe className="w-[18px] h-[18px]" />
+              <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full">
+                <Globe className="w-5 h-5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[130px] glass">
+            <DropdownMenuContent align="end" className="min-w-[140px]">
               <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇬🇧 English</DropdownMenuItem>
               <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇮🇳 हिन्दी</DropdownMenuItem>
               <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇮🇳 मराठी</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           
-          <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full hover:bg-muted/80 interactive" asChild>
+          <Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-full" asChild>
             <Link to="/notifications">
-              <Bell className="w-[18px] h-[18px]" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full ring-2 ring-card animate-pulse" />
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
             </Link>
           </Button>
 
           {user ? (
             <Link to="/profile" className="ml-1">
-              <Avatar className="w-8 h-8 border-2 border-primary/30 hover:border-primary/60 transition-colors ring-2 ring-transparent hover:ring-primary/10">
+              <Avatar className="w-8 h-8">
                 <AvatarImage src={profile?.avatar_url || undefined} />
-                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
                   {profile?.full_name?.charAt(0) || "U"}
                 </AvatarFallback>
               </Avatar>
             </Link>
           ) : (
-            <Button variant="default" size="sm" className="h-8 bg-primary text-primary-foreground rounded-full px-5 ml-1 shadow-glow/30 interactive" asChild>
-              <Link to="/auth">Login</Link>
+            <Button size="sm" className="h-9 bg-primary text-primary-foreground rounded-full px-4 ml-1 font-medium" asChild>
+              <Link to="/auth">
+                <span className="flex items-center gap-1.5">
+                  <Avatar className="w-5 h-5 border border-primary-foreground/30">
+                    <AvatarFallback className="bg-primary-foreground/20 text-primary-foreground text-[8px]">
+                      ?
+                    </AvatarFallback>
+                  </Avatar>
+                  Sign in
+                </span>
+              </Link>
             </Button>
           )}
         </div>

@@ -5,14 +5,13 @@ import { NewsFeed } from "@/components/news/NewsFeed";
 import { CategoryTabs, HOME_TABS } from "@/components/news/CategoryTabs";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBadge } from "@/components/ui/LiveBadge";
-import { Flame, TrendingUp, MapPin, ChevronDown, Zap, Play, Image, FileText, Heart, Eye, Tv } from "lucide-react";
+import { MapPin, ChevronDown, Zap, Play, Image, FileText, Heart, Eye, Tv } from "lucide-react";
 import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
 
@@ -65,7 +64,6 @@ export default function HomePage() {
     loadDistricts();
   }, [selectedState]);
 
-  // Fetch latest channel posts for home feed
   useEffect(() => {
     const fetchChannelPosts = async () => {
       const { data } = await supabase
@@ -74,7 +72,7 @@ export default function HomePage() {
           channel:profiles!channel_posts_channel_id_fkey(full_name, username, avatar_url)`)
         .eq("status", "approved" as any)
         .order("created_at", { ascending: false })
-        .limit(5);
+        .limit(6);
       if (data) {
         setChannelPosts((data || []).map(item => ({
           ...item,
@@ -88,50 +86,45 @@ export default function HomePage() {
   const categoryFilter = activeTab === "for_you" || activeTab === "new" ? undefined : activeTab;
   const displayLocation = selectedDistrict || selectedState || "All India";
 
-  const postTypeIcon = (type: string) => {
-    if (type === "video") return <Play className="w-3 h-3" />;
-    if (type === "image") return <Image className="w-3 h-3" />;
-    return <FileText className="w-3 h-3" />;
+  const formatCount = (count: number) => {
+    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+    return count.toString();
   };
 
   return (
     <AppLayout>
       {/* Breaking News Ticker */}
-      <div className="breaking-banner overflow-hidden relative">
-        <div className="flex items-center py-2.5 px-4 gap-3">
+      <div className="bg-primary overflow-hidden relative">
+        <div className="flex items-center py-2 px-4 gap-3">
           <LiveBadge variant="breaking" className="shrink-0 z-10" />
           <div className="overflow-hidden flex-1 relative">
             <div className="ticker-scroll flex gap-20 whitespace-nowrap">
-              <span className="text-[11px] tracking-[0.15em] font-semibold uppercase flex items-center gap-1.5">
+              <span className="text-xs text-white font-medium flex items-center gap-1.5">
                 <Zap className="w-3 h-3" /> BREAKING: Latest updates from across India
               </span>
-              <span className="text-[11px] tracking-[0.15em] font-semibold uppercase">
+              <span className="text-xs text-white font-medium">
                 📰 Stay informed with MSS Newz — Your trusted news source
               </span>
-              <span className="text-[11px] tracking-[0.15em] font-semibold uppercase">
+              <span className="text-xs text-white font-medium">
                 🔴 Real-time coverage • Download the app now
               </span>
             </div>
           </div>
         </div>
-        <div className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-[hsl(var(--primary))] to-transparent z-[5] pointer-events-none" />
-        <div className="absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-[hsl(var(--primary))] to-transparent z-[5] pointer-events-none" />
       </div>
 
       {/* Location Selector */}
       <Sheet open={locationOpen} onOpenChange={setLocationOpen}>
         <SheetTrigger asChild>
-          <button className="flex items-center gap-2 px-4 py-2.5 bg-card border-b border-border w-full text-left hover:bg-muted/50 transition-colors group">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/15 transition-colors">
-              <MapPin className="w-3.5 h-3.5 text-primary" />
-            </div>
-            <span className="text-[13px] text-foreground font-medium flex-1">{displayLocation}</span>
-            <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+          <button className="flex items-center gap-2 px-4 py-2.5 bg-card border-b border-border w-full text-left hover:bg-secondary transition-colors">
+            <MapPin className="w-4 h-4 text-muted-foreground" />
+            <span className="text-sm text-foreground font-medium flex-1">{displayLocation}</span>
+            <ChevronDown className="w-4 h-4 text-muted-foreground" />
           </button>
         </SheetTrigger>
-        <SheetContent side="bottom" className="rounded-t-3xl">
+        <SheetContent side="bottom" className="rounded-t-2xl">
           <SheetHeader>
-            <SheetTitle className="font-headline text-2xl">📍 Change Location</SheetTitle>
+            <SheetTitle className="font-bold text-lg">📍 Change Location</SheetTitle>
           </SheetHeader>
           <div className="space-y-4 py-4">
             <div>
@@ -158,10 +151,10 @@ export default function HomePage() {
               </Select>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button variant="outline" className="flex-1 h-11 rounded-xl" onClick={() => { setSelectedState(""); setSelectedDistrict(""); setLocationOpen(false); }}>
+              <Button variant="outline" className="flex-1 h-11 rounded-lg" onClick={() => { setSelectedState(""); setSelectedDistrict(""); setLocationOpen(false); }}>
                 Reset
               </Button>
-              <Button className="flex-1 h-11 rounded-xl shadow-glow/20" onClick={() => setLocationOpen(false)}>
+              <Button className="flex-1 h-11 rounded-lg" onClick={() => setLocationOpen(false)}>
                 Apply
               </Button>
             </div>
@@ -169,8 +162,8 @@ export default function HomePage() {
         </SheetContent>
       </Sheet>
 
-      {/* Category Tabs */}
-      <div className="sticky top-[52px] z-30 bg-card/95 backdrop-blur-xl border-b border-border/60">
+      {/* YouTube-style Category Chips */}
+      <div className="sticky top-[52px] z-30 bg-card border-b border-border">
         <CategoryTabs
           tabs={HOME_TABS}
           activeTab={activeTab}
@@ -178,64 +171,51 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Section Header for desktop */}
-      <div className="hidden md:flex items-center gap-2.5 px-6 pt-5 pb-2">
-        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-          {activeTab === "for_you" ? <Flame className="w-4 h-4 text-primary" /> : <TrendingUp className="w-4 h-4 text-primary" />}
-        </div>
-        <h2 className="font-headline text-xl text-foreground">
-          {activeTab === "for_you" ? "Trending For You" : activeTab === "new" ? "Latest News" : HOME_TABS.find(t => t.value === activeTab)?.label || "News"}
-        </h2>
-      </div>
-
-      {/* Channel Posts Section (shown in for_you tab) */}
+      {/* Channel Posts Shelf */}
       {activeTab === "for_you" && channelPosts.length > 0 && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 pb-2 border-b border-border">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <Tv className="w-4 h-4 text-primary" />
-              <h3 className="font-headline text-base text-foreground">From Channels</h3>
+              <Tv className="w-4 h-4 text-muted-foreground" />
+              <h3 className="text-sm font-bold text-foreground">From Channels</h3>
             </div>
-            <button onClick={() => navigate("/channels")} className="text-xs text-primary font-medium">See All →</button>
+            <button onClick={() => navigate("/channels")} className="text-xs text-accent font-medium hover:underline">View all</button>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
             {channelPosts.map(post => (
-              <Card key={post.id} className="min-w-[240px] max-w-[240px] shrink-0 overflow-hidden cursor-pointer" onClick={() => navigate(`/channel/${post.channel.username}`)}>
-                {post.post_type === "video" && post.video_url && (
-                  <div className="aspect-video bg-black relative">
+              <div key={post.id} className="min-w-[220px] max-w-[220px] shrink-0 cursor-pointer group" onClick={() => navigate(`/channel/${post.channel.username}`)}>
+                {/* Thumbnail */}
+                <div className="aspect-video bg-muted rounded-xl overflow-hidden relative">
+                  {post.post_type === "video" && post.video_url ? (
                     <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-8 h-8 rounded-full bg-primary/90 flex items-center justify-center">
-                        <Play className="w-3.5 h-3.5 text-primary-foreground ml-0.5" />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {post.post_type === "image" && post.image_urls?.[0] && (
-                  <div className="aspect-video bg-muted">
+                  ) : post.post_type === "image" && post.image_urls?.[0] ? (
                     <img src={post.image_urls[0]} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-secondary">
+                      <FileText className="w-6 h-6 text-muted-foreground" />
+                    </div>
+                  )}
+                  {post.post_type === "video" && (
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
+                      <Play className="w-8 h-8 text-white drop-shadow-lg" fill="white" />
+                    </div>
+                  )}
+                  <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
+                    {formatCount(post.views)} views
                   </div>
-                )}
-                {post.post_type === "text" && (
-                  <div className="aspect-video bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center p-4">
-                    <p className="text-xs text-center line-clamp-4">{post.content}</p>
+                </div>
+                {/* Info */}
+                <div className="flex gap-2 mt-2">
+                  <Avatar className="w-7 h-7 shrink-0">
+                    <AvatarImage src={post.channel.avatar_url || ""} />
+                    <AvatarFallback className="text-[9px] bg-primary text-primary-foreground font-bold">{post.channel.full_name[0]}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium line-clamp-2 leading-snug">{post.title}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{post.channel.full_name}</p>
                   </div>
-                )}
-                <CardContent className="p-3">
-                  <p className="text-xs font-medium line-clamp-2 mb-1.5">{post.title}</p>
-                  <div className="flex items-center gap-2">
-                    <Avatar className="w-5 h-5">
-                      <AvatarImage src={post.channel.avatar_url || ""} />
-                      <AvatarFallback className="text-[8px] bg-primary/10">{post.channel.full_name[0]}</AvatarFallback>
-                    </Avatar>
-                    <span className="text-[10px] text-muted-foreground truncate">{post.channel.full_name}</span>
-                  </div>
-                  <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground">
-                    <span className="flex items-center gap-0.5"><Eye className="w-2.5 h-2.5" /> {post.views}</span>
-                    <span className="flex items-center gap-0.5"><Heart className="w-2.5 h-2.5" /> {post.likes}</span>
-                  </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ))}
           </div>
         </div>
