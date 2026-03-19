@@ -2,102 +2,111 @@
 @tailwind components;
 @tailwind utilities;
 
-/* MSS Newz Design System — Premium News App */
+/* MSS Newz — YouTube-Inspired Design System */
 
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 
 @layer base {
   :root {
-    --background: 0 0% 99%;
-    --foreground: 220 20% 10%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 6%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 20% 10%;
+    --card-foreground: 0 0% 6%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
+    --popover-foreground: 0 0% 6%;
 
-    --primary: 0 80% 48%;
+    --primary: 0 100% 50%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 220 20% 10%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 6%;
 
-    --muted: 220 14% 95%;
-    --muted-foreground: 220 10% 46%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 38%;
 
-    --accent: 217 91% 55%;
+    --accent: 210 100% 40%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 0 80% 48%;
+    --border: 0 0% 91%;
+    --input: 0 0% 91%;
+    --ring: 0 100% 50%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    /* News brand colors */
-    --news-red: 0 80% 48%;
-    --news-blue: 217 91% 55%;
+    /* YouTube palette */
+    --yt-red: 0 100% 50%;
+    --yt-blue: 210 100% 40%;
+    --yt-dark: 0 0% 6%;
+    --yt-grey: 0 0% 38%;
+    --yt-light-grey: 0 0% 80%;
+    --yt-chip: 0 0% 96%;
+    --yt-chip-active: 0 0% 6%;
+    --yt-hover: 0 0% 94%;
+
+    /* Legacy tokens for compatibility */
+    --news-red: 0 100% 50%;
+    --news-blue: 210 100% 40%;
     --news-purple: 265 70% 55%;
     --news-orange: 25 95% 53%;
     --news-gold: 43 96% 50%;
     --news-green: 152 69% 42%;
 
-    /* Gradients */
-    --gradient-breaking: linear-gradient(135deg, hsl(0 80% 48%) 0%, hsl(25 95% 53%) 100%);
-    --gradient-live: linear-gradient(90deg, hsl(0 80% 48%) 0%, hsl(350 80% 42%) 100%);
-    --gradient-news: linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(265 70% 55%) 100%);
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5% 26%;
-    --sidebar-primary: 240 6% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 5% 96%;
-    --sidebar-accent-foreground: 240 6% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 6%;
+    --sidebar-primary: 0 100% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 96%;
+    --sidebar-accent-foreground: 0 0% 6%;
+    --sidebar-border: 0 0% 91%;
+    --sidebar-ring: 0 100% 50%;
   }
 
   .dark {
-    --background: 224 30% 5%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 6%;
+    --foreground: 0 0% 93%;
 
-    --card: 224 25% 8%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 11%;
+    --card-foreground: 0 0% 93%;
 
-    --popover: 224 25% 8%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 11%;
+    --popover-foreground: 0 0% 93%;
 
-    --primary: 0 80% 50%;
+    --primary: 0 100% 50%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 20% 14%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 0 0% 18%;
+    --secondary-foreground: 0 0% 93%;
 
-    --muted: 220 20% 12%;
-    --muted-foreground: 220 15% 60%;
+    --muted: 0 0% 18%;
+    --muted-foreground: 0 0% 56%;
 
-    --accent: 217 91% 58%;
+    --accent: 210 100% 46%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 62% 30%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 93%;
 
-    --border: 220 20% 14%;
-    --input: 220 20% 14%;
-    --ring: 0 80% 50%;
+    --border: 0 0% 20%;
+    --input: 0 0% 20%;
+    --ring: 0 100% 50%;
 
-    --sidebar-background: 224 25% 8%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 0 80% 50%;
+    --yt-chip: 0 0% 20%;
+    --yt-chip-active: 0 0% 93%;
+    --yt-hover: 0 0% 16%;
+
+    --sidebar-background: 0 0% 11%;
+    --sidebar-foreground: 0 0% 93%;
+    --sidebar-primary: 0 100% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 20% 14%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 220 20% 14%;
-    --sidebar-ring: 0 80% 50%;
+    --sidebar-accent: 0 0% 18%;
+    --sidebar-accent-foreground: 0 0% 93%;
+    --sidebar-border: 0 0% 20%;
+    --sidebar-ring: 0 100% 50%;
   }
 }
 
@@ -113,23 +122,23 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+    font-family: 'Roboto', 'Noto Sans Devanagari', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .headline {
-    font-family: 'Bebas Neue', 'Impact', sans-serif;
-    letter-spacing: 0.04em;
+    font-family: 'Roboto', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   p, span {
     text-rendering: optimizeLegibility;
   }
 
-  /* Smooth focus ring */
   *:focus-visible {
-    @apply outline-none ring-2 ring-ring/50 ring-offset-2 ring-offset-background;
+    @apply outline-none ring-2 ring-ring/30 ring-offset-1 ring-offset-background;
     transition: box-shadow 0.15s ease;
   }
 }
@@ -152,62 +161,56 @@
     animation: pulse-live 2s ease-in-out infinite;
   }
   @keyframes pulse-live {
-    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 hsl(0 80% 50% / 0.6); }
-    50% { opacity: 0.85; box-shadow: 0 0 0 10px hsl(0 80% 50% / 0); }
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 hsl(0 100% 50% / 0.6); }
+    50% { opacity: 0.85; box-shadow: 0 0 0 8px hsl(0 100% 50% / 0); }
   }
 
-  /* Glass morphism */
-  .glass {
-    @apply bg-card/80 backdrop-blur-2xl;
-    border: 1px solid hsl(var(--border) / 0.4);
-    box-shadow: 0 4px 30px hsl(0 0% 0% / 0.04);
-  }
-
-  /* News card style */
+  /* YouTube-style card */
   .news-card {
-    @apply relative overflow-hidden transition-all duration-300 ease-out;
+    @apply relative overflow-hidden transition-all duration-200 ease-out;
   }
   .news-card:hover {
-    @apply shadow-elevated;
-    transform: translateY(-1px);
+    transform: none;
   }
 
   /* Breaking news banner */
   .breaking-banner {
-    background: var(--gradient-breaking);
-    @apply text-white font-bold uppercase tracking-wider;
+    background: hsl(var(--primary));
+    @apply text-white font-medium;
   }
 
-  /* Video overlay frame */
+  /* Video overlay */
   .video-frame {
     @apply relative;
   }
   .video-frame::before {
     content: '';
     @apply absolute inset-0 pointer-events-none z-10;
-    background: linear-gradient(0deg, hsl(0 0% 0% / 0.7) 0%, hsl(0 0% 0% / 0.25) 30%, transparent 50%, transparent 80%, hsl(0 0% 0% / 0.15) 100%);
+    background: linear-gradient(0deg, hsl(0 0% 0% / 0.6) 0%, transparent 40%);
   }
 
-  /* Bottom navigation */
+  /* Bottom navigation — YouTube style */
   .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 z-50 border-t border-border/60;
-    box-shadow: 0 -4px 24px hsl(0 0% 0% / 0.06);
+    @apply fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card;
   }
 
-  /* Category badges */
-  .badge-crime { background-color: rgb(239 68 68 / 0.12); color: rgb(239 68 68); border-color: rgb(239 68 68 / 0.15); }
-  .badge-sports { background-color: rgb(34 197 94 / 0.12); color: rgb(34 197 94); border-color: rgb(34 197 94 / 0.15); }
-  .badge-national { background-color: rgb(59 130 246 / 0.12); color: rgb(59 130 246); border-color: rgb(59 130 246 / 0.15); }
-  .badge-international { background-color: rgb(168 85 247 / 0.12); color: rgb(168 85 247); border-color: rgb(168 85 247 / 0.15); }
-  .badge-entertainment { background-color: rgb(236 72 153 / 0.12); color: rgb(236 72 153); border-color: rgb(236 72 153 / 0.15); }
-  .badge-politics { background-color: rgb(249 115 22 / 0.12); color: rgb(249 115 22); border-color: rgb(249 115 22 / 0.15); }
-  .badge-technology { background-color: rgb(6 182 212 / 0.12); color: rgb(6 182 212); border-color: rgb(6 182 212 / 0.15); }
-  .badge-business { background-color: rgb(234 179 8 / 0.12); color: rgb(234 179 8); border-color: rgb(234 179 8 / 0.15); }
+  /* YouTube category chips */
+  .yt-chip {
+    @apply px-3 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors;
+    background: hsl(var(--yt-chip));
+    color: hsl(var(--foreground));
+  }
+  .yt-chip:hover {
+    background: hsl(var(--yt-hover));
+  }
+  .yt-chip-active {
+    background: hsl(var(--yt-chip-active)) !important;
+    color: hsl(var(--background)) !important;
+  }
 
-  /* Gradient text */
+  /* Gradient text - legacy support */
   .gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-breaking);
+    @apply text-primary font-bold;
   }
 
   /* Skeleton loading */
@@ -215,41 +218,58 @@
     @apply bg-muted animate-pulse rounded;
   }
 
-  /* Active category tab */
-  .category-tab-active {
-    @apply text-primary border-b-2 border-primary font-semibold;
-  }
-
   /* WhatsApp share button */
   .whatsapp-btn {
     background-color: hsl(var(--news-green));
-    @apply text-white rounded-full px-4 py-1.5 text-sm font-medium flex items-center gap-1.5 shadow-sm;
+    @apply text-white rounded-full px-4 py-1.5 text-sm font-medium flex items-center gap-1.5;
     transition: all 0.2s ease;
   }
   .whatsapp-btn:hover {
     filter: brightness(1.1);
-    transform: scale(1.02);
   }
 
-  /* Custom scrollbar */
+  /* YouTube-style scrollbar */
   ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-muted-foreground/15 rounded-full;
+    @apply bg-muted-foreground/20 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/30;
   }
 
-  /* Smooth page transitions */
+  /* Page enter animation */
   .page-enter {
-    animation: pageIn 0.35s ease-out;
+    animation: pageIn 0.2s ease-out;
   }
   @keyframes pageIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Glass - simplified for YouTube style */
+  .glass {
+    @apply bg-card border-b border-border;
+  }
+
+  /* Category badge styles */
+  .badge-crime { background-color: rgb(239 68 68 / 0.1); color: rgb(239 68 68); }
+  .badge-sports { background-color: rgb(34 197 94 / 0.1); color: rgb(34 197 94); }
+  .badge-national { background-color: rgb(59 130 246 / 0.1); color: rgb(59 130 246); }
+  .badge-international { background-color: rgb(168 85 247 / 0.1); color: rgb(168 85 247); }
+  .badge-entertainment { background-color: rgb(236 72 153 / 0.1); color: rgb(236 72 153); }
+  .badge-politics { background-color: rgb(249 115 22 / 0.1); color: rgb(249 115 22); }
+  .badge-technology { background-color: rgb(6 182 212 / 0.1); color: rgb(6 182 212); }
+  .badge-business { background-color: rgb(234 179 8 / 0.1); color: rgb(234 179 8); }
+
+  /* Active category tab - YouTube underline */
+  .category-tab-active {
+    @apply text-foreground border-b-2 border-foreground font-medium;
   }
 }
 
@@ -276,11 +296,10 @@
     overflow: hidden;
   }
 
-  /* Smooth interactive states */
   .interactive {
     @apply transition-all duration-200 ease-out;
   }
   .interactive:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 }
