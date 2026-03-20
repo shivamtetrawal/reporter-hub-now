@@ -1,6 +1,5 @@
 import { Home, Search, PlusCircle, Bell, User, Shield, Tv } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -36,8 +35,8 @@ export function BottomNav() {
   const allItems = [...visibleItems, ...adminItems];
 
   return (
-    <nav className="bottom-nav safe-bottom backdrop-blur-2xl bg-card/90">
-      <div className="flex items-center justify-around px-1 py-1 max-w-lg mx-auto">
+    <nav className="bottom-nav safe-bottom bg-card">
+      <div className="flex items-center justify-around px-1 py-1.5 max-w-lg mx-auto">
         {allItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
@@ -47,27 +46,15 @@ export function BottomNav() {
               key={item.path}
               to={item.path}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-2xl transition-all duration-200 min-w-[48px] interactive",
+                "flex flex-col items-center gap-0.5 px-3 py-1 min-w-[48px] transition-colors",
                 isActive
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="nav-indicator"
-                  className="absolute -top-1 w-8 h-[3px] rounded-full bg-primary shadow-glow"
-                  transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
-                />
-              )}
-              <motion.div
-                animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
-                transition={{ type: "spring", bounce: 0.3, duration: 0.4 }}
-              >
-                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 1.8} />
-              </motion.div>
+              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 1.8} />
               <span className={cn(
-                "text-[9px] leading-tight transition-all",
+                "text-[10px] leading-tight",
                 isActive ? "font-bold" : "font-medium"
               )}>
                 {item.label}
