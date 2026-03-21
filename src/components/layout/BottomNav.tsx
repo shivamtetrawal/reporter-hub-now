@@ -1,49 +1,60 @@
-import { Home, Search, PlusCircle, Bell, User, Shield, Tv } from "lucide-react";
+import { Home, Search, PlusCircle, User, Tv } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
-
-const navItems = [
-  { icon: Home, label: "होम", labelEn: "Home", path: "/" },
-  { icon: Search, label: "डिस्कवर", labelEn: "Explore", path: "/explore" },
-  { icon: Tv, label: "चैनल", labelEn: "Channels", path: "/channels" },
-  { icon: PlusCircle, label: "बनाएं", labelEn: "Create", path: "/upload", roles: ["reporter", "bureau", "state_bureau", "admin"] },
-  { icon: PlusCircle, label: "पोस्ट", labelEn: "Post", path: "/channel-upload", roles: ["channel"] },
-  { icon: Bell, label: "नोटिफिकेशन", labelEn: "Alerts", path: "/notifications" },
-  { icon: User, label: "प्रोफ़ाइल", labelEn: "Profile", path: "/profile" },
-];
 
 export function BottomNav() {
   const location = useLocation();
   const { profile } = useAuth();
 
-  const visibleItems = navItems.filter(item => {
-    if (!item.roles) return true;
-    if (!profile) return false;
-    return item.roles.includes(profile.role);
-  });
+  // Determine upload path based on role
+  const getUploadPath = () => {
+    if (!profile) return null;
+    if (profile.role === "channel") return "/channel-upload";
+    if (["reporter", "bureau", "state_bureau", "admin"].includes(profile.role)) return "/upload";
+    return null;
+  };
 
-  const adminItems = [];
-  if (profile?.role === "admin") {
-    adminItems.push({ icon: Shield, label: "एडमिन", labelEn: "Admin", path: "/admin" });
-  } else if (profile?.role === "state_bureau") {
-    adminItems.push({ icon: Shield, label: "राज्य ब्यूरो", labelEn: "State Bureau", path: "/state-bureau" });
-  } else if (profile?.role === "bureau") {
-    adminItems.push({ icon: Shield, label: "ब्यूरो", labelEn: "Bureau", path: "/bureau" });
-  }
+  const uploadPath = getUploadPath();
 
-  const allItems = [...visibleItems, ...adminItems];
+  // Always show exactly 5 tabs - YouTube style
+  const items = [
+    { icon: Home, label: "होम", path: "/" },
+    { icon: Search, label: "डिस्कवर", path: "/explore" },
+    ...(uploadPath
+      ? [{ icon: PlusCircle, label: "बनाएं", path: uploadPath }]
+      : [{ icon: Tv, label: "चैनल", path: "/channels" }]),
+    { icon: Tv, label: uploadPath ? "चैनल" : "चैनल", path: uploadPath ? "/channels" : "/channels" },
+    { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
+  ];
+
+  // Deduplicate - if upload path exists we have both create + channels; otherwise channels appears once
+  const finalItems = uploadPath
+    ? [
+        { icon: Home, label: "होम", path: "/" },
+        { icon: Search, label: "डिस्कवर", path: "/explore" },
+        { icon: PlusCircle, label: "बनाएं", path: uploadPath },
+        { icon: Tv, label: "चैनल", path: "/channels" },
+        { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
+      ]
+    : [
+        { icon: Home, label: "होम", path: "/" },
+        { icon: Search, label: "डिस्कवर", path: "/explore" },
+        { icon: Tv, label: "चैनल", path: "/channels" },
+        { icon: PlusCircle, label: "बनाएं", path: "/auth?mode=register" },
+        { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
+      ];
 
   return (
     <nav className="bottom-nav safe-bottom bg-card">
       <div className="flex items-center justify-around px-1 py-1.5 max-w-lg mx-auto">
-        {allItems.map((item) => {
+        {finalItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
 
           return (
             <NavLink
-              key={item.path}
+              key={item.path + item.label}
               to={item.path}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-3 py-1 min-w-[48px] transition-colors",

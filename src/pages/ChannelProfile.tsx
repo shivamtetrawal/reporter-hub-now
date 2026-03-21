@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Play, Image, FileText, Heart, Eye, Share2, Loader2, Grid3X3, List, Bell } from "lucide-react";
+import { Users, Play, Image, FileText, Heart, Eye, Share2, Loader2, Grid3X3, List, Bell, Camera, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -23,13 +23,13 @@ function VideoThumbnail({ src, className }: { src: string; className?: string })
   const [playing, setPlaying] = useState(false);
   return (
     <div className={cn("relative overflow-hidden bg-black", className)}
-      onMouseEnter={() => { videoRef.current?.play(); setPlaying(true); }}
-      onMouseLeave={() => { videoRef.current?.pause(); if (videoRef.current) videoRef.current.currentTime = 0; setPlaying(false); }}>
+      onMouseEnter={() => { videoRef.current?.play().catch(() => {}); setPlaying(true); }}
+      onMouseLeave={() => { if (videoRef.current) { videoRef.current.pause(); videoRef.current.currentTime = 0; } setPlaying(false); }}>
       <video ref={videoRef} src={src} className="w-full h-full object-cover" preload="metadata" muted loop playsInline />
       {!playing && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-          <div className="w-10 h-10 rounded-full bg-[hsl(var(--yt-red))]/90 flex items-center justify-center">
-            <Play className="w-4 h-4 text-white ml-0.5" fill="white" />
+          <div className="w-10 h-10 rounded-full bg-primary/90 flex items-center justify-center">
+            <Play className="w-4 h-4 text-primary-foreground ml-0.5" fill="currentColor" />
           </div>
         </div>
       )}
@@ -40,7 +40,7 @@ function VideoThumbnail({ src, className }: { src: string; className?: string })
 export default function ChannelProfilePage() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const [channel, setChannel] = useState<any>(null);
   const [posts, setPosts] = useState<ChannelPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +49,10 @@ export default function ChannelProfilePage() {
   const [likedPosts, setLikedPosts] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const viewedPosts = useRef<Set<string>>(new Set());
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const isOwner = user?.id === channel?.id;
 
   useEffect(() => {
     if (!username) return;
@@ -110,6 +114,23 @@ export default function ChannelProfilePage() {
     else { navigator.clipboard.writeText(url); toast.success("Link copied!"); }
   };
 
+  const handleAvatarUpload = async (file: File) => {
+    if (!user || !channel) return;
+    setAvatarUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${user.id}/avatar.${ext}`;
+      const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      await supabase.from("profiles").update({ avatar_url: publicUrl + '?t=' + Date.now() }).eq("id", user.id);
+      setChannel((prev: any) => ({ ...prev, avatar_url: publicUrl + '?t=' + Date.now() }));
+      toast.success("Channel logo updated!");
+      refreshProfile();
+    } catch (err: any) { toast.error(err.message || "Upload failed"); }
+    finally { setAvatarUploading(false); }
+  };
+
   const formatCount = (count: number) => { if (count >= 100000) return `${(count / 100000).toFixed(1)} lakh`; if (count >= 1000) return `${(count / 1000).toFixed(1)}K`; return count.toString(); };
 
   if (loading) return <AppLayout headerTitle="Channel"><div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></AppLayout>;
@@ -120,29 +141,36 @@ export default function ChannelProfilePage() {
   return (
     <AppLayout headerTitle={channel.full_name}>
       {/* YouTube-style Banner */}
-      <div className="h-32 md:h-44 bg-gradient-to-r from-muted via-muted/50 to-muted relative" />
+      <div className="h-28 sm:h-32 md:h-44 bg-gradient-to-r from-muted via-muted/50 to-muted relative" />
 
       {/* Channel Info */}
-      <div className="max-w-5xl mx-auto px-4 pb-4">
-        <div className="flex flex-col md:flex-row md:items-center gap-4 -mt-8 md:-mt-10">
-          <Avatar className="w-20 h-20 md:w-28 md:h-28 border-4 border-background shadow-xl ring-2 ring-background">
-            <AvatarImage src={channel.avatar_url || ""} />
-            <AvatarFallback className="bg-muted text-3xl font-bold">{channel.full_name[0]}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0 pt-2">
-            <h1 className="text-xl md:text-2xl font-bold truncate">{channel.full_name}</h1>
-            <p className="text-sm text-muted-foreground">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 -mt-8 sm:-mt-10">
+          <div className="relative group">
+            <Avatar className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 border-4 border-background shadow-xl ring-2 ring-background">
+              <AvatarImage src={channel.avatar_url || ""} />
+              <AvatarFallback className="bg-muted text-2xl sm:text-3xl font-bold">{channel.full_name[0]}</AvatarFallback>
+            </Avatar>
+            {isOwner && (
+              <>
+                <button onClick={() => avatarInputRef.current?.click()} disabled={avatarUploading}
+                  className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
+                  <Camera className="w-6 h-6 text-white" />
+                </button>
+                <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleAvatarUpload(e.target.files[0]); }} />
+              </>
+            )}
+          </div>
+          <div className="flex-1 min-w-0 pt-1 sm:pt-2">
+            <h1 className="text-lg sm:text-xl md:text-2xl font-bold truncate">{channel.full_name}</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">
               @{channel.username} • {formatCount(subscriberCount)} subscribers • {posts.length} videos
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button size="icon" variant="secondary" className="rounded-full" onClick={shareChannel}><Share2 className="w-4 h-4" /></Button>
             {user?.id !== channel.id && (
-              <Button
-                variant={isSubscribed ? "secondary" : "default"}
-                onClick={toggleSubscribe}
-                className={cn("rounded-full px-6", !isSubscribed && "bg-foreground text-background hover:bg-foreground/90")}
-              >
+              <Button variant={isSubscribed ? "secondary" : "default"} onClick={toggleSubscribe} className={cn("rounded-full px-5 sm:px-6", !isSubscribed && "bg-foreground text-background hover:bg-foreground/90")}>
                 {isSubscribed ? <><Bell className="w-4 h-4 mr-1.5" />Subscribed</> : "Subscribe"}
               </Button>
             )}
@@ -153,11 +181,11 @@ export default function ChannelProfilePage() {
       <Separator />
 
       {/* Posts */}
-      <div className="max-w-5xl mx-auto p-4">
+      <div className="max-w-5xl mx-auto p-3 sm:p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-4">
-            <h2 className="font-bold">Videos</h2>
-            <span className="text-sm text-muted-foreground">{formatCount(totalViews)} total views</span>
+            <h2 className="font-bold text-sm sm:text-base">Videos</h2>
+            <span className="text-xs sm:text-sm text-muted-foreground">{formatCount(totalViews)} total views</span>
           </div>
           <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
             <Button variant="ghost" size="icon" className={cn("h-8 w-8 rounded-md", viewMode === "grid" && "bg-background shadow-sm")} onClick={() => setViewMode("grid")}><Grid3X3 className="w-4 h-4" /></Button>
@@ -168,7 +196,7 @@ export default function ChannelProfilePage() {
         {posts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20"><Play className="w-16 h-16 text-muted-foreground mb-3" /><p className="text-muted-foreground">No posts yet</p></div>
         ) : viewMode === "grid" ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
             {posts.map((post, i) => (
               <motion.div key={post.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.02 }} onViewportEnter={() => handlePostView(post.id)}>
                 <div className="group cursor-pointer" onClick={() => navigate(`/channel-post/${post.id}`)}>
@@ -184,8 +212,8 @@ export default function ChannelProfilePage() {
                   <div className="pt-2">
                     <h3 className="text-xs font-medium line-clamp-2 leading-4">{post.title}</h3>
                     <div className="flex items-center justify-between mt-1.5 text-[10px] text-muted-foreground">
-                      <span>{formatCount(post.views)} views • {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}</span>
-                      <button onClick={e => { e.stopPropagation(); toggleLike(post.id); }} className={cn("flex items-center gap-0.5", likedPosts.has(post.id) ? "text-[hsl(var(--yt-red))]" : "")}>
+                      <span>{formatCount(post.views)} views</span>
+                      <button onClick={e => { e.stopPropagation(); toggleLike(post.id); }} className={cn("flex items-center gap-0.5", likedPosts.has(post.id) ? "text-primary" : "")}>
                         <Heart className={cn("w-3 h-3", likedPosts.has(post.id) && "fill-current")} /> {post.likes}
                       </button>
                     </div>
@@ -199,7 +227,7 @@ export default function ChannelProfilePage() {
             {posts.map((post, i) => (
               <motion.div key={post.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.02 }} onViewportEnter={() => handlePostView(post.id)}>
                 <div className="flex gap-3 group cursor-pointer rounded-xl hover:bg-muted/30 p-2 transition-colors" onClick={() => navigate(`/channel-post/${post.id}`)}>
-                  <div className="w-40 md:w-60 shrink-0 rounded-xl overflow-hidden">
+                  <div className="w-32 sm:w-40 md:w-60 shrink-0 rounded-xl overflow-hidden">
                     {post.post_type === "video" && post.video_url ? (
                       <VideoThumbnail src={post.video_url} className="aspect-video" />
                     ) : post.post_type === "image" && post.image_urls?.[0] ? (
@@ -214,7 +242,7 @@ export default function ChannelProfilePage() {
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span>{formatCount(post.views)} views</span>
                       <span>{formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}</span>
-                      <button onClick={e => { e.stopPropagation(); toggleLike(post.id); }} className={cn("flex items-center gap-0.5", likedPosts.has(post.id) ? "text-[hsl(var(--yt-red))]" : "")}>
+                      <button onClick={e => { e.stopPropagation(); toggleLike(post.id); }} className={cn("flex items-center gap-0.5", likedPosts.has(post.id) ? "text-primary" : "")}>
                         <Heart className={cn("w-3 h-3", likedPosts.has(post.id) && "fill-current")} /> {post.likes}
                       </button>
                     </div>
