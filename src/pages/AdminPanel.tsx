@@ -636,7 +636,7 @@ export default function AdminPanel() {
   ];
 
   return (
-    <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden">
+    <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden text-sm">
       {/* ===== YouTube Studio Sidebar ===== */}
       <AnimatePresence>
         {sidebarOpen && (
