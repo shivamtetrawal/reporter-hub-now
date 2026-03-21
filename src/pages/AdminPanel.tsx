@@ -641,9 +641,9 @@ export default function AdminPanel() {
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
-            initial={{ width: 0, opacity: 0 }} animate={{ width: 240, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
+            initial={{ width: 0, opacity: 0 }} animate={{ width: 220, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden"
+            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden hidden md:flex"
           >
             {/* Studio Logo */}
             <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
