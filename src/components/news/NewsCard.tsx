@@ -45,26 +45,10 @@ interface NewsCardProps {
 }
 
 export function NewsCard({
-  id,
-  videoUrl,
-  thumbnailUrl,
-  caption,
-  category,
-  city,
-  state,
-  likes,
-  views,
-  createdAt,
-  reporter,
-  isLiked = false,
-  isLive = false,
-  isFeatured = false,
-  onLike,
-  onComment,
-  onShare,
-  onReporterClick,
-  variant = "feed",
-  commentCount = 0,
+  id, videoUrl, thumbnailUrl, caption, category, city, state, likes, views, createdAt,
+  reporter, isLiked = false, isLive = false, isFeatured = false,
+  onLike, onComment, onShare, onReporterClick,
+  variant = "feed", commentCount = 0,
 }: NewsCardProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -77,13 +61,7 @@ export function NewsCard({
 
   useEffect(() => {
     if (!user || !reporter.id || user.id === reporter.id) return;
-    supabase
-      .from("follows")
-      .select("id")
-      .eq("follower_id", user.id)
-      .eq("following_id", reporter.id)
-      .maybeSingle()
-      .then(({ data }) => setIsFollowing(!!data));
+    supabase.from("follows").select("id").eq("follower_id", user.id).eq("following_id", reporter.id).maybeSingle().then(({ data }) => setIsFollowing(!!data));
   }, [user, reporter.id]);
 
   const handleFollow = async (e: React.MouseEvent) => {
@@ -98,18 +76,10 @@ export function NewsCard({
       } else {
         await supabase.from("follows").insert({ follower_id: user.id, following_id: reporter.id });
         setIsFollowing(true);
-        await supabase.from("notifications").insert({
-          user_id: reporter.id,
-          title: "New Follower",
-          message: `Someone started following you`,
-          type: "follow",
-        });
+        await supabase.from("notifications").insert({ user_id: reporter.id, title: "New Follower", message: `Someone started following you`, type: "follow" });
       }
-    } catch (error) {
-      console.error("Follow error:", error);
-    } finally {
-      setFollowLoading(false);
-    }
+    } catch (error) { console.error("Follow error:", error); }
+    finally { setFollowLoading(false); }
   };
 
   const formatCount = (count: number) => {
@@ -120,7 +90,6 @@ export function NewsCard({
 
   const location = [city, state].filter(Boolean).join(", ");
   const timeAgo = formatDistanceToNow(new Date(createdAt), { addSuffix: false });
-
   const handleCardClick = () => navigate(`/news/${id}`);
 
   const handleWhatsAppShare = (e: React.MouseEvent) => {
@@ -133,155 +102,115 @@ export function NewsCard({
   const handleNativeShare = (e: React.MouseEvent) => {
     e.stopPropagation();
     const url = `${window.location.origin}/news/${id}`;
-    if (navigator.share) {
-      navigator.share({ title: caption, text: caption, url });
-    } else {
-      navigator.clipboard.writeText(url);
-      toast.success("Link copied!");
+    if (navigator.share) { navigator.share({ title: caption, text: caption, url }); }
+    else { navigator.clipboard.writeText(url); toast.success("Link copied!"); }
+  };
+
+  // Hover-to-play handler
+  const handleMouseEnter = () => {
+    if (videoRef.current) {
+      videoRef.current.play().catch(() => {});
+      setIsPlaying(true);
+    }
+  };
+  const handleMouseLeave = () => {
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.currentTime = 0;
+      setIsPlaying(false);
     }
   };
 
   // ---- YouTube Compact Card (grid/compact) ----
   if (variant === "compact" || variant === "grid") {
     return (
-      <div
-        className="group cursor-pointer"
-        onClick={handleCardClick}
-      >
-        {/* 16:9 Thumbnail */}
-        <div className="relative aspect-video bg-muted rounded-xl overflow-hidden">
+      <div className="group cursor-pointer" onClick={handleCardClick}>
+        <div
+          className="relative aspect-video bg-muted rounded-xl overflow-hidden"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
           <video
             ref={videoRef}
             src={videoUrl}
             poster={thumbnailUrl}
             className="w-full h-full object-cover"
-            muted
-            playsInline
-            preload="metadata"
+            muted playsInline preload="metadata" loop
           />
-          {/* Duration / view badge */}
           <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded">
             {formatCount(views)} views
           </div>
-          {/* Play hover overlay */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
-            <Play className="w-10 h-10 text-white drop-shadow-lg" fill="white" />
-          </div>
+          {!isPlaying && (
+            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
+              <Play className="w-10 h-10 text-white drop-shadow-lg" fill="white" />
+            </div>
+          )}
           {isLive && <div className="absolute top-2 left-2"><LiveBadge variant="live" /></div>}
           {isFeatured && !isLive && <div className="absolute top-2 left-2"><LiveBadge variant="breaking" /></div>}
         </div>
 
-        {/* YouTube-style info below thumbnail */}
         <div className="flex gap-2.5 mt-2.5 px-0.5">
-          <Avatar
-            className="w-9 h-9 shrink-0 cursor-pointer mt-0.5"
-            onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}
-          >
+          <Avatar className="w-9 h-9 shrink-0 cursor-pointer mt-0.5" onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}>
             <AvatarImage src={reporter.avatarUrl} />
-            <AvatarFallback className="bg-primary text-primary-foreground text-xs font-bold">
-              {reporter.name.charAt(0)}
-            </AvatarFallback>
+            <AvatarFallback className="bg-primary text-primary-foreground text-xs font-bold">{reporter.name.charAt(0)}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug">
-              {caption}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {reporter.name}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {formatCount(views)} views · {timeAgo} ago
-            </p>
+            <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug">{caption}</p>
+            <p className="text-xs text-muted-foreground mt-1">{reporter.name}</p>
+            <p className="text-xs text-muted-foreground">{formatCount(views)} views · {timeAgo} ago</p>
           </div>
         </div>
       </div>
     );
   }
 
-  // ---- YouTube Feed Card (mobile reels-style) ----
+  // ---- YouTube Feed Card (mobile) ----
   const overlayFrame = isLive ? liveFrame : isFeatured ? breakingFrame : null;
 
   return (
     <div className="news-card bg-card mb-3">
-      {/* 16:9 Thumbnail - clickable */}
       <div
         className="relative aspect-video bg-muted cursor-pointer"
         onClick={handleCardClick}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
       >
-        <video
-          ref={videoRef}
-          src={videoUrl}
-          poster={thumbnailUrl}
-          className="w-full h-full object-cover"
-          muted
-          playsInline
-          preload="metadata"
-        />
+        <video ref={videoRef} src={videoUrl} poster={thumbnailUrl} className="w-full h-full object-cover" muted playsInline preload="metadata" loop />
         {overlayFrame && <img src={overlayFrame} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none z-10" />}
-        
-        {/* Duration badge */}
         <div className="absolute bottom-2 right-2 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded z-20">
           {formatCount(views)} views
         </div>
-
-        {/* Play overlay */}
-        <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-opacity bg-black/10">
-          <Play className="w-14 h-14 text-white drop-shadow-lg" fill="white" />
-        </div>
-        
+        {!isPlaying && (
+          <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-opacity bg-black/10">
+            <Play className="w-14 h-14 text-white drop-shadow-lg" fill="white" />
+          </div>
+        )}
         {isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="live" /></div>}
         {isFeatured && !isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="breaking" /></div>}
       </div>
 
-      {/* YouTube-style info row below video */}
-      <div className="flex gap-3 px-4 py-3">
-        <Avatar
-          className="w-10 h-10 shrink-0 cursor-pointer"
-          onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}
-        >
+      <div className="flex gap-3 px-3 sm:px-4 py-3">
+        <Avatar className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}>
           <AvatarImage src={reporter.avatarUrl} />
-          <AvatarFallback className="bg-primary text-primary-foreground text-sm font-bold">
-            {reporter.name.charAt(0)}
-          </AvatarFallback>
+          <AvatarFallback className="bg-primary text-primary-foreground text-sm font-bold">{reporter.name.charAt(0)}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <p
-            className={cn(
-              "text-sm font-medium text-foreground leading-snug cursor-pointer",
-              !isCaptionExpanded && "line-clamp-2"
-            )}
-            onClick={(e) => { e.stopPropagation(); setIsCaptionExpanded(!isCaptionExpanded); }}
-          >
+          <p className={cn("text-sm font-medium text-foreground leading-snug cursor-pointer", !isCaptionExpanded && "line-clamp-2")} onClick={(e) => { e.stopPropagation(); setIsCaptionExpanded(!isCaptionExpanded); }}>
             {caption}
           </p>
           <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground flex-wrap">
-            <span
-              className="hover:text-foreground cursor-pointer"
-              onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}
-            >
-              {reporter.name}
-            </span>
+            <span className="hover:text-foreground cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/profile/${reporter.username}`); }}>{reporter.name}</span>
             <span>·</span>
             <span>{formatCount(views)} views</span>
             <span>·</span>
             <span>{timeAgo} ago</span>
-            {location && (
-              <>
-                <span>·</span>
-                <span className="flex items-center gap-0.5">
-                  <MapPin className="w-3 h-3" />{location}
-                </span>
-              </>
-            )}
+            {location && (<><span>·</span><span className="flex items-center gap-0.5"><MapPin className="w-3 h-3" />{location}</span></>)}
           </div>
         </div>
-        <button className="shrink-0 mt-1 text-muted-foreground hover:text-foreground">
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
+        <button className="shrink-0 mt-1 text-muted-foreground hover:text-foreground"><MoreHorizontal className="w-5 h-5" /></button>
       </div>
 
-      {/* Action bar */}
-      <div className="flex items-center gap-4 px-4 pb-3">
+      <div className="flex items-center gap-3 sm:gap-4 px-3 sm:px-4 pb-3 flex-wrap">
         <button onClick={(e) => { e.stopPropagation(); onLike?.(); }} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
           <Heart className={cn("w-5 h-5", isLiked && "text-primary fill-primary")} />
           <span className="text-xs font-medium">{formatCount(likes)}</span>
@@ -292,14 +221,14 @@ export function NewsCard({
         </button>
         <button onClick={handleNativeShare} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
           <Share2 className="w-5 h-5" />
-          <span className="text-xs font-medium">Share</span>
+          <span className="text-xs font-medium hidden sm:inline">Share</span>
         </button>
         <div className="flex-1" />
         <button onClick={handleWhatsAppShare} className="whatsapp-btn text-xs">
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
           </svg>
-          WhatsApp
+          <span className="hidden sm:inline">WhatsApp</span>
         </button>
       </div>
     </div>

@@ -636,14 +636,14 @@ export default function AdminPanel() {
   ];
 
   return (
-    <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden">
+    <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden text-sm">
       {/* ===== YouTube Studio Sidebar ===== */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
-            initial={{ width: 0, opacity: 0 }} animate={{ width: 240, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
+            initial={{ width: 0, opacity: 0 }} animate={{ width: 220, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden"
+            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden hidden md:flex"
           >
             {/* Studio Logo */}
             <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
@@ -868,10 +868,10 @@ export default function AdminPanel() {
                     <TableBody>
                       {filteredNews.map(n => (
                         <TableRow key={n.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)] cursor-pointer" onClick={() => openNewsDetail(n)}>
-                          <TableCell className="max-w-[200px]">
+                          <TableCell className="max-w-[160px] md:max-w-[240px]">
                             <div className="flex items-center gap-2">
                               <div className="w-10 h-10 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0"><Play className="w-4 h-4 text-[hsl(var(--yt-red))]" /></div>
-                              <div><p className="text-sm truncate font-medium text-white">{n.caption}</p><p className="text-[10px] text-[hsl(0,0%,50%)] capitalize">{n.category} • {new Date(n.created_at).toLocaleDateString()}</p></div>
+                              <div className="min-w-0 overflow-hidden"><p className="text-xs font-medium text-white truncate max-w-[120px] md:max-w-[180px]">{n.caption}</p><p className="text-[10px] text-[hsl(0,0%,50%)] capitalize truncate">{n.category} • {new Date(n.created_at).toLocaleDateString()}</p></div>
                             </div>
                           </TableCell>
                           <TableCell><p className="text-xs text-white">{n.reporter?.full_name || "?"}</p></TableCell>
@@ -919,7 +919,7 @@ export default function AdminPanel() {
                     <TableBody>
                       {filteredChannelPosts.map(p => (
                         <TableRow key={p.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)] cursor-pointer" onClick={() => { setSelectedChannelPost(p); setChannelPostDetailOpen(true); }}>
-                          <TableCell><div className="flex items-center gap-2"><div className="w-10 h-10 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0">{p.post_type === "video" ? <Play className="w-4 h-4 text-[hsl(var(--yt-red))]" /> : p.post_type === "image" ? <ImageIcon className="w-4 h-4 text-blue-400" /> : <FileText className="w-4 h-4 text-[hsl(0,0%,50%)]" />}</div><div><p className="text-xs font-medium text-white truncate max-w-[180px]">{p.title}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{new Date(p.created_at).toLocaleDateString()}</p></div></div></TableCell>
+                          <TableCell className="max-w-[160px] md:max-w-[220px]"><div className="flex items-center gap-2"><div className="w-10 h-10 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0">{p.post_type === "video" ? <Play className="w-4 h-4 text-[hsl(var(--yt-red))]" /> : p.post_type === "image" ? <ImageIcon className="w-4 h-4 text-blue-400" /> : <FileText className="w-4 h-4 text-[hsl(0,0%,50%)]" />}</div><div className="min-w-0 overflow-hidden"><p className="text-xs font-medium text-white truncate max-w-[100px] md:max-w-[160px]">{p.title}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{new Date(p.created_at).toLocaleDateString()}</p></div></div></TableCell>
                           <TableCell><p className="text-xs text-white">{p.channel?.full_name || "?"}</p></TableCell>
                           <TableCell><div className="text-[10px] text-[hsl(0,0%,60%)]"><span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{p.views || 0}</span><span className="flex items-center gap-0.5"><Heart className="w-3 h-3" />{p.likes || 0}</span></div></TableCell>
                           <TableCell><span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full", p.status === "approved" ? "bg-green-500/20 text-green-400" : p.status === "pending" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400")}>{p.status}</span></TableCell>
