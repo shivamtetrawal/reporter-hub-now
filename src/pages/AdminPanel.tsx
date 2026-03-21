@@ -868,10 +868,10 @@ export default function AdminPanel() {
                     <TableBody>
                       {filteredNews.map(n => (
                         <TableRow key={n.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)] cursor-pointer" onClick={() => openNewsDetail(n)}>
-                          <TableCell className="max-w-[200px]">
+                          <TableCell className="max-w-[160px] md:max-w-[240px]">
                             <div className="flex items-center gap-2">
                               <div className="w-10 h-10 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0"><Play className="w-4 h-4 text-[hsl(var(--yt-red))]" /></div>
-                              <div><p className="text-sm truncate font-medium text-white">{n.caption}</p><p className="text-[10px] text-[hsl(0,0%,50%)] capitalize">{n.category} • {new Date(n.created_at).toLocaleDateString()}</p></div>
+                              <div className="min-w-0 overflow-hidden"><p className="text-xs font-medium text-white truncate max-w-[120px] md:max-w-[180px]">{n.caption}</p><p className="text-[10px] text-[hsl(0,0%,50%)] capitalize truncate">{n.category} • {new Date(n.created_at).toLocaleDateString()}</p></div>
                             </div>
                           </TableCell>
                           <TableCell><p className="text-xs text-white">{n.reporter?.full_name || "?"}</p></TableCell>
