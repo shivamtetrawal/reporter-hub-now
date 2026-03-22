@@ -289,6 +289,14 @@ export default function AdminPanel() {
   // Avatar upload
   const [avatarUploading, setAvatarUploading] = useState<string | null>(null);
 
+  // Support chat
+  const [chatUsers, setChatUsers] = useState<any[]>([]);
+  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [activeChatUser, setActiveChatUser] = useState<string | null>(null);
+  const [chatReply, setChatReply] = useState("");
+  const [chatSending, setChatSending] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+
   const isAdmin = profile?.role === "admin";
 
   // ========== FETCHERS ==========
