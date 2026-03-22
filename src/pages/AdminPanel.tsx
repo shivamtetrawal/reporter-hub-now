@@ -7,7 +7,7 @@ import {
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
   Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image,
   Settings, UserCheck, UserX, Database, Globe, Lock, Unlock, RotateCcw,
-  Upload, Camera, ImageIcon, LayoutDashboard, Menu, ChevronRight
+  Upload, Camera, ImageIcon, LayoutDashboard, Menu, ChevronRight, Headphones
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
