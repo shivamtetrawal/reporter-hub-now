@@ -1147,6 +1147,68 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* ===== SUPPORT CHAT ===== */}
+            {activeTab === "chat" && (
+              <div className="flex gap-4 h-[calc(100vh-10rem)]">
+                {/* User List */}
+                <div className="w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden">
+                  <div className="p-3 border-b border-[hsl(0,0%,16%)]">
+                    <h3 className="text-sm font-bold flex items-center gap-2"><Headphones className="w-4 h-4 text-[hsl(var(--yt-red))]" /> Support Chats</h3>
+                  </div>
+                  <ScrollArea className="flex-1">
+                    {chatUsers.length === 0 ? (
+                      <p className="text-xs text-[hsl(0,0%,40%)] text-center py-8">No support chats yet</p>
+                    ) : chatUsers.map((u: any) => (
+                      <button key={u.id} onClick={() => fetchChatMessages(u.id)} className={cn("w-full flex items-center gap-3 p-3 text-left hover:bg-[hsl(0,0%,14%)] transition-colors border-b border-[hsl(0,0%,12%)]", activeChatUser === u.id && "bg-[hsl(0,0%,14%)]")}>
+                        <Avatar className="w-8 h-8"><AvatarImage src={u.avatar_url || undefined} /><AvatarFallback className="text-[10px] bg-[hsl(var(--yt-red))]/10 text-[hsl(var(--yt-red))]">{u.full_name?.[0] || "?"}</AvatarFallback></Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-white truncate">{u.full_name || "Unknown"}</p>
+                          <p className="text-[10px] text-[hsl(0,0%,50%)]">@{u.username} • {ROLE_LABELS[u.role] || u.role}</p>
+                        </div>
+                        {u.unread > 0 && <span className="w-5 h-5 bg-[hsl(var(--yt-red))] text-white text-[10px] rounded-full flex items-center justify-center font-bold">{u.unread}</span>}
+                      </button>
+                    ))}
+                  </ScrollArea>
+                </div>
+
+                {/* Chat Area */}
+                <div className="flex-1 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden">
+                  {!activeChatUser ? (
+                    <div className="flex-1 flex items-center justify-center flex-col gap-3">
+                      <Headphones className="w-12 h-12 text-[hsl(0,0%,25%)]" />
+                      <p className="text-sm text-[hsl(0,0%,40%)]">Select a user to view their support chat</p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Chat header */}
+                      <div className="p-3 border-b border-[hsl(0,0%,16%)] flex items-center gap-3">
+                        <Avatar className="w-8 h-8"><AvatarImage src={chatUsers.find((u: any) => u.id === activeChatUser)?.avatar_url} /><AvatarFallback className="text-[10px]">{chatUsers.find((u: any) => u.id === activeChatUser)?.full_name?.[0]}</AvatarFallback></Avatar>
+                        <div><p className="text-sm font-medium text-white">{chatUsers.find((u: any) => u.id === activeChatUser)?.full_name}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">@{chatUsers.find((u: any) => u.id === activeChatUser)?.username}</p></div>
+                      </div>
+                      {/* Messages */}
+                      <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
+                        {chatMessages.length === 0 ? <p className="text-xs text-[hsl(0,0%,40%)] text-center py-8">No messages</p> : chatMessages.map((msg: any) => (
+                          <div key={msg.id} className={cn("flex", msg.sender_role === "admin" ? "justify-end" : "justify-start")}>
+                            <div className={cn("max-w-[70%] px-3 py-2 rounded-2xl text-sm", msg.sender_role === "admin" ? "bg-[hsl(var(--yt-red))] text-white rounded-br-md" : "bg-[hsl(0,0%,15%)] text-white rounded-bl-md")}>
+                              <p className="break-words">{msg.message}</p>
+                              <p className={cn("text-[9px] mt-0.5", msg.sender_role === "admin" ? "text-white/60" : "text-[hsl(0,0%,50%)]")}>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {/* Reply input */}
+                      <div className="p-3 border-t border-[hsl(0,0%,16%)]">
+                        <form onSubmit={e => { e.preventDefault(); sendChatReply(); }} className="flex items-center gap-2">
+                          <Input placeholder="Type reply..." className="flex-1 h-9 text-sm bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={chatReply} onChange={e => setChatReply(e.target.value)} disabled={chatSending} />
+                          <Button type="submit" size="icon" className="h-9 w-9 bg-[hsl(var(--yt-red))] hover:bg-red-700" disabled={!chatReply.trim() || chatSending}><Send className="w-4 h-4" /></Button>
+                        </form>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* ===== SETTINGS ===== */}
             {activeTab === "settings" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
