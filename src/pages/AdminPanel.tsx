@@ -21,6 +21,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -206,7 +208,9 @@ function ReporterFollowersSection({ users }: { users: UserProfile[] }) {
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
+  const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
 
   // Data states
@@ -575,7 +579,7 @@ export default function AdminPanel() {
     }
     const { data: admins } = await supabase.from("profiles").select("id").eq("role", "admin");
     for (const admin of (admins || [])) {
-      await supabase.from("notifications").insert({ user_id: admin.id, title: `${expiringUsers.length} subscriptions expiring`, message: `${expiringUsers.filter(u => new Date(u.subscription_expires_at!) < now).length} expired, ${expiringUsers.filter(u => new Date(u.subscription_expires_at!) >= now).length} expiring within 7 days.`, type: "admin_alert" });
+      await supabase.from("notifications").insert({ user_id: admin.id, title: `${expiringUsers.length} subscriptions expiring`, message: `${expiringUsers.filter(u => new Date(u.subscription_expires_at!).getTime() < now.getTime()).length} expired, ${expiringUsers.filter(u => new Date(u.subscription_expires_at!).getTime() >= now.getTime()).length} expiring within 7 days.`, type: "admin_alert" });
     }
     toast.success(`Notified ${expiringUsers.length} users`);
   };
@@ -635,42 +639,75 @@ export default function AdminPanel() {
     { icon: Settings, label: "Settings", value: "settings" },
   ];
 
+  const SidebarInner = ({ onItemClick }: { onItemClick?: () => void }) => (
+    <>
+      <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
+        <div className="w-8 h-8 rounded-lg bg-[hsl(var(--yt-red))] flex items-center justify-center">
+          <Play className="w-4 h-4 text-white" fill="white" />
+        </div>
+        <div>
+          <p className="text-sm font-bold tracking-wide">MSS Studio</p>
+          <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1 px-2 py-3">
+        <div className="space-y-0.5">
+          {sidebarItems.map((item) => (
+            <SidebarItem
+              key={item.value}
+              {...item}
+              active={activeTab === item.value}
+              onClick={() => {
+                setActiveTab(item.value);
+                onItemClick?.();
+              }}
+            />
+          ))}
+        </div>
+      </ScrollArea>
+
+      <div className="px-4 py-3 border-t border-[hsl(0,0%,16%)]">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-[hsl(0,0%,60%)] hover:text-white"
+          onClick={() => {
+            navigate("/");
+            onItemClick?.();
+          }}
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />Back to App
+        </Button>
+      </div>
+    </>
+  );
+
   return (
     <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden text-sm">
-      {/* ===== YouTube Studio Sidebar ===== */}
+      {/* ===== Mobile Sidebar (Sheet) ===== */}
+      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <SheetContent
+          side="left"
+          className="w-[260px] bg-[hsl(0,0%,8%)] text-white p-0 [&>button]:hidden"
+        >
+          <div className="h-full flex flex-col">
+            <SidebarInner onItemClick={() => setMobileSidebarOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* ===== YouTube Studio Sidebar (Desktop) ===== */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
-            initial={{ width: 0, opacity: 0 }} animate={{ width: 220, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 220, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden hidden md:flex"
           >
-            {/* Studio Logo */}
-            <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
-              <div className="w-8 h-8 rounded-lg bg-[hsl(var(--yt-red))] flex items-center justify-center">
-                <Play className="w-4 h-4 text-white" fill="white" />
-              </div>
-              <div>
-                <p className="text-sm font-bold tracking-wide">MSS Studio</p>
-                <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
-              </div>
-            </div>
-
-            {/* Nav Items */}
-            <ScrollArea className="flex-1 px-2 py-3">
-              <div className="space-y-0.5">
-                {sidebarItems.map(item => (
-                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => setActiveTab(item.value)} />
-                ))}
-              </div>
-            </ScrollArea>
-
-            {/* Footer */}
-            <div className="px-4 py-3 border-t border-[hsl(0,0%,16%)]">
-              <Button variant="ghost" size="sm" className="w-full justify-start text-[hsl(0,0%,60%)] hover:text-white" onClick={() => navigate("/")}>
-                <ArrowLeft className="w-4 h-4 mr-2" />Back to App
-              </Button>
-            </div>
+            <SidebarInner />
           </motion.aside>
         )}
       </AnimatePresence>
@@ -679,7 +716,15 @@ export default function AdminPanel() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
         <header className="h-14 flex items-center gap-3 px-4 bg-[hsl(0,0%,8%)] border-b border-[hsl(0,0%,16%)] shrink-0">
-          <Button variant="ghost" size="icon" className="text-[hsl(0,0%,60%)] hover:text-white" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-[hsl(0,0%,60%)] hover:text-white"
+            onClick={() => {
+              if (isMobile) setMobileSidebarOpen(true);
+              else setSidebarOpen(!sidebarOpen);
+            }}
+          >
             <Menu className="w-5 h-5" />
           </Button>
           <h1 className="text-base font-bold capitalize">{sidebarItems.find(s => s.value === activeTab)?.label || "Dashboard"}</h1>
