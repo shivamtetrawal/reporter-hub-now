@@ -588,7 +588,55 @@ export default function AdminPanel() {
     toast.success(`Notified ${expiringUsers.length} users`);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); } }, [isAdmin]);
+  // Support chat fetchers
+  const fetchChatUsers = async () => {
+    const { data } = await supabase.from("support_messages").select("user_id, created_at").order("created_at", { ascending: false });
+    if (data) {
+      const uniqueUsers = new Map<string, string>();
+      (data as any[]).forEach((m: any) => { if (!uniqueUsers.has(m.user_id)) uniqueUsers.set(m.user_id, m.created_at); });
+      const userIds = Array.from(uniqueUsers.keys());
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url, role").in("id", userIds);
+        const unreadCounts = new Map<string, number>();
+        const { data: unreadData } = await supabase.from("support_messages").select("user_id").eq("sender_role", "user").eq("read", false);
+        (unreadData || []).forEach((m: any) => unreadCounts.set(m.user_id, (unreadCounts.get(m.user_id) || 0) + 1));
+        setChatUsers(userIds.map(uid => ({ ...(profiles || []).find((p: any) => p.id === uid), lastMessage: uniqueUsers.get(uid), unread: unreadCounts.get(uid) || 0 })));
+      }
+    }
+  };
+
+  const fetchChatMessages = async (userId: string) => {
+    setActiveChatUser(userId);
+    const { data } = await supabase.from("support_messages").select("*").eq("user_id", userId).order("created_at", { ascending: true });
+    setChatMessages((data as any[]) || []);
+    await supabase.from("support_messages").update({ read: true }).eq("user_id", userId).eq("sender_role", "user").eq("read", false);
+    setChatUsers(prev => prev.map(u => u.id === userId ? { ...u, unread: 0 } : u));
+  };
+
+  const sendChatReply = async () => {
+    if (!chatReply.trim() || !activeChatUser || !profile || chatSending) return;
+    setChatSending(true);
+    await supabase.from("support_messages").insert({ user_id: activeChatUser, sender_id: profile.id, sender_role: "admin", message: chatReply.trim() } as any);
+    setChatReply("");
+    setChatSending(false);
+    fetchChatMessages(activeChatUser);
+  };
+
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); } }, [isAdmin]);
+
+  // Realtime for support chat
+  useEffect(() => {
+    if (!isAdmin) return;
+    const channel = supabase.channel("admin-support").on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages" }, () => {
+      fetchChatUsers();
+      if (activeChatUser) fetchChatMessages(activeChatUser);
+    }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isAdmin, activeChatUser]);
+
+  useEffect(() => {
+    if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+  }, [chatMessages]);
   useEffect(() => { if (isAdmin) fetchUsers(); }, [isAdmin, roleFilter]);
   useEffect(() => { if (isAdmin) fetchNews(); }, [isAdmin, newsStatus]);
   useEffect(() => { if (isAdmin) fetchChannelPosts(); }, [isAdmin, channelPostStatus]);
