@@ -688,6 +688,7 @@ export default function AdminPanel() {
     { icon: Gift, label: "Referrals", value: "referrals" },
     { icon: Wallet, label: "Payouts", value: "payouts" },
     { icon: Send, label: "Broadcast", value: "broadcast" },
+    { icon: Headphones, label: "Support Chat", value: "chat", badge: chatUsers.reduce((s: number, u: any) => s + (u.unread || 0), 0) },
     { icon: Settings, label: "Settings", value: "settings" },
   ];
 
