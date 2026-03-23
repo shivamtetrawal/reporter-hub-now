@@ -694,13 +694,18 @@ export default function AdminPanel() {
 
   return (
     <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden text-sm">
+      {/* ===== Mobile Sidebar Overlay ===== */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/60 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
       {/* ===== YouTube Studio Sidebar ===== */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
-            initial={{ width: 0, opacity: 0 }} animate={{ width: 220, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
+            initial={{ x: -220, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -220, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden hidden md:flex"
+            className="fixed md:relative h-full w-[220px] bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden z-50"
           >
             {/* Studio Logo */}
             <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
@@ -711,13 +716,16 @@ export default function AdminPanel() {
                 <p className="text-sm font-bold tracking-wide">MSS Studio</p>
                 <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
               </div>
+              <button className="ml-auto md:hidden text-[hsl(0,0%,60%)]" onClick={() => setSidebarOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
             {/* Nav Items */}
             <ScrollArea className="flex-1 px-2 py-3">
               <div className="space-y-0.5">
                 {sidebarItems.map(item => (
-                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => setActiveTab(item.value)} />
+                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => { setActiveTab(item.value); setSidebarOpen(false); }} />
                 ))}
               </div>
             </ScrollArea>
