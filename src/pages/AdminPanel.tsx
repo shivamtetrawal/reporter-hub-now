@@ -21,8 +21,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -208,9 +206,7 @@ function ReporterFollowersSection({ users }: { users: UserProfile[] }) {
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
 
   // Data states
@@ -587,7 +583,7 @@ export default function AdminPanel() {
     }
     const { data: admins } = await supabase.from("profiles").select("id").eq("role", "admin");
     for (const admin of (admins || [])) {
-      await supabase.from("notifications").insert({ user_id: admin.id, title: `${expiringUsers.length} subscriptions expiring`, message: `${expiringUsers.filter(u => new Date(u.subscription_expires_at!).getTime() < now.getTime()).length} expired, ${expiringUsers.filter(u => new Date(u.subscription_expires_at!).getTime() >= now.getTime()).length} expiring within 7 days.`, type: "admin_alert" });
+      await supabase.from("notifications").insert({ user_id: admin.id, title: `${expiringUsers.length} subscriptions expiring`, message: `${expiringUsers.filter(u => new Date(u.subscription_expires_at!) < now).length} expired, ${expiringUsers.filter(u => new Date(u.subscription_expires_at!) >= now).length} expiring within 7 days.`, type: "admin_alert" });
     }
     toast.success(`Notified ${expiringUsers.length} users`);
   };
@@ -696,75 +692,50 @@ export default function AdminPanel() {
     { icon: Settings, label: "Settings", value: "settings" },
   ];
 
-  const SidebarInner = ({ onItemClick }: { onItemClick?: () => void }) => (
-    <>
-      <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
-        <div className="w-8 h-8 rounded-lg bg-[hsl(var(--yt-red))] flex items-center justify-center">
-          <Play className="w-4 h-4 text-white" fill="white" />
-        </div>
-        <div>
-          <p className="text-sm font-bold tracking-wide">MSS Studio</p>
-          <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
-        </div>
-      </div>
-
-      <ScrollArea className="flex-1 px-2 py-3">
-        <div className="space-y-0.5">
-          {sidebarItems.map((item) => (
-            <SidebarItem
-              key={item.value}
-              {...item}
-              active={activeTab === item.value}
-              onClick={() => {
-                setActiveTab(item.value);
-                onItemClick?.();
-              }}
-            />
-          ))}
-        </div>
-      </ScrollArea>
-
-      <div className="px-4 py-3 border-t border-[hsl(0,0%,16%)]">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-[hsl(0,0%,60%)] hover:text-white"
-          onClick={() => {
-            navigate("/");
-            onItemClick?.();
-          }}
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />Back to App
-        </Button>
-      </div>
-    </>
-  );
-
   return (
     <div className="flex h-screen bg-[hsl(0,0%,6%)] text-white overflow-hidden text-sm">
-      {/* ===== Mobile Sidebar (Sheet) ===== */}
-      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-        <SheetContent
-          side="left"
-          className="w-[260px] bg-[hsl(0,0%,8%)] text-white p-0 [&>button]:hidden"
-        >
-          <div className="h-full flex flex-col">
-            <SidebarInner onItemClick={() => setMobileSidebarOpen(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* ===== Mobile Sidebar Overlay ===== */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/60 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
 
-      {/* ===== YouTube Studio Sidebar (Desktop) ===== */}
+      {/* ===== YouTube Studio Sidebar ===== */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 220, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
+            initial={{ x: -220, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -220, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="h-full bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden hidden md:flex"
+            className="fixed md:relative h-full w-[220px] bg-[hsl(0,0%,8%)] border-r border-[hsl(0,0%,16%)] flex flex-col shrink-0 overflow-hidden z-50"
           >
-            <SidebarInner />
+            {/* Studio Logo */}
+            <div className="flex items-center gap-2 px-4 py-4 border-b border-[hsl(0,0%,16%)]">
+              <div className="w-8 h-8 rounded-lg bg-[hsl(var(--yt-red))] flex items-center justify-center">
+                <Play className="w-4 h-4 text-white" fill="white" />
+              </div>
+              <div>
+                <p className="text-sm font-bold tracking-wide">MSS Studio</p>
+                <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
+              </div>
+              <button className="ml-auto md:hidden text-[hsl(0,0%,60%)]" onClick={() => setSidebarOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Nav Items */}
+            <ScrollArea className="flex-1 px-2 py-3">
+              <div className="space-y-0.5">
+                {sidebarItems.map(item => (
+                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => { setActiveTab(item.value); setSidebarOpen(false); }} />
+                ))}
+              </div>
+            </ScrollArea>
+
+            {/* Footer */}
+            <div className="px-4 py-3 border-t border-[hsl(0,0%,16%)]">
+              <Button variant="ghost" size="sm" className="w-full justify-start text-[hsl(0,0%,60%)] hover:text-white" onClick={() => navigate("/")}>
+                <ArrowLeft className="w-4 h-4 mr-2" />Back to App
+              </Button>
+            </div>
           </motion.aside>
         )}
       </AnimatePresence>
@@ -773,15 +744,7 @@ export default function AdminPanel() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
         <header className="h-14 flex items-center gap-3 px-4 bg-[hsl(0,0%,8%)] border-b border-[hsl(0,0%,16%)] shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-[hsl(0,0%,60%)] hover:text-white"
-            onClick={() => {
-              if (isMobile) setMobileSidebarOpen(true);
-              else setSidebarOpen(!sidebarOpen);
-            }}
-          >
+          <Button variant="ghost" size="icon" className="text-[hsl(0,0%,60%)] hover:text-white" onClick={() => setSidebarOpen(!sidebarOpen)}>
             <Menu className="w-5 h-5" />
           </Button>
           <h1 className="text-base font-bold capitalize">{sidebarItems.find(s => s.value === activeTab)?.label || "Dashboard"}</h1>
@@ -936,15 +899,24 @@ export default function AdminPanel() {
                           <TableCell className="hidden md:table-cell text-xs text-[hsl(0,0%,60%)]">{u.district ? `${u.district}, ` : ""}{u.state || "-"}</TableCell>
                           <TableCell className="hidden md:table-cell text-xs text-[hsl(0,0%,60%)]">{formatDuration(userActivityMap.get(u.id) || 0)}</TableCell>
                           <TableCell onClick={e => e.stopPropagation()}>
-                            <div className="flex items-center gap-0.5">
+                            <div className="flex flex-col md:flex-row items-start md:items-center gap-1">
                               <Select value={u.role} onValueChange={v => updateUserRole(u.id, v)}>
                                 <SelectTrigger className="w-20 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
                                 <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
                                   <SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="state_bureau">State Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem><SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                               </Select>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                              <Select value={u.category || "none"} onValueChange={v => updateUserCategory(u.id, v === "none" ? "" : v)}>
+                                <SelectTrigger className="w-20 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue placeholder="Cat" /></SelectTrigger>
+                                <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] max-h-48">
+                                  <SelectItem value="none">No Cat</SelectItem>
+                                  {NEWS_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                              <div className="flex items-center gap-0.5">
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                              </div>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -1194,11 +1166,24 @@ export default function AdminPanel() {
 
             {/* ===== SUPPORT CHAT ===== */}
             {activeTab === "chat" && (
-              <div className="flex gap-4 h-[calc(100vh-10rem)]">
+              <div className="flex flex-col md:flex-row gap-4 h-[calc(100vh-10rem)]">
                 {/* User List */}
-                <div className="w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden">
-                  <div className="p-3 border-b border-[hsl(0,0%,16%)]">
+                <div className="w-full md:w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden max-h-[40vh] md:max-h-none">
+                  <div className="p-3 border-b border-[hsl(0,0%,16%)] space-y-2">
                     <h3 className="text-sm font-bold flex items-center gap-2"><Headphones className="w-4 h-4 text-[hsl(var(--yt-red))]" /> Support Chats</h3>
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[hsl(0,0%,40%)]" />
+                      <Input placeholder="Search user to start chat..." className="pl-8 h-8 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" onChange={async e => {
+                        const q = e.target.value;
+                        if (!q.trim()) { setChatUsers(prev => prev); return; }
+                        const { data } = await supabase.from("profiles").select("id, full_name, username, avatar_url, role").or(`full_name.ilike.%${q}%,username.ilike.%${q}%`).limit(10);
+                        if (data && data.length > 0) {
+                          const existingIds = new Set(chatUsers.map((u: any) => u.id));
+                          const newUsers = data.filter(u => !existingIds.has(u.id)).map(u => ({ ...u, unread: 0, lastMessage: null }));
+                          if (newUsers.length > 0) setChatUsers(prev => [...newUsers, ...prev]);
+                        }
+                      }} />
+                    </div>
                   </div>
                   <ScrollArea className="flex-1">
                     {chatUsers.length === 0 ? (
@@ -1323,6 +1308,7 @@ export default function AdminPanel() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={selectedUser.role} onValueChange={v => { updateUserRole(selectedUser.id, v); setSelectedUser({ ...selectedUser, role: v }); }}><SelectTrigger className="w-28 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="state_bureau">State Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem><SelectItem value="admin">Admin</SelectItem></SelectContent></Select>
+                  <Select value={selectedUser.category || "none"} onValueChange={v => { const val = v === "none" ? null : v; updateUserCategory(selectedUser.id, val || ""); setSelectedUser({ ...selectedUser, category: val }); }}><SelectTrigger className="w-28 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue placeholder="Category" /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] max-h-48"><SelectItem value="none">No Category</SelectItem>{NEWS_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>
                   <Button size="sm" variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { resetUserPayout(selectedUser.id); setUserDetailOpen(false); }}><RotateCcw className="w-3 h-3 mr-1" />Reset</Button>
                   <Button size="sm" className="bg-red-600 text-white" onClick={() => { banUser(selectedUser.id); setUserDetailOpen(false); }}><Ban className="w-3 h-3 mr-1" />Ban</Button>
                   <Button size="sm" className="bg-red-800 text-white" onClick={() => { if (window.confirm(`Delete ${selectedUser.full_name}?`)) { deleteUser(selectedUser.id); setUserDetailOpen(false); } }}><Trash2 className="w-3 h-3 mr-1" />Delete</Button>
