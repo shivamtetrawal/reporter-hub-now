@@ -899,15 +899,24 @@ export default function AdminPanel() {
                           <TableCell className="hidden md:table-cell text-xs text-[hsl(0,0%,60%)]">{u.district ? `${u.district}, ` : ""}{u.state || "-"}</TableCell>
                           <TableCell className="hidden md:table-cell text-xs text-[hsl(0,0%,60%)]">{formatDuration(userActivityMap.get(u.id) || 0)}</TableCell>
                           <TableCell onClick={e => e.stopPropagation()}>
-                            <div className="flex items-center gap-0.5">
+                            <div className="flex flex-col md:flex-row items-start md:items-center gap-1">
                               <Select value={u.role} onValueChange={v => updateUserRole(u.id, v)}>
                                 <SelectTrigger className="w-20 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
                                 <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
                                   <SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="state_bureau">State Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem><SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                               </Select>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                              <Select value={u.category || "none"} onValueChange={v => updateUserCategory(u.id, v === "none" ? "" : v)}>
+                                <SelectTrigger className="w-20 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue placeholder="Cat" /></SelectTrigger>
+                                <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] max-h-48">
+                                  <SelectItem value="none">No Cat</SelectItem>
+                                  {NEWS_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                              <div className="flex items-center gap-0.5">
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                              </div>
                             </div>
                           </TableCell>
                         </TableRow>
