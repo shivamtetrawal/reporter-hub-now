@@ -1166,9 +1166,9 @@ export default function AdminPanel() {
 
             {/* ===== SUPPORT CHAT ===== */}
             {activeTab === "chat" && (
-              <div className="flex gap-4 h-[calc(100vh-10rem)]">
+              <div className="flex flex-col md:flex-row gap-4 h-[calc(100vh-10rem)]">
                 {/* User List */}
-                <div className="w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden">
+                <div className="w-full md:w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden max-h-[40vh] md:max-h-none">
                   <div className="p-3 border-b border-[hsl(0,0%,16%)]">
                     <h3 className="text-sm font-bold flex items-center gap-2"><Headphones className="w-4 h-4 text-[hsl(var(--yt-red))]" /> Support Chats</h3>
                   </div>
