@@ -1169,8 +1169,21 @@ export default function AdminPanel() {
               <div className="flex flex-col md:flex-row gap-4 h-[calc(100vh-10rem)]">
                 {/* User List */}
                 <div className="w-full md:w-72 shrink-0 rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,8%)] flex flex-col overflow-hidden max-h-[40vh] md:max-h-none">
-                  <div className="p-3 border-b border-[hsl(0,0%,16%)]">
+                  <div className="p-3 border-b border-[hsl(0,0%,16%)] space-y-2">
                     <h3 className="text-sm font-bold flex items-center gap-2"><Headphones className="w-4 h-4 text-[hsl(var(--yt-red))]" /> Support Chats</h3>
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[hsl(0,0%,40%)]" />
+                      <Input placeholder="Search user to start chat..." className="pl-8 h-8 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" onChange={async e => {
+                        const q = e.target.value;
+                        if (!q.trim()) { setChatUsers(prev => prev); return; }
+                        const { data } = await supabase.from("profiles").select("id, full_name, username, avatar_url, role").or(`full_name.ilike.%${q}%,username.ilike.%${q}%`).limit(10);
+                        if (data && data.length > 0) {
+                          const existingIds = new Set(chatUsers.map((u: any) => u.id));
+                          const newUsers = data.filter(u => !existingIds.has(u.id)).map(u => ({ ...u, unread: 0, lastMessage: null }));
+                          if (newUsers.length > 0) setChatUsers(prev => [...newUsers, ...prev]);
+                        }
+                      }} />
+                    </div>
                   </div>
                   <ScrollArea className="flex-1">
                     {chatUsers.length === 0 ? (
