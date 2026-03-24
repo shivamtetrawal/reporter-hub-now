@@ -166,7 +166,7 @@ export function SupportChat() {
     setSending(false);
   };
 
-  if (!canChat) return null;
+  if (!canChat || isAdminPage) return null;
 
   const totalUnread = isStaff ? recentChats.reduce((s, u) => s + (u.unread || 0), 0) : unread;
 
