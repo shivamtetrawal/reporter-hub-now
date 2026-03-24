@@ -21,7 +21,7 @@ export function Header({ showSearch = true, title }: HeaderProps) {
       <div className="flex items-center justify-between px-4 py-2 max-w-screen-2xl mx-auto">
         {/* Logo / Title */}
         <Link to="/" className="flex items-center gap-2 group shrink-0">
-          <div className="w-8 h-8 rounded-lg overflow-hidden">
+          <div className="w-9 h-9 rounded-lg overflow-hidden">
             <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
           </div>
           {!title && (

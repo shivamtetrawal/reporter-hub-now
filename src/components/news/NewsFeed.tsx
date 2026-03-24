@@ -96,10 +96,16 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
       const { data, error } = await query;
       if (error) throw error;
 
-      const formattedData = (data || []).map(item => ({
+      // Shuffle the results for random feed
+      const shuffled = (data || []).map(item => ({
         ...item,
         reporter: Array.isArray(item.reporter) ? item.reporter[0] : item.reporter,
       })) as NewsItem[];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const formattedData = shuffled;
 
       if (refresh || pageNum === 0) {
         setNews(formattedData);
