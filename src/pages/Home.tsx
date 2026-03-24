@@ -72,12 +72,18 @@ export default function HomePage() {
           channel:profiles!channel_posts_channel_id_fkey(full_name, username, avatar_url)`)
         .eq("status", "approved" as any)
         .order("created_at", { ascending: false })
-        .limit(6);
+        .limit(20);
       if (data) {
-        setChannelPosts((data || []).map(item => ({
+        const mapped = (data || []).map(item => ({
           ...item,
           channel: Array.isArray(item.channel) ? item.channel[0] : item.channel,
-        })) as ChannelPost[]);
+        })) as ChannelPost[];
+        // Shuffle for random order
+        for (let i = mapped.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [mapped[i], mapped[j]] = [mapped[j], mapped[i]];
+        }
+        setChannelPosts(mapped.slice(0, 6));
       }
     };
     fetchChannelPosts();

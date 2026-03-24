@@ -53,7 +53,13 @@ export default function ChannelsPage() {
       .eq("status", "approved" as any)
       .order("created_at", { ascending: false })
       .limit(50);
-    setPosts((data || []).map(item => ({ ...item, channel: Array.isArray(item.channel) ? item.channel[0] : item.channel })) as ChannelPost[]);
+    const mapped = (data || []).map(item => ({ ...item, channel: Array.isArray(item.channel) ? item.channel[0] : item.channel })) as ChannelPost[];
+    // Shuffle for random order
+    for (let i = mapped.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [mapped[i], mapped[j]] = [mapped[j], mapped[i]];
+    }
+    setPosts(mapped);
     setLoading(false);
   }, []);
 

@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, Video, Image, FileText, X, Tag, Loader2, AlertCircle } from "lucide-react";
+import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -13,22 +13,24 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image" | "text";
+type PostType = "video" | "image";
 
 export default function ChannelUploadPage() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const [postType, setPostType] = useState<PostType>("video");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [textContent, setTextContent] = useState("");
   const [tags, setTags] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const isChannel = profile?.role === "channel";
@@ -56,6 +58,15 @@ export default function ChannelUploadPage() {
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
+  const handleThumbnailSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Please select an image"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Thumbnail must be less than 5MB"); return; }
+    setThumbnailFile(file);
+    setThumbnailPreview(URL.createObjectURL(file));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
@@ -65,6 +76,17 @@ export default function ChannelUploadPage() {
     try {
       let videoUrl: string | null = null;
       let imageUrls: string[] = [];
+      let thumbnailUrl: string | null = null;
+
+      // Upload thumbnail
+      if (thumbnailFile) {
+        const ext = thumbnailFile.name.split(".").pop();
+        const fileName = `${user.id}/thumb-${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from("channel-content").upload(fileName, thumbnailFile, { cacheControl: "3600" });
+        if (error) throw error;
+        const { data: urlData } = supabase.storage.from("channel-content").getPublicUrl(fileName);
+        thumbnailUrl = urlData.publicUrl;
+      }
 
       if (postType === "video" && videoFile) {
         const ext = videoFile.name.split(".").pop();
@@ -95,7 +117,8 @@ export default function ChannelUploadPage() {
           description: description.trim() || null,
           video_url: videoUrl,
           image_urls: imageUrls,
-          content: postType === "text" ? textContent.trim() : null,
+          thumbnail_url: thumbnailUrl || (postType === "image" && imageUrls[0] ? imageUrls[0] : null),
+          content: null,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
           status: "pending" as any,
         } as any);
@@ -126,12 +149,11 @@ export default function ChannelUploadPage() {
   return (
     <AppLayout headerTitle="Create Post">
       <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
-        {/* Post Type Selector */}
+        {/* Post Type Selector - Video & Image only */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
-            { type: "text" as PostType, icon: FileText, label: "Text" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
@@ -154,10 +176,10 @@ export default function ChannelUploadPage() {
           <Input id="title" placeholder="Give your post a title..." value={title} onChange={e => setTitle(e.target.value)} required maxLength={200} />
         </div>
 
-        {/* Description */}
+        {/* Description - always shown */}
         <div className="space-y-2 mb-4">
           <Label htmlFor="desc">Description</Label>
-          <Textarea id="desc" placeholder="Add a description..." value={description} onChange={e => setDescription(e.target.value)} rows={2} maxLength={500} />
+          <Textarea id="desc" placeholder="Add a description..." value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={500} />
         </div>
 
         {/* Video Upload */}
@@ -188,15 +210,24 @@ export default function ChannelUploadPage() {
           </Card>
         )}
 
-        {/* Image Upload */}
+        {/* Image Upload - show first image large */}
         {postType === "image" && (
           <Card className="mb-6">
             <CardContent className="p-4">
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {imagePreviews.map((src, i) => (
+              {imagePreviews.length > 0 && (
+                <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-3">
+                  <img src={imagePreviews[0]} alt="" className="w-full h-full object-cover" />
+                  <button type="button" onClick={() => removeImage(0)}
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-4 gap-2 mb-3">
+                {imagePreviews.slice(1).map((src, i) => (
                   <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
                     <img src={src} alt="" className="w-full h-full object-cover" />
-                    <button type="button" onClick={() => removeImage(i)}
+                    <button type="button" onClick={() => removeImage(i + 1)}
                       className="absolute top-1 right-1 p-1 rounded-full bg-black/50 hover:bg-black/70">
                       <X className="w-3 h-3 text-white" />
                     </button>
@@ -214,13 +245,30 @@ export default function ChannelUploadPage() {
           </Card>
         )}
 
-        {/* Text Content */}
-        {postType === "text" && (
-          <div className="space-y-2 mb-6">
-            <Label htmlFor="content">Content *</Label>
-            <Textarea id="content" placeholder="Write your post content..." value={textContent} onChange={e => setTextContent(e.target.value)} rows={8} required />
-          </div>
-        )}
+        {/* Thumbnail Upload */}
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <Label className="text-sm font-medium mb-2 block">Thumbnail (optional)</Label>
+            {!thumbnailPreview ? (
+              <div
+                onClick={() => thumbnailInputRef.current?.click()}
+                className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
+              >
+                <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">Upload custom thumbnail • Max 5MB</p>
+              </div>
+            ) : (
+              <div className="relative aspect-video max-h-[160px] rounded-xl overflow-hidden bg-muted">
+                <img src={thumbnailPreview} alt="Thumbnail" className="w-full h-full object-cover" />
+                <button type="button" onClick={() => { setThumbnailFile(null); if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview); setThumbnailPreview(null); }}
+                  className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                  <X className="w-4 h-4 text-white" />
+                </button>
+              </div>
+            )}
+            <input ref={thumbnailInputRef} type="file" accept="image/*" onChange={handleThumbnailSelect} className="hidden" />
+          </CardContent>
+        </Card>
 
         {/* Tags */}
         <div className="space-y-2 mb-6">
@@ -236,7 +284,7 @@ export default function ChannelUploadPage() {
           <AlertDescription>Your post will be reviewed by an admin before publishing.</AlertDescription>
         </Alert>
 
-        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0) || (postType === "text" && !textContent.trim())}>
+        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0)}>
           {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Submit for Review"}
         </Button>
       </form>

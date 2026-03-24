@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Upload, Video, Image, FileText, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock,
+  Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,25 +18,28 @@ import { INDIAN_STATES, AD_BOOST_PRICE, NEWS_CATEGORIES } from "@/lib/constants"
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image" | "text";
+type PostType = "video" | "image";
 
 export default function UploadPage() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { initiatePayment, processing } = useRazorpay();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const [postType, setPostType] = useState<PostType>("video");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [textContent, setTextContent] = useState("");
   const [caption, setCaption] = useState("");
+  const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
   const [withAd, setWithAd] = useState<"with" | "without">("without");
   const [uploading, setUploading] = useState(false);
   const [districts, setDistricts] = useState<string[]>([]);
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
 
   const category = profile?.category || "";
   const state = profile?.state || "";
@@ -93,6 +96,15 @@ export default function UploadPage() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleThumbnailSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Please select an image"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Thumbnail must be less than 5MB"); return; }
+    setThumbnailFile(file);
+    setThumbnailPreview(URL.createObjectURL(file));
+  };
+
   const getAdBoostInfo = () => {
     if (!profile) return null;
     if (profile.role === "reporter") return `Bureau Chief gets ₹100, State Bureau Chief gets ₹150`;
@@ -109,12 +121,21 @@ export default function UploadPage() {
 
     if (postType === "video" && !videoFile) { toast.error("Please select a video"); return; }
     if (postType === "image" && imageFiles.length === 0) { toast.error("Please select at least one image"); return; }
-    if (postType === "text" && !textContent.trim()) { toast.error("Please add text content"); return; }
 
     setUploading(true);
     try {
+      // Upload thumbnail if provided
+      let thumbnailUrl: string | null = null;
+      if (thumbnailFile) {
+        const ext = thumbnailFile.name.split(".").pop();
+        const fileName = `${user.id}/thumb-${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from("news-videos").upload(fileName, thumbnailFile, { cacheControl: "3600" });
+        if (error) throw error;
+        const { data: urlData } = supabase.storage.from("news-videos").getPublicUrl(fileName);
+        thumbnailUrl = urlData.publicUrl;
+      }
+
       if (postType === "video") {
-        // Original video upload flow via news table
         const fileExt = videoFile!.name.split(".").pop();
         const fileName = `${user.id}/${Date.now()}.${fileExt}`;
         const { error: uploadError } = await supabase.storage.from("news-videos").upload(fileName, videoFile!, { cacheControl: "3600", upsert: false });
@@ -124,7 +145,8 @@ export default function UploadPage() {
         const insertData = {
           reporter_id: user.id,
           video_url: urlData.publicUrl,
-          caption: caption.trim(),
+          caption: caption.trim() + (description.trim() ? "\n\n" + description.trim() : ""),
+          thumbnail_url: thumbnailUrl,
           category: category as any,
           city: district || null,
           state: state || profile.state,
@@ -149,7 +171,6 @@ export default function UploadPage() {
           navigate("/");
         }
       } else if (postType === "image") {
-        // Upload images to channel-content bucket, store as channel_posts
         const imageUrls: string[] = [];
         for (const file of imageFiles) {
           const ext = file.name.split(".").pop();
@@ -159,12 +180,11 @@ export default function UploadPage() {
           const { data: urlData } = supabase.storage.from("channel-content").getPublicUrl(fileName);
           imageUrls.push(urlData.publicUrl);
         }
-        // Store as news with first image as thumbnail
         const insertData = {
           reporter_id: user.id,
-          video_url: imageUrls[0], // Use first image as video_url placeholder
-          thumbnail_url: imageUrls[0],
-          caption: caption.trim(),
+          video_url: imageUrls[0],
+          thumbnail_url: thumbnailUrl || imageUrls[0],
+          caption: caption.trim() + (description.trim() ? "\n\n" + description.trim() : ""),
           category: category as any,
           city: district || null,
           state: state || profile.state,
@@ -175,23 +195,6 @@ export default function UploadPage() {
         const { error: insertError } = await supabase.from("news").insert(insertData);
         if (insertError) throw insertError;
         toast.success("Image post uploaded! Awaiting approval.");
-        navigate("/");
-      } else {
-        // Text post
-        const insertData = {
-          reporter_id: user.id,
-          video_url: "text_post", // placeholder
-          caption: caption.trim() + (textContent.trim() ? "\n\n" + textContent.trim() : ""),
-          category: category as any,
-          city: district || null,
-          state: state || profile.state,
-          tags: [...tags.split(",").map(t => t.trim()).filter(Boolean), "text_post"],
-          with_ad: false,
-          status: "pending" as const,
-        };
-        const { error: insertError } = await supabase.from("news").insert(insertData);
-        if (insertError) throw insertError;
-        toast.success("Text post uploaded! Awaiting approval.");
         navigate("/");
       }
     } catch (error: any) {
@@ -218,8 +221,8 @@ export default function UploadPage() {
     return (
       <AppLayout headerTitle="Upload News">
         <div className="flex flex-col items-center justify-center h-[50vh] text-center px-4">
-          <AlertCircle className="w-12 h-12 text-news-orange mb-4" />
-          <h2 className="font-headline text-xl mb-2">Approval Pending</h2>
+          <AlertCircle className="w-12 h-12 text-yellow-500 mb-4" />
+          <h2 className="font-bold text-xl mb-2">Approval Pending</h2>
           <p className="text-muted-foreground mb-4">Your reporter account is pending approval.</p>
         </div>
       </AppLayout>
@@ -228,8 +231,7 @@ export default function UploadPage() {
 
   const isSubmitDisabled = uploading || processing || !caption.trim() ||
     (postType === "video" && !videoFile) ||
-    (postType === "image" && imageFiles.length === 0) ||
-    (postType === "text" && !textContent.trim());
+    (postType === "image" && imageFiles.length === 0);
 
   return (
     <AppLayout headerTitle="Upload News">
@@ -249,12 +251,11 @@ export default function UploadPage() {
           </CardContent>
         </Card>
 
-        {/* Post Type Selector */}
+        {/* Post Type Selector - Video & Image only */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
-            { type: "text" as PostType, icon: FileText, label: "Text" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
@@ -299,15 +300,25 @@ export default function UploadPage() {
           </Card>
         )}
 
-        {/* Image Upload */}
+        {/* Image Upload - show first image large */}
         {postType === "image" && (
           <Card className="mb-6">
             <CardContent className="p-4">
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {imagePreviews.map((src, i) => (
+              {imagePreviews.length > 0 && (
+                <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-3">
+                  <img src={imagePreviews[0]} alt="" className="w-full h-full object-cover" />
+                  <button type="button" onClick={() => removeImage(0)}
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-4 gap-2 mb-3">
+                {imagePreviews.slice(1).map((src, i) => (
                   <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
                     <img src={src} alt="" className="w-full h-full object-cover" />
-                    <button type="button" onClick={() => removeImage(i)} className="absolute top-1 right-1 p-1 rounded-full bg-black/50 hover:bg-black/70">
+                    <button type="button" onClick={() => removeImage(i + 1)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-black/50 hover:bg-black/70">
                       <X className="w-3 h-3 text-white" />
                     </button>
                   </div>
@@ -324,19 +335,42 @@ export default function UploadPage() {
           </Card>
         )}
 
-        {/* Text Content */}
-        {postType === "text" && (
-          <div className="space-y-2 mb-6">
-            <Label htmlFor="content">Content *</Label>
-            <Textarea id="content" placeholder="Write your post content..." value={textContent} onChange={e => setTextContent(e.target.value)} rows={8} required />
-          </div>
-        )}
+        {/* Thumbnail Upload */}
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <Label className="text-sm font-medium mb-2 block">Thumbnail (optional)</Label>
+            {!thumbnailPreview ? (
+              <div
+                onClick={() => thumbnailInputRef.current?.click()}
+                className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
+              >
+                <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">Upload custom thumbnail • Max 5MB</p>
+              </div>
+            ) : (
+              <div className="relative aspect-video max-h-[160px] rounded-xl overflow-hidden bg-muted">
+                <img src={thumbnailPreview} alt="Thumbnail" className="w-full h-full object-cover" />
+                <button type="button" onClick={() => { setThumbnailFile(null); if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview); setThumbnailPreview(null); }}
+                  className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                  <X className="w-4 h-4 text-white" />
+                </button>
+              </div>
+            )}
+            <input ref={thumbnailInputRef} type="file" accept="image/*" onChange={handleThumbnailSelect} className="hidden" />
+          </CardContent>
+        </Card>
 
         {/* Caption */}
         <div className="space-y-2 mb-4">
           <Label htmlFor="caption">Caption / Headline *</Label>
           <Textarea id="caption" placeholder="Write a compelling headline for your news..." value={caption} onChange={e => setCaption(e.target.value)} rows={3} maxLength={280} required />
           <p className="text-xs text-muted-foreground text-right">{caption.length}/280</p>
+        </div>
+
+        {/* Description */}
+        <div className="space-y-2 mb-4">
+          <Label htmlFor="description">Description</Label>
+          <Textarea id="description" placeholder="Add more details about your news..." value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={1000} />
         </div>
 
         {/* Tags */}

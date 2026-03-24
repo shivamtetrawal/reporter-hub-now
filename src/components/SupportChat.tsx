@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, X, Send, Loader2, HelpCircle, Search } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +21,8 @@ interface ChatMessage {
 
 export function SupportChat() {
   const { user, profile } = useAuth();
+  const location = useLocation();
+  const isAdminPage = location.pathname.startsWith("/admin");
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -163,7 +166,7 @@ export function SupportChat() {
     setSending(false);
   };
 
-  if (!canChat) return null;
+  if (!canChat || isAdminPage) return null;
 
   const totalUnread = isStaff ? recentChats.reduce((s, u) => s + (u.unread || 0), 0) : unread;
 
