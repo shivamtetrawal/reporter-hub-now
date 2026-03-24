@@ -21,6 +21,8 @@ interface ChatMessage {
 
 export function SupportChat() {
   const { user, profile } = useAuth();
+  const location = useLocation();
+  const isAdminPage = location.pathname.startsWith("/admin");
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
