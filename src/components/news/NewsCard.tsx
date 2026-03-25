@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Play, Pause, Heart, MessageCircle, Share2, MoreHorizontal, MapPin, Eye, Clock, UserPlus, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -53,8 +53,7 @@ export function NewsCard({
   const navigate = useNavigate();
   const { user } = useAuth();
   const isMobile = useIsMobile();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
