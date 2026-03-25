@@ -680,6 +680,7 @@ export default function AdminPanel() {
 
   const sidebarItems = [
     { icon: LayoutDashboard, label: "Dashboard", value: "overview" },
+    { icon: BarChart3, label: "Analytics", value: "analytics" },
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
     { icon: Tv, label: "Channels", value: "channels", badge: stats.pendingChannelPosts },
