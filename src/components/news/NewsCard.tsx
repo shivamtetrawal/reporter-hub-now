@@ -106,45 +106,27 @@ export function NewsCard({
     else { navigator.clipboard.writeText(url); toast.success("Link copied!"); }
   };
 
-  // Hover-to-play handler
-  const handleMouseEnter = () => {
-    if (videoRef.current) {
-      videoRef.current.play().catch(() => {});
-      setIsPlaying(true);
-    }
-  };
-  const handleMouseLeave = () => {
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-      setIsPlaying(false);
-    }
-  };
 
   // ---- YouTube Compact Card (grid/compact) ----
   if (variant === "compact" || variant === "grid") {
     return (
       <div className="group cursor-pointer" onClick={handleCardClick}>
-        <div
-          className="relative aspect-video bg-muted rounded-xl overflow-hidden"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        >
-          <video
-            ref={videoRef}
-            src={videoUrl}
-            poster={thumbnailUrl}
-            className="w-full h-full object-cover"
-            muted playsInline preload="metadata" loop
-          />
+        <div className="relative aspect-video bg-muted rounded-xl overflow-hidden">
+          {thumbnailUrl ? (
+            <img src={thumbnailUrl} alt={caption} className="w-full h-full object-cover" />
+          ) : (
+            <video
+              src={videoUrl}
+              className="w-full h-full object-cover"
+              muted playsInline preload="metadata"
+            />
+          )}
           <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded">
             {formatCount(views)} views
           </div>
-          {!isPlaying && (
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
-              <Play className="w-10 h-10 text-white drop-shadow-lg" fill="white" />
-            </div>
-          )}
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
+            <Play className="w-10 h-10 text-white drop-shadow-lg" fill="white" />
+          </div>
           {isLive && <div className="absolute top-2 left-2"><LiveBadge variant="live" /></div>}
           {isFeatured && !isLive && <div className="absolute top-2 left-2"><LiveBadge variant="breaking" /></div>}
         </div>
@@ -172,19 +154,19 @@ export function NewsCard({
       <div
         className="relative aspect-video bg-muted cursor-pointer"
         onClick={handleCardClick}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
       >
-        <video ref={videoRef} src={videoUrl} poster={thumbnailUrl} className="w-full h-full object-cover" muted playsInline preload="metadata" loop />
+        {thumbnailUrl ? (
+          <img src={thumbnailUrl} alt={caption} className="w-full h-full object-cover" />
+        ) : (
+          <video src={videoUrl} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+        )}
         {overlayFrame && <img src={overlayFrame} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none z-10" />}
         <div className="absolute bottom-2 right-2 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded z-20">
           {formatCount(views)} views
         </div>
-        {!isPlaying && (
-          <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-opacity bg-black/10">
-            <Play className="w-14 h-14 text-white drop-shadow-lg" fill="white" />
-          </div>
-        )}
+        <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-opacity bg-black/10">
+          <Play className="w-14 h-14 text-white drop-shadow-lg" fill="white" />
+        </div>
         {isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="live" /></div>}
         {isFeatured && !isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="breaking" /></div>}
       </div>

@@ -17,25 +17,19 @@ interface ChannelPost {
   channel: { id: string; full_name: string; username: string; avatar_url: string | null };
 }
 
-function VideoThumbnail({ src, className }: { src: string; className?: string }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-
+function VideoThumbnail({ src, thumbnailUrl, className }: { src: string; thumbnailUrl?: string | null; className?: string }) {
   return (
-    <div
-      className={cn("relative overflow-hidden bg-black", className)}
-      onMouseEnter={() => { videoRef.current?.play().catch(() => {}); setPlaying(true); }}
-      onMouseLeave={() => { if (videoRef.current) { videoRef.current.pause(); videoRef.current.currentTime = 0; } setPlaying(false); }}
-      onTouchStart={() => { videoRef.current?.play().catch(() => {}); setPlaying(true); }}
-    >
-      <video ref={videoRef} src={src} className="w-full h-full object-cover" preload="metadata" muted loop playsInline />
-      {!playing && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-          <div className="w-12 h-12 rounded-full bg-primary/90 flex items-center justify-center shadow-lg">
-            <Play className="w-5 h-5 text-primary-foreground ml-0.5" fill="currentColor" />
-          </div>
-        </div>
+    <div className={cn("relative overflow-hidden bg-black", className)}>
+      {thumbnailUrl ? (
+        <img src={thumbnailUrl} alt="" className="w-full h-full object-cover" />
+      ) : (
+        <video src={src} className="w-full h-full object-cover" preload="metadata" muted playsInline />
       )}
+      <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+        <div className="w-12 h-12 rounded-full bg-primary/90 flex items-center justify-center shadow-lg">
+          <Play className="w-5 h-5 text-primary-foreground ml-0.5" fill="currentColor" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -109,7 +103,7 @@ export default function ChannelsPage() {
                   {/* Thumbnail */}
                   <div className="rounded-xl overflow-hidden">
                     {post.post_type === "video" && post.video_url ? (
-                      <VideoThumbnail src={post.video_url} className="aspect-video" />
+                      <VideoThumbnail src={post.video_url} thumbnailUrl={post.thumbnail_url} className="aspect-video" />
                     ) : post.post_type === "image" && post.image_urls?.[0] ? (
                       <div className="aspect-video bg-muted overflow-hidden">
                         <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
