@@ -54,7 +54,6 @@ export function NewsCard({
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [isFollowing, setIsFollowing] = useState(false);
-  const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
 
