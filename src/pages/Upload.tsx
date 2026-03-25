@@ -372,6 +372,7 @@ export default function UploadPage() {
           <Label htmlFor="description">Description</Label>
           <Textarea id="description" placeholder="Add more details about your news..." value={description} onChange={e => setDescription(e.target.value)} rows={4} maxLength={5000} />
           <p className="text-xs text-muted-foreground text-right">{description.length}/5000</p>
+        </div>
 
         {/* Tags */}
         <div className="space-y-2 mb-6">
