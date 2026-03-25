@@ -1,10 +1,10 @@
-import { Bell, Search, Moon, Sun, Globe, Menu, Video } from "lucide-react";
+import { Bell, Search, Moon, Sun, Menu, Video } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
 import appLogo from "@/assets/logo.png";
 
 interface HeaderProps {
@@ -21,7 +21,7 @@ export function Header({ showSearch = true, title }: HeaderProps) {
       <div className="flex items-center justify-between px-4 py-2 max-w-screen-2xl mx-auto">
         {/* Logo / Title */}
         <Link to="/" className="flex items-center gap-2 group shrink-0">
-          <div className="w-9 h-9 rounded-lg overflow-hidden">
+          <div className="w-12 h-12 rounded-lg overflow-hidden">
             <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
           </div>
           {!title && (
@@ -68,18 +68,6 @@ export function Header({ showSearch = true, title }: HeaderProps) {
             {resolvedTheme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full">
-                <Globe className="w-5 h-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[140px]">
-              <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇬🇧 English</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇮🇳 हिन्दी</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {}} className="gap-2 text-sm">🇮🇳 मराठी</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           
           <Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-full" asChild>
             <Link to="/notifications">

@@ -680,6 +680,7 @@ export default function AdminPanel() {
 
   const sidebarItems = [
     { icon: LayoutDashboard, label: "Dashboard", value: "overview" },
+    { icon: BarChart3, label: "Analytics", value: "analytics" },
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
     { icon: Tv, label: "Channels", value: "channels", badge: stats.pendingChannelPosts },
@@ -843,6 +844,105 @@ export default function AdminPanel() {
                       <p className="text-xs text-[hsl(0,0%,80%)]">{a.label}</p>
                     </button>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* ===== ANALYTICS ===== */}
+            {activeTab === "analytics" && (
+              <div className="space-y-6">
+                {/* Growth metrics */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[
+                    { label: "Avg Views/Post", value: stats.totalNews > 0 ? Math.round(stats.totalViews / stats.totalNews) : 0, icon: Eye, color: "text-blue-400" },
+                    { label: "Avg Likes/Post", value: stats.totalNews > 0 ? Math.round(stats.totalLikes / stats.totalNews) : 0, icon: Heart, color: "text-pink-400" },
+                    { label: "Comments/Post", value: stats.totalNews > 0 ? (stats.totalComments / stats.totalNews).toFixed(1) : "0", icon: MessageSquare, color: "text-green-400" },
+                    { label: "Followers Total", value: stats.totalFollows.toLocaleString(), icon: UserPlus, color: "text-cyan-400" },
+                    { label: "Approval Rate", value: (stats.totalNews > 0 ? ((stats.approvedNews / stats.totalNews) * 100).toFixed(0) : 0) + "%", icon: CheckCircle, color: "text-green-400" },
+                    { label: "Ad Boost Posts", value: stats.adBoostNews, icon: Megaphone, color: "text-yellow-400" },
+                    { label: "Ch. Subscriptions", value: stats.totalChannelSubscriptions, icon: Tv, color: "text-purple-400" },
+                    { label: "Revenue/User", value: `₹${stats.totalUsers > 0 ? Math.round(stats.totalRevenue / stats.totalUsers) : 0}`, icon: DollarSign, color: "text-green-400" },
+                  ].map(s => (
+                    <div key={s.label} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                      <div className="flex items-center gap-3">
+                        <s.icon className={cn("w-5 h-5", s.color)} />
+                        <div><p className="text-lg font-bold">{s.value}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Charts side by side */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                    <h3 className="text-sm font-bold mb-3">User Distribution</h3>
+                    {userDistributionData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={220}>
+                        <PieChart>
+                          <Pie data={userDistributionData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
+                            {userDistributionData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                          </Pie>
+                          <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", borderRadius: 8, color: "#fff" }} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : <div className="h-[220px] flex items-center justify-center text-[hsl(0,0%,40%)] text-sm">No data</div>}
+                  </div>
+                  <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                    <h3 className="text-sm font-bold mb-3">Revenue by Type</h3>
+                    {revenueChartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={220}>
+                        <BarChart data={revenueChartData} margin={{ left: 10, right: 20, bottom: 20 }}>
+                          <XAxis dataKey="name" tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} angle={-35} textAnchor="end" />
+                          <YAxis tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} />
+                          <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", borderRadius: 8, color: "#fff" }} formatter={(v: number) => `₹${v}`} />
+                          <Bar dataKey="value" name="Revenue (₹)" fill="hsl(142,71%,45%)" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : <div className="h-[220px] flex items-center justify-center text-[hsl(0,0%,40%)] text-sm">No data</div>}
+                  </div>
+                </div>
+
+                {/* Top active users by time */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><Activity className="w-4 h-4 text-cyan-400" /> Most Active Users (30 days)</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {[...userActivityMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([uid, seconds]) => {
+                      const u = users.find(u => u.id === uid);
+                      if (!u) return null;
+                      return (
+                        <div key={uid} className="flex items-center gap-2 p-2 rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)]">
+                          <Avatar className="w-7 h-7"><AvatarImage src={u.avatar_url || undefined} /><AvatarFallback className="text-[8px]">{u.full_name[0]}</AvatarFallback></Avatar>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-white truncate">{u.full_name}</p>
+                            <p className="text-[10px] text-[hsl(0,0%,50%)]">{ROLE_LABELS[u.role] || u.role}</p>
+                          </div>
+                          <span className="text-xs font-bold text-cyan-400">{formatDuration(seconds)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Top content by engagement */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-[hsl(var(--yt-red))]" /> Top Performing Content</h3>
+                  <div className="space-y-2">
+                    {[...newsList].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 8).map(n => (
+                      <div key={n.id} className="flex items-center gap-3 p-2 rounded-lg border border-[hsl(0,0%,16%)] hover:bg-[hsl(0,0%,14%)] cursor-pointer" onClick={() => openNewsDetail(n)}>
+                        <div className="w-16 h-10 rounded overflow-hidden bg-muted shrink-0">
+                          {n.thumbnail_url ? <img src={n.thumbnail_url} alt="" className="w-full h-full object-cover" /> : <video src={n.video_url} className="w-full h-full object-cover" preload="metadata" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-white truncate">{n.caption.split("\n\n")[0]}</p>
+                          <p className="text-[10px] text-[hsl(0,0%,50%)]">{n.reporter?.full_name || "?"}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-bold text-blue-400">{(n.views || 0).toLocaleString()} <span className="text-[hsl(0,0%,50%)] font-normal">views</span></p>
+                          <p className="text-[10px] text-pink-400">{(n.likes || 0).toLocaleString()} likes</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
