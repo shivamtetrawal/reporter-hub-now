@@ -179,7 +179,8 @@ export default function ChannelUploadPage() {
         {/* Description - always shown */}
         <div className="space-y-2 mb-4">
           <Label htmlFor="desc">Description</Label>
-          <Textarea id="desc" placeholder="Add a description..." value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={500} />
+          <Textarea id="desc" placeholder="Add a description..." value={description} onChange={e => setDescription(e.target.value)} rows={4} maxLength={5000} />
+          <p className="text-xs text-muted-foreground text-right">{description.length}/5000</p>
         </div>
 
         {/* Video Upload */}

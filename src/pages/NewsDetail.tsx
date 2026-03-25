@@ -415,10 +415,32 @@ export default function NewsDetailPage() {
             )}
           </div>
 
-          {/* Caption */}
-          <h1 className="font-headline text-2xl md:text-3xl text-foreground leading-tight mb-4">
-            {news.caption}
+          {/* Title / Caption */}
+          <h1 className="font-headline text-2xl md:text-3xl text-foreground leading-tight mb-2">
+            {news.caption.split("\n\n")[0]}
           </h1>
+
+          {/* Description (from caption after double newline) */}
+          {news.caption.includes("\n\n") && (
+            <div className="mb-4">
+              <p
+                className={cn(
+                  "text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap",
+                  !showFullCaption && "line-clamp-4"
+                )}
+              >
+                {news.caption.split("\n\n").slice(1).join("\n\n")}
+              </p>
+              {news.caption.split("\n\n").slice(1).join("\n\n").length > 200 && (
+                <button
+                  onClick={() => setShowFullCaption(!showFullCaption)}
+                  className="text-xs text-primary font-medium mt-1 hover:underline"
+                >
+                  {showFullCaption ? "Show less" : "Show more"}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Tags */}
           {news.tags && news.tags.length > 0 && (
