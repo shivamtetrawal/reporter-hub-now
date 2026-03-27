@@ -1107,7 +1107,7 @@ export default function AdminPanel() {
                                 </SelectContent>
                               </Select>
                               <div className="flex items-center gap-0.5">
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => { setBanTargetUser(u); setBanDialogOpen(true); }}><Ban className="w-3.5 h-3.5" /></Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
                               </div>
                             </div>
