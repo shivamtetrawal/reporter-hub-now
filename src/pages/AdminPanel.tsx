@@ -455,7 +455,9 @@ export default function AdminPanel() {
   // ========== ACTIONS ==========
   const updateUserRole = async (userId: string, newRole: string) => {
     const { error } = await supabase.from("profiles").update({ role: newRole as any }).eq("id", userId);
-    if (error) { toast.error("Failed"); return; } toast.success("Role updated"); fetchUsers(); fetchStats();
+    if (error) { toast.error("Failed"); return; }
+    await logAudit("role_change", "user", userId, { new_role: newRole });
+    toast.success("Role updated"); fetchUsers(); fetchStats();
   };
   const updateUserCategory = async (userId: string, newCategory: string) => {
     const { error } = await supabase.from("profiles").update({ category: newCategory as any }).eq("id", userId);
@@ -464,23 +466,26 @@ export default function AdminPanel() {
   const deleteComment = async (commentId: string) => {
     const { error } = await supabase.from("comments").delete().eq("id", commentId);
     if (error) { toast.error("Failed"); return; } toast.success("Comment deleted"); setAllComments(prev => prev.filter(c => c.id !== commentId));
+    await logAudit("delete_comment", "comment", commentId, {});
   };
   const deleteUser = async (userId: string) => {
     await Promise.all([supabase.from("news_likes").delete().eq("user_id", userId), supabase.from("comments").delete().eq("user_id", userId), supabase.from("follows").delete().eq("follower_id", userId), supabase.from("follows").delete().eq("following_id", userId), supabase.from("notifications").delete().eq("user_id", userId), supabase.from("channel_post_likes").delete().eq("user_id", userId), supabase.from("channel_subscriptions").delete().eq("subscriber_id", userId)]);
     const { error } = await supabase.from("profiles").delete().eq("id", userId);
-    if (error) { toast.error("Cannot delete: " + error.message); return; } toast.success("User removed"); fetchUsers(); fetchStats();
+    if (error) { toast.error("Cannot delete: " + error.message); return; }
+    await logAudit("delete_user", "user", userId, {});
+    toast.success("User removed"); fetchUsers(); fetchStats();
   };
-  const approveUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId); toast.success("Approved"); fetchUsers(); };
-  const resetUserPayout = async (userId: string) => { await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId); toast.success("Reset"); fetchUsers(); fetchStats(); };
-  const bulkApproveAllPendingNews = async () => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any); toast.success("All approved"); fetchNews(); fetchStats(); };
-  const bulkApproveAllPendingChannelPosts = async () => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any); toast.success("All approved"); fetchChannelPosts(); fetchStats(); };
-  const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
-  const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
-  const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
-  const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); toast.success("Approved"); fetchNews(); fetchStats(); };
-  const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); toast.success("Rejected"); fetchNews(); fetchStats(); };
-  const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
-  const deleteNews = async (newsId: string) => { await supabase.from("news").delete().eq("id", newsId); toast.success("Deleted"); fetchNews(); fetchStats(); };
+  const approveUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId); await logAudit("approve_user", "user", userId, {}); toast.success("Approved"); fetchUsers(); };
+  const resetUserPayout = async (userId: string) => { await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId); await logAudit("reset_payout", "user", userId, {}); toast.success("Reset"); fetchUsers(); fetchStats(); };
+  const bulkApproveAllPendingNews = async () => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any); await logAudit("bulk_approve", "news", "all_pending", {}); toast.success("All approved"); fetchNews(); fetchStats(); };
+  const bulkApproveAllPendingChannelPosts = async () => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any); await logAudit("bulk_approve", "channel_posts", "all_pending", {}); toast.success("All approved"); fetchChannelPosts(); fetchStats(); };
+  const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); await logAudit("approve", "channel_post", postId, {}); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
+  const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); await logAudit("reject", "channel_post", postId, {}); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
+  const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); await logAudit("delete", "channel_post", postId, {}); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
+  const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); await logAudit("approve", "news", newsId, {}); toast.success("Approved"); fetchNews(); fetchStats(); };
+  const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); await logAudit("reject", "news", newsId, {}); toast.success("Rejected"); fetchNews(); fetchStats(); };
+  const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); await logAudit("toggle_featured", "news", newsId, { featured: !current }); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
+  const deleteNews = async (newsId: string) => { await supabase.from("news").delete().eq("id", newsId); await logAudit("delete", "news", newsId, {}); toast.success("Deleted"); fetchNews(); fetchStats(); };
   const banUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "rejected" as any }).eq("id", userId); toast.success("Banned"); fetchUsers(); };
   const markPayout = async (userId: string, amount: number) => { await supabase.from("profiles").update({ pending_payout: 0 } as any).eq("id", userId); toast.success(`₹${amount} payout marked`); fetchUsers(); fetchStats(); };
 
