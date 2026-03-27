@@ -37,6 +37,7 @@ interface UserProfile {
   aadhar_back_url: string | null; qualification: string | null; date_of_birth: string | null;
   yearly_fee_paid: boolean | null; subscription_expires_at: string | null;
   monthly_sub_active: boolean | null; referred_by: string | null; subscription_type: string | null;
+  is_banned?: boolean | null; ban_reason?: string | null; banned_until?: string | null;
 }
 interface NewsItem {
   id: string; caption: string; category: string; status: string | null; created_at: string;
