@@ -37,6 +37,7 @@ interface UserProfile {
   aadhar_back_url: string | null; qualification: string | null; date_of_birth: string | null;
   yearly_fee_paid: boolean | null; subscription_expires_at: string | null;
   monthly_sub_active: boolean | null; referred_by: string | null; subscription_type: string | null;
+  is_banned?: boolean | null; ban_reason?: string | null; banned_until?: string | null;
 }
 interface NewsItem {
   id: string; caption: string; category: string; status: string | null; created_at: string;
@@ -289,6 +290,28 @@ export default function AdminPanel() {
   // Avatar upload
   const [avatarUploading, setAvatarUploading] = useState<string | null>(null);
 
+  // Audit logs
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditLogsLoading, setAuditLogsLoading] = useState(true);
+
+  // Ban dialog
+  const [banDialogOpen, setBanDialogOpen] = useState(false);
+  const [banTargetUser, setBanTargetUser] = useState<UserProfile | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDuration, setBanDuration] = useState("permanent");
+
+  // Bulk selection
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [bulkRoleValue, setBulkRoleValue] = useState("");
+
+  // Date range filters
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  // Moderation rejection reason
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [moderationSelected, setModerationSelected] = useState<Set<string>>(new Set());
+
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
@@ -433,7 +456,9 @@ export default function AdminPanel() {
   // ========== ACTIONS ==========
   const updateUserRole = async (userId: string, newRole: string) => {
     const { error } = await supabase.from("profiles").update({ role: newRole as any }).eq("id", userId);
-    if (error) { toast.error("Failed"); return; } toast.success("Role updated"); fetchUsers(); fetchStats();
+    if (error) { toast.error("Failed"); return; }
+    await logAudit("role_change", "user", userId, { new_role: newRole });
+    toast.success("Role updated"); fetchUsers(); fetchStats();
   };
   const updateUserCategory = async (userId: string, newCategory: string) => {
     const { error } = await supabase.from("profiles").update({ category: newCategory as any }).eq("id", userId);
@@ -442,23 +467,26 @@ export default function AdminPanel() {
   const deleteComment = async (commentId: string) => {
     const { error } = await supabase.from("comments").delete().eq("id", commentId);
     if (error) { toast.error("Failed"); return; } toast.success("Comment deleted"); setAllComments(prev => prev.filter(c => c.id !== commentId));
+    await logAudit("delete_comment", "comment", commentId, {});
   };
   const deleteUser = async (userId: string) => {
     await Promise.all([supabase.from("news_likes").delete().eq("user_id", userId), supabase.from("comments").delete().eq("user_id", userId), supabase.from("follows").delete().eq("follower_id", userId), supabase.from("follows").delete().eq("following_id", userId), supabase.from("notifications").delete().eq("user_id", userId), supabase.from("channel_post_likes").delete().eq("user_id", userId), supabase.from("channel_subscriptions").delete().eq("subscriber_id", userId)]);
     const { error } = await supabase.from("profiles").delete().eq("id", userId);
-    if (error) { toast.error("Cannot delete: " + error.message); return; } toast.success("User removed"); fetchUsers(); fetchStats();
+    if (error) { toast.error("Cannot delete: " + error.message); return; }
+    await logAudit("delete_user", "user", userId, {});
+    toast.success("User removed"); fetchUsers(); fetchStats();
   };
-  const approveUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId); toast.success("Approved"); fetchUsers(); };
-  const resetUserPayout = async (userId: string) => { await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId); toast.success("Reset"); fetchUsers(); fetchStats(); };
-  const bulkApproveAllPendingNews = async () => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any); toast.success("All approved"); fetchNews(); fetchStats(); };
-  const bulkApproveAllPendingChannelPosts = async () => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any); toast.success("All approved"); fetchChannelPosts(); fetchStats(); };
-  const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
-  const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
-  const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
-  const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); toast.success("Approved"); fetchNews(); fetchStats(); };
-  const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); toast.success("Rejected"); fetchNews(); fetchStats(); };
-  const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
-  const deleteNews = async (newsId: string) => { await supabase.from("news").delete().eq("id", newsId); toast.success("Deleted"); fetchNews(); fetchStats(); };
+  const approveUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "approved" as any }).eq("id", userId); await logAudit("approve_user", "user", userId, {}); toast.success("Approved"); fetchUsers(); };
+  const resetUserPayout = async (userId: string) => { await supabase.from("profiles").update({ pending_payout: 0, total_earnings: 0 } as any).eq("id", userId); await logAudit("reset_payout", "user", userId, {}); toast.success("Reset"); fetchUsers(); fetchStats(); };
+  const bulkApproveAllPendingNews = async () => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("status", "pending" as any); await logAudit("bulk_approve", "news", "all_pending", {}); toast.success("All approved"); fetchNews(); fetchStats(); };
+  const bulkApproveAllPendingChannelPosts = async () => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("status", "pending" as any); await logAudit("bulk_approve", "channel_posts", "all_pending", {}); toast.success("All approved"); fetchChannelPosts(); fetchStats(); };
+  const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); await logAudit("approve", "channel_post", postId, {}); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
+  const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); await logAudit("reject", "channel_post", postId, {}); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
+  const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); await logAudit("delete", "channel_post", postId, {}); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
+  const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); await logAudit("approve", "news", newsId, {}); toast.success("Approved"); fetchNews(); fetchStats(); };
+  const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); await logAudit("reject", "news", newsId, {}); toast.success("Rejected"); fetchNews(); fetchStats(); };
+  const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); await logAudit("toggle_featured", "news", newsId, { featured: !current }); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
+  const deleteNews = async (newsId: string) => { await supabase.from("news").delete().eq("id", newsId); await logAudit("delete", "news", newsId, {}); toast.success("Deleted"); fetchNews(); fetchStats(); };
   const banUser = async (userId: string) => { await supabase.from("profiles").update({ approval_status: "rejected" as any }).eq("id", userId); toast.success("Banned"); fetchUsers(); };
   const markPayout = async (userId: string, amount: number) => { await supabase.from("profiles").update({ pending_payout: 0 } as any).eq("id", userId); toast.success(`₹${amount} payout marked`); fetchUsers(); fetchStats(); };
 
@@ -622,7 +650,7 @@ export default function AdminPanel() {
     fetchChatMessages(activeChatUser);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); } }, [isAdmin]);
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
@@ -678,8 +706,65 @@ export default function AdminPanel() {
     <div className="flex items-start gap-3 py-2"><Icon className="w-4 h-4 text-[hsl(0,0%,50%)] mt-0.5 shrink-0" /><div className="flex-1 min-w-0"><p className="text-[10px] text-[hsl(0,0%,50%)]">{label}</p><div className="text-sm font-medium text-white break-all">{value || "-"}</div></div></div>
   );
 
+  // Fetch audit logs
+  const fetchAuditLogs = async () => {
+    setAuditLogsLoading(true);
+    const { data } = await supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+    if (data && data.length > 0) {
+      const adminIds = [...new Set(data.map((l: any) => l.admin_id))];
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, username").in("id", adminIds);
+      const map = new Map((profiles || []).map(p => [p.id, p]));
+      setAuditLogs(data.map((l: any) => ({ ...l, admin: map.get(l.admin_id) })));
+    } else { setAuditLogs([]); }
+    setAuditLogsLoading(false);
+  };
+
+  // Log audit action helper
+  const logAudit = async (actionType: string, targetType: string, targetId: string, details: any = {}) => {
+    if (!profile?.id) return;
+    await supabase.from("audit_logs").insert({ admin_id: profile.id, action_type: actionType, target_type: targetType, target_id: targetId, details } as any);
+  };
+
+  // Ban user with reason
+  const banUserWithReason = async () => {
+    if (!banTargetUser) return;
+    const bannedUntil = banDuration === "permanent" ? null : banDuration === "7d" ? new Date(Date.now() + 7 * 86400000).toISOString() : banDuration === "30d" ? new Date(Date.now() + 30 * 86400000).toISOString() : null;
+    await supabase.from("profiles").update({ is_banned: true, ban_reason: banReason, banned_until: bannedUntil, approval_status: "rejected" as any } as any).eq("id", banTargetUser.id);
+    await logAudit("ban_user", "user", banTargetUser.id, { reason: banReason, duration: banDuration });
+    toast.success(`${banTargetUser.full_name} banned`);
+    setBanDialogOpen(false); setBanReason(""); setBanDuration("permanent"); setBanTargetUser(null);
+    fetchUsers();
+  };
+
+  // Bulk role change
+  const bulkChangeRole = async () => {
+    if (!bulkRoleValue || selectedUserIds.size === 0) return;
+    for (const uid of selectedUserIds) {
+      await supabase.from("profiles").update({ role: bulkRoleValue as any }).eq("id", uid);
+      await logAudit("role_change", "user", uid, { new_role: bulkRoleValue });
+    }
+    toast.success(`${selectedUserIds.size} users updated to ${bulkRoleValue}`);
+    setSelectedUserIds(new Set()); setBulkRoleValue(""); fetchUsers();
+  };
+
+  // Get pending items for moderation queue
+  const pendingModerationItems = [
+    ...newsList.filter(n => n.status === "pending").map(n => ({ ...n, _type: "news" as const, _date: n.created_at, _title: n.caption, _author: n.reporter?.full_name || "?" })),
+    ...channelPosts.filter(p => p.status === "pending").map(p => ({ ...p, _type: "channel" as const, _date: p.created_at, _title: p.title, _author: p.channel?.full_name || "?" })),
+  ].sort((a, b) => new Date(a._date).getTime() - new Date(b._date).getTime());
+
+  // System health: expiring subscriptions
+  const expiringUsers = users.filter(u => {
+    if (!u.subscription_expires_at) return false;
+    const exp = new Date(u.subscription_expires_at);
+    const now = new Date();
+    const diff = (exp.getTime() - now.getTime()) / 86400000;
+    return diff > 0 && diff <= 30;
+  });
+
   const sidebarItems = [
     { icon: LayoutDashboard, label: "Dashboard", value: "overview" },
+    { icon: AlertTriangle, label: "Moderation", value: "moderation", badge: pendingModerationItems.length },
     { icon: BarChart3, label: "Analytics", value: "analytics" },
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
@@ -690,6 +775,9 @@ export default function AdminPanel() {
     { icon: Wallet, label: "Payouts", value: "payouts" },
     { icon: Send, label: "Broadcast", value: "broadcast" },
     { icon: Headphones, label: "Support Chat", value: "chat", badge: chatUsers.reduce((s: number, u: any) => s + (u.unread || 0), 0) },
+    { icon: FileText, label: "Audit Log", value: "audit" },
+    { icon: Download, label: "Reports", value: "reports" },
+    { icon: Activity, label: "System Health", value: "health" },
     { icon: Settings, label: "Settings", value: "settings" },
   ];
 
@@ -967,6 +1055,17 @@ export default function AdminPanel() {
                   <Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { fetchUsers(); fetchUserActivity(); }}><RefreshCw className="w-4 h-4" /></Button>
                 </div>
                 <p className="text-xs text-[hsl(0,0%,50%)]">{filteredUsers.length} users</p>
+                {selectedUserIds.size > 0 && (
+                  <div className="flex items-center gap-2 p-2 rounded-lg border border-[hsl(0,0%,20%)] bg-[hsl(0,0%,12%)]">
+                    <span className="text-xs text-white font-medium">{selectedUserIds.size} selected</span>
+                    <Select value={bulkRoleValue} onValueChange={setBulkRoleValue}>
+                      <SelectTrigger className="w-28 h-7 text-[10px] bg-[hsl(0,0%,15%)] border-[hsl(0,0%,25%)] text-white"><SelectValue placeholder="Bulk role" /></SelectTrigger>
+                      <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem></SelectContent>
+                    </Select>
+                    <Button size="sm" className="h-7 text-xs bg-[hsl(var(--yt-red))] text-white" onClick={bulkChangeRole} disabled={!bulkRoleValue}>Apply</Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs text-[hsl(0,0%,50%)]" onClick={() => setSelectedUserIds(new Set())}>Clear</Button>
+                  </div>
+                )}
                 <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
                   <Table>
                     <TableHeader>
@@ -1014,7 +1113,7 @@ export default function AdminPanel() {
                                 </SelectContent>
                               </Select>
                               <div className="flex items-center gap-0.5">
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => banUser(u.id)}><Ban className="w-3.5 h-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => { setBanTargetUser(u); setBanDialogOpen(true); }}><Ban className="w-3.5 h-3.5" /></Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { if (window.confirm(`Delete ${u.full_name}?`)) deleteUser(u.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
                               </div>
                             </div>
@@ -1339,6 +1438,254 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* ===== MODERATION QUEUE ===== */}
+            {activeTab === "moderation" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-yellow-400" /> Moderation Queue ({pendingModerationItems.length})</h2>
+                  <div className="flex items-center gap-2">
+                    {moderationSelected.size > 0 && (
+                      <Button size="sm" className="bg-green-600 text-white" onClick={async () => {
+                        for (const id of moderationSelected) {
+                          const item = pendingModerationItems.find(i => i.id === id);
+                          if (!item) continue;
+                          if (item._type === "news") { await approveNews(id); await logAudit("approve", "news", id, { title: item._title }); }
+                          else { await approveChannelPost(id); await logAudit("approve", "channel_post", id, { title: item._title }); }
+                        }
+                        setModerationSelected(new Set()); toast.success(`${moderationSelected.size} items approved`);
+                      }}><CheckCircle className="w-3.5 h-3.5 mr-1" /> Approve Selected ({moderationSelected.size})</Button>
+                    )}
+                    <Button size="sm" className="bg-green-600 text-white" onClick={() => { if (window.confirm("Approve all pending?")) { bulkApproveAllPendingNews(); bulkApproveAllPendingChannelPosts(); } }}><CheckCircle className="w-3.5 h-3.5 mr-1" /> Approve All</Button>
+                  </div>
+                </div>
+                {pendingModerationItems.length === 0 ? (
+                  <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-12 text-center">
+                    <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-3" />
+                    <p className="text-lg font-bold text-white">All caught up!</p>
+                    <p className="text-sm text-[hsl(0,0%,50%)]">No pending items to review</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {pendingModerationItems.map(item => (
+                      <div key={item.id} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4 flex items-center gap-4 hover:border-[hsl(0,0%,25%)] transition-colors">
+                        <input type="checkbox" checked={moderationSelected.has(item.id)} onChange={e => {
+                          const next = new Set(moderationSelected);
+                          e.target.checked ? next.add(item.id) : next.delete(item.id);
+                          setModerationSelected(next);
+                        }} className="w-4 h-4 rounded accent-[hsl(var(--yt-red))]" />
+                        <div className="w-16 h-10 rounded overflow-hidden bg-[hsl(0,0%,15%)] shrink-0 flex items-center justify-center">
+                          {item._type === "news" ? <Video className="w-4 h-4 text-[hsl(var(--yt-red))]" /> : <Tv className="w-4 h-4 text-cyan-400" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-white truncate">{item._title}</p>
+                          <p className="text-[10px] text-[hsl(0,0%,50%)]">{item._author} • {item._type === "news" ? "News" : "Channel Post"} • {new Date(item._date).toLocaleString()}</p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button size="sm" className="h-8 bg-green-600 text-white text-xs" onClick={async () => {
+                            if (item._type === "news") { await approveNews(item.id); await logAudit("approve", "news", item.id, { title: item._title }); }
+                            else { await approveChannelPost(item.id); await logAudit("approve", "channel_post", item.id, { title: item._title }); }
+                          }}><CheckCircle className="w-3.5 h-3.5" /></Button>
+                          <Button size="sm" variant="outline" className="h-8 text-red-400 border-red-500/30 text-xs" onClick={async () => {
+                            const reason = prompt("Rejection reason (optional):");
+                            if (item._type === "news") { await rejectNews(item.id); await logAudit("reject", "news", item.id, { title: item._title, reason }); }
+                            else { await rejectChannelPost(item.id); await logAudit("reject", "channel_post", item.id, { title: item._title, reason }); }
+                          }}><XCircle className="w-3.5 h-3.5" /></Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ===== AUDIT LOG ===== */}
+            {activeTab === "audit" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold flex items-center gap-2"><FileText className="w-5 h-5 text-blue-400" /> Audit Log</h2>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="h-8 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => exportCSV(auditLogs.map(l => ({ action: l.action_type, target: l.target_type, target_id: l.target_id, admin: l.admin?.full_name, date: l.created_at, details: JSON.stringify(l.details) })), "audit-log")}><Download className="w-3.5 h-3.5 mr-1" /> Export</Button>
+                    <Button variant="outline" size="icon" className="h-8 w-8 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={fetchAuditLogs}><RefreshCw className="w-3.5 h-3.5" /></Button>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
+                  <Table>
+                    <TableHeader><TableRow className="border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)]">
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Time</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Admin</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Action</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Target</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Details</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {auditLogsLoading ? <TableRow><TableCell colSpan={5} className="text-center text-[hsl(0,0%,40%)] py-8">Loading...</TableCell></TableRow> :
+                      auditLogs.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center text-[hsl(0,0%,40%)] py-8">No audit logs yet</TableCell></TableRow> :
+                      auditLogs.map(log => (
+                        <TableRow key={log.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)]">
+                          <TableCell className="text-xs text-[hsl(0,0%,60%)] whitespace-nowrap">{new Date(log.created_at).toLocaleString()}</TableCell>
+                          <TableCell className="text-xs text-white">{log.admin?.full_name || "System"}</TableCell>
+                          <TableCell><span className={cn("text-[10px] px-2 py-0.5 rounded-full font-medium",
+                            log.action_type.includes("approve") ? "bg-green-500/20 text-green-400" :
+                            log.action_type.includes("reject") || log.action_type.includes("ban") || log.action_type.includes("delete") ? "bg-red-500/20 text-red-400" :
+                            "bg-blue-500/20 text-blue-400"
+                          )}>{log.action_type}</span></TableCell>
+                          <TableCell className="text-xs text-[hsl(0,0%,60%)]">{log.target_type} <span className="text-[hsl(0,0%,40%)]">#{log.target_id?.slice(0, 8)}</span></TableCell>
+                          <TableCell className="text-xs text-[hsl(0,0%,50%)] max-w-[200px] truncate">{log.details ? JSON.stringify(log.details).slice(0, 80) : "-"}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            {/* ===== REPORTS ===== */}
+            {activeTab === "reports" && (
+              <div className="space-y-6">
+                <h2 className="text-lg font-bold flex items-center gap-2"><Download className="w-5 h-5 text-green-400" /> Reports & Export</h2>
+                <div className="flex items-center gap-3 mb-4">
+                  <label className="text-xs text-[hsl(0,0%,60%)]">Date Range:</label>
+                  <Input type="date" className="w-40 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+                  <span className="text-xs text-[hsl(0,0%,40%)]">to</span>
+                  <Input type="date" className="w-40 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {[
+                    { title: "Users Report", desc: `${users.length} users`, icon: Users, color: "text-blue-400", action: () => {
+                      const filtered = dateFrom ? users.filter(u => new Date(u.created_at) >= new Date(dateFrom) && (!dateTo || new Date(u.created_at) <= new Date(dateTo + "T23:59:59"))) : users;
+                      exportCSV(filtered.map(u => ({ name: u.full_name, username: u.username, email: u.email, role: u.role, state: u.state, district: u.district, category: u.category, subscription_type: u.subscription_type, subscription_expires: u.subscription_expires_at, joined: u.created_at, earnings: u.total_earnings, pending: u.pending_payout })), "users-report");
+                    }},
+                    { title: "Payments Report", desc: `${payments.length} transactions`, icon: DollarSign, color: "text-green-400", action: () => {
+                      const filtered = dateFrom ? payments.filter(p => new Date(p.created_at) >= new Date(dateFrom) && (!dateTo || new Date(p.created_at) <= new Date(dateTo + "T23:59:59"))) : payments;
+                      exportCSV(filtered.map(p => ({ user: p.user?.full_name, amount: p.amount, type: p.payment_type, status: p.status, razorpay_id: p.razorpay_payment_id, date: p.created_at })), "payments-report");
+                    }},
+                    { title: "Referrals Report", desc: `${referrals.length} referrals`, icon: Gift, color: "text-purple-400", action: () => {
+                      exportCSV(referrals.map(r => ({ referrer: r.referrer?.full_name, referred: r.referred?.full_name, type: r.referral_type, commission: r.referrer_commission, bureau_commission: r.bureau_commission, status: r.status, date: r.created_at })), "referrals-report");
+                    }},
+                    { title: "News Content Report", desc: `${newsList.length} posts`, icon: Video, color: "text-[hsl(var(--yt-red))]", action: () => {
+                      exportCSV(newsList.map(n => ({ caption: n.caption?.slice(0, 100), reporter: n.reporter?.full_name, category: n.category, status: n.status, views: n.views, likes: n.likes, featured: n.is_featured, ad_boost: n.with_ad, date: n.created_at })), "news-report");
+                    }},
+                    { title: "Channel Posts Report", desc: `${channelPosts.length} posts`, icon: Tv, color: "text-cyan-400", action: () => {
+                      exportCSV(channelPosts.map(p => ({ title: p.title, channel: p.channel?.full_name, type: p.post_type, status: p.status, views: p.views, likes: p.likes, date: p.created_at })), "channel-posts-report");
+                    }},
+                    { title: "Audit Log Report", desc: `${auditLogs.length} entries`, icon: FileText, color: "text-orange-400", action: () => {
+                      exportCSV(auditLogs.map(l => ({ admin: l.admin?.full_name, action: l.action_type, target: l.target_type, target_id: l.target_id, details: JSON.stringify(l.details), date: l.created_at })), "audit-log-report");
+                    }},
+                  ].map(r => (
+                    <button key={r.title} onClick={r.action} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-6 hover:border-[hsl(0,0%,25%)] transition-colors text-left">
+                      <r.icon className={cn("w-8 h-8 mb-3", r.color)} />
+                      <p className="text-sm font-bold text-white">{r.title}</p>
+                      <p className="text-xs text-[hsl(0,0%,50%)] mt-1">{r.desc}</p>
+                      <p className="text-[10px] text-[hsl(var(--yt-red))] mt-2 flex items-center gap-1"><Download className="w-3 h-3" /> Download CSV</p>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Revenue summary */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-6">
+                  <h3 className="text-sm font-bold mb-4">Revenue Summary</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-xl font-bold text-green-400">₹{stats.totalRevenue.toLocaleString()}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Total Revenue</p>
+                    </div>
+                    <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-xl font-bold text-orange-400">₹{stats.totalPendingPayouts.toLocaleString()}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Pending Payouts</p>
+                    </div>
+                    <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-xl font-bold text-blue-400">{stats.activeReporters}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Active Reporters</p>
+                    </div>
+                    <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-xl font-bold text-cyan-400">{stats.totalChannels}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Active Channels</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ===== SYSTEM HEALTH ===== */}
+            {activeTab === "health" && (
+              <div className="space-y-6">
+                <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5 text-cyan-400" /> System Health</h2>
+
+                {/* Quick stats */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[
+                    { label: "Active Sessions (30d)", value: userActivityMap.size, icon: Users, color: "text-blue-400" },
+                    { label: "Expiring Subs (30d)", value: expiringUsers.length, icon: AlertTriangle, color: expiringUsers.length > 0 ? "text-yellow-400" : "text-green-400" },
+                    { label: "Failed Payments", value: payments.filter(p => p.status === "failed").length, icon: XCircle, color: "text-red-400" },
+                    { label: "Pending Payouts", value: users.filter(u => (u.pending_payout || 0) > 0).length, icon: Wallet, color: "text-orange-400" },
+                  ].map(s => (
+                    <div key={s.label} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                      <div className="flex items-center gap-3"><s.icon className={cn("w-5 h-5", s.color)} /><div><p className="text-lg font-bold">{s.value}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p></div></div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Expiring subscriptions */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><Bell className="w-4 h-4 text-yellow-400" /> Subscription Expiry Alerts</h3>
+                  {expiringUsers.length === 0 ? (
+                    <p className="text-xs text-[hsl(0,0%,40%)] text-center py-6">No subscriptions expiring in the next 30 days</p>
+                  ) : (
+                    <div className="space-y-2 max-h-[300px] overflow-auto">
+                      {expiringUsers.sort((a, b) => new Date(a.subscription_expires_at!).getTime() - new Date(b.subscription_expires_at!).getTime()).map(u => {
+                        const daysLeft = Math.ceil((new Date(u.subscription_expires_at!).getTime() - Date.now()) / 86400000);
+                        return (
+                          <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg border border-[hsl(0,0%,16%)] hover:bg-[hsl(0,0%,14%)]">
+                            <Avatar className="w-8 h-8"><AvatarImage src={u.avatar_url || undefined} /><AvatarFallback className="text-[10px]">{u.full_name[0]}</AvatarFallback></Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-white">{u.full_name}</p>
+                              <p className="text-[10px] text-[hsl(0,0%,50%)]">@{u.username} • {ROLE_LABELS[u.role]} • {u.subscription_type || "N/A"}</p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className={cn("text-xs font-bold", daysLeft <= 7 ? "text-red-400" : daysLeft <= 14 ? "text-yellow-400" : "text-green-400")}>{daysLeft}d left</p>
+                              <p className="text-[10px] text-[hsl(0,0%,50%)]">{new Date(u.subscription_expires_at!).toLocaleDateString()}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Storage buckets */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><Database className="w-4 h-4 text-blue-400" /> Storage Buckets</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {["news-videos", "channel-content", "avatars", "aadhar-documents"].map(bucket => (
+                      <div key={bucket} className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                        <Database className="w-6 h-6 text-blue-400 mx-auto mb-2" />
+                        <p className="text-xs font-medium text-white">{bucket}</p>
+                        <p className="text-[10px] text-[hsl(0,0%,50%)] mt-1">{bucket === "aadhar-documents" ? "Private" : "Public"}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Platform stats grid */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><Globe className="w-4 h-4 text-green-400" /> Platform Overview</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {[
+                      { l: "Total Users", v: stats.totalUsers }, { l: "Free Users", v: stats.freeUsers }, { l: "Supporters", v: stats.supporters },
+                      { l: "Reporters", v: stats.activeReporters }, { l: "Bureau Chiefs", v: stats.bureauChiefs }, { l: "State Bureaus", v: stats.stateBureaus },
+                      { l: "Channels", v: stats.totalChannels }, { l: "Total News", v: stats.totalNews }, { l: "Channel Posts", v: stats.totalChannelPosts },
+                      { l: "Total Views", v: stats.totalViews }, { l: "Total Likes", v: stats.totalLikes }, { l: "Total Comments", v: stats.totalComments },
+                    ].map(i => (
+                      <div key={i.l} className="flex justify-between p-2 border-b border-[hsl(0,0%,14%)] last:border-0">
+                        <span className="text-xs text-[hsl(0,0%,60%)]">{i.l}</span>
+                        <span className="text-xs font-bold text-white">{typeof i.v === "number" ? i.v.toLocaleString() : i.v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* ===== SETTINGS ===== */}
             {activeTab === "settings" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1410,7 +1757,7 @@ export default function AdminPanel() {
                   <Select value={selectedUser.role} onValueChange={v => { updateUserRole(selectedUser.id, v); setSelectedUser({ ...selectedUser, role: v }); }}><SelectTrigger className="w-28 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="state_bureau">State Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem><SelectItem value="admin">Admin</SelectItem></SelectContent></Select>
                   <Select value={selectedUser.category || "none"} onValueChange={v => { const val = v === "none" ? null : v; updateUserCategory(selectedUser.id, val || ""); setSelectedUser({ ...selectedUser, category: val }); }}><SelectTrigger className="w-28 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue placeholder="Category" /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] max-h-48"><SelectItem value="none">No Category</SelectItem>{NEWS_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>
                   <Button size="sm" variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { resetUserPayout(selectedUser.id); setUserDetailOpen(false); }}><RotateCcw className="w-3 h-3 mr-1" />Reset</Button>
-                  <Button size="sm" className="bg-red-600 text-white" onClick={() => { banUser(selectedUser.id); setUserDetailOpen(false); }}><Ban className="w-3 h-3 mr-1" />Ban</Button>
+                  <Button size="sm" className="bg-red-600 text-white" onClick={() => { setBanTargetUser(selectedUser); setBanDialogOpen(true); setUserDetailOpen(false); }}><Ban className="w-3 h-3 mr-1" />Ban</Button>
                   <Button size="sm" className="bg-red-800 text-white" onClick={() => { if (window.confirm(`Delete ${selectedUser.full_name}?`)) { deleteUser(selectedUser.id); setUserDetailOpen(false); } }}><Trash2 className="w-3 h-3 mr-1" />Delete</Button>
                 </div>
               </div>
@@ -1481,6 +1828,40 @@ export default function AdminPanel() {
               </div>
             )}
           </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===== BAN DIALOG ===== */}
+      <Dialog open={banDialogOpen} onOpenChange={setBanDialogOpen}>
+        <DialogContent className="max-w-md bg-[hsl(0,0%,10%)] border-[hsl(0,0%,20%)] text-white">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Ban className="w-5 h-5 text-red-400" /> Ban User</DialogTitle></DialogHeader>
+          {banTargetUser && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 p-3 rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)]">
+                <Avatar className="w-10 h-10"><AvatarImage src={banTargetUser.avatar_url || undefined} /><AvatarFallback>{banTargetUser.full_name[0]}</AvatarFallback></Avatar>
+                <div><p className="text-sm font-bold">{banTargetUser.full_name}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">@{banTargetUser.username} • {ROLE_LABELS[banTargetUser.role]}</p></div>
+              </div>
+              <div>
+                <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ban Duration</label>
+                <Select value={banDuration} onValueChange={setBanDuration}>
+                  <SelectTrigger className="h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
+                    <SelectItem value="7d">7 Days</SelectItem>
+                    <SelectItem value="30d">30 Days</SelectItem>
+                    <SelectItem value="permanent">Permanent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Reason</label>
+                <Textarea className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" rows={3} placeholder="Reason for ban..." value={banReason} onChange={e => setBanReason(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <Button className="flex-1 bg-red-600 text-white hover:bg-red-700" onClick={banUserWithReason}>Ban User</Button>
+                <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => setBanDialogOpen(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
