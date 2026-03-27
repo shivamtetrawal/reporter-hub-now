@@ -289,6 +289,28 @@ export default function AdminPanel() {
   // Avatar upload
   const [avatarUploading, setAvatarUploading] = useState<string | null>(null);
 
+  // Audit logs
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditLogsLoading, setAuditLogsLoading] = useState(true);
+
+  // Ban dialog
+  const [banDialogOpen, setBanDialogOpen] = useState(false);
+  const [banTargetUser, setBanTargetUser] = useState<UserProfile | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDuration, setBanDuration] = useState("permanent");
+
+  // Bulk selection
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [bulkRoleValue, setBulkRoleValue] = useState("");
+
+  // Date range filters
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  // Moderation rejection reason
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [moderationSelected, setModerationSelected] = useState<Set<string>>(new Set());
+
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
