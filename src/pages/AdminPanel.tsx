@@ -1049,6 +1049,17 @@ export default function AdminPanel() {
                   <Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { fetchUsers(); fetchUserActivity(); }}><RefreshCw className="w-4 h-4" /></Button>
                 </div>
                 <p className="text-xs text-[hsl(0,0%,50%)]">{filteredUsers.length} users</p>
+                {selectedUserIds.size > 0 && (
+                  <div className="flex items-center gap-2 p-2 rounded-lg border border-[hsl(0,0%,20%)] bg-[hsl(0,0%,12%)]">
+                    <span className="text-xs text-white font-medium">{selectedUserIds.size} selected</span>
+                    <Select value={bulkRoleValue} onValueChange={setBulkRoleValue}>
+                      <SelectTrigger className="w-28 h-7 text-[10px] bg-[hsl(0,0%,15%)] border-[hsl(0,0%,25%)] text-white"><SelectValue placeholder="Bulk role" /></SelectTrigger>
+                      <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="free">Free</SelectItem><SelectItem value="paid">Supporter</SelectItem><SelectItem value="reporter">Reporter</SelectItem><SelectItem value="bureau">Bureau</SelectItem><SelectItem value="channel">Channel</SelectItem></SelectContent>
+                    </Select>
+                    <Button size="sm" className="h-7 text-xs bg-[hsl(var(--yt-red))] text-white" onClick={bulkChangeRole} disabled={!bulkRoleValue}>Apply</Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs text-[hsl(0,0%,50%)]" onClick={() => setSelectedUserIds(new Set())}>Clear</Button>
+                  </div>
+                )}
                 <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
                   <Table>
                     <TableHeader>
