@@ -700,8 +700,65 @@ export default function AdminPanel() {
     <div className="flex items-start gap-3 py-2"><Icon className="w-4 h-4 text-[hsl(0,0%,50%)] mt-0.5 shrink-0" /><div className="flex-1 min-w-0"><p className="text-[10px] text-[hsl(0,0%,50%)]">{label}</p><div className="text-sm font-medium text-white break-all">{value || "-"}</div></div></div>
   );
 
+  // Fetch audit logs
+  const fetchAuditLogs = async () => {
+    setAuditLogsLoading(true);
+    const { data } = await supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+    if (data && data.length > 0) {
+      const adminIds = [...new Set(data.map((l: any) => l.admin_id))];
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, username").in("id", adminIds);
+      const map = new Map((profiles || []).map(p => [p.id, p]));
+      setAuditLogs(data.map((l: any) => ({ ...l, admin: map.get(l.admin_id) })));
+    } else { setAuditLogs([]); }
+    setAuditLogsLoading(false);
+  };
+
+  // Log audit action helper
+  const logAudit = async (actionType: string, targetType: string, targetId: string, details: any = {}) => {
+    if (!profile?.id) return;
+    await supabase.from("audit_logs").insert({ admin_id: profile.id, action_type: actionType, target_type: targetType, target_id: targetId, details } as any);
+  };
+
+  // Ban user with reason
+  const banUserWithReason = async () => {
+    if (!banTargetUser) return;
+    const bannedUntil = banDuration === "permanent" ? null : banDuration === "7d" ? new Date(Date.now() + 7 * 86400000).toISOString() : banDuration === "30d" ? new Date(Date.now() + 30 * 86400000).toISOString() : null;
+    await supabase.from("profiles").update({ is_banned: true, ban_reason: banReason, banned_until: bannedUntil, approval_status: "rejected" as any } as any).eq("id", banTargetUser.id);
+    await logAudit("ban_user", "user", banTargetUser.id, { reason: banReason, duration: banDuration });
+    toast.success(`${banTargetUser.full_name} banned`);
+    setBanDialogOpen(false); setBanReason(""); setBanDuration("permanent"); setBanTargetUser(null);
+    fetchUsers();
+  };
+
+  // Bulk role change
+  const bulkChangeRole = async () => {
+    if (!bulkRoleValue || selectedUserIds.size === 0) return;
+    for (const uid of selectedUserIds) {
+      await supabase.from("profiles").update({ role: bulkRoleValue as any }).eq("id", uid);
+      await logAudit("role_change", "user", uid, { new_role: bulkRoleValue });
+    }
+    toast.success(`${selectedUserIds.size} users updated to ${bulkRoleValue}`);
+    setSelectedUserIds(new Set()); setBulkRoleValue(""); fetchUsers();
+  };
+
+  // Get pending items for moderation queue
+  const pendingModerationItems = [
+    ...newsList.filter(n => n.status === "pending").map(n => ({ ...n, _type: "news" as const, _date: n.created_at, _title: n.caption, _author: n.reporter?.full_name || "?" })),
+    ...channelPosts.filter(p => p.status === "pending").map(p => ({ ...p, _type: "channel" as const, _date: p.created_at, _title: p.title, _author: p.channel?.full_name || "?" })),
+  ].sort((a, b) => new Date(a._date).getTime() - new Date(b._date).getTime());
+
+  // System health: expiring subscriptions
+  const expiringUsers = users.filter(u => {
+    if (!u.subscription_expires_at) return false;
+    const exp = new Date(u.subscription_expires_at);
+    const now = new Date();
+    const diff = (exp.getTime() - now.getTime()) / 86400000;
+    return diff > 0 && diff <= 30;
+  });
+
   const sidebarItems = [
     { icon: LayoutDashboard, label: "Dashboard", value: "overview" },
+    { icon: AlertTriangle, label: "Moderation", value: "moderation", badge: pendingModerationItems.length },
     { icon: BarChart3, label: "Analytics", value: "analytics" },
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
@@ -712,6 +769,9 @@ export default function AdminPanel() {
     { icon: Wallet, label: "Payouts", value: "payouts" },
     { icon: Send, label: "Broadcast", value: "broadcast" },
     { icon: Headphones, label: "Support Chat", value: "chat", badge: chatUsers.reduce((s: number, u: any) => s + (u.unread || 0), 0) },
+    { icon: FileText, label: "Audit Log", value: "audit" },
+    { icon: Download, label: "Reports", value: "reports" },
+    { icon: Activity, label: "System Health", value: "health" },
     { icon: Settings, label: "Settings", value: "settings" },
   ];
 
