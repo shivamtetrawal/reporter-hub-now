@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          action_type: string
+          admin_id: string
+          created_at: string
+          details: Json | null
+          id: string
+          target_id: string | null
+          target_type: string
+        }
+        Insert: {
+          action_type: string
+          admin_id: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action_type?: string
+          admin_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
       channel_post_likes: {
         Row: {
           created_at: string
@@ -248,7 +278,9 @@ export type Database = {
           id: string
           is_featured: boolean | null
           likes: number | null
+          pin_order: number | null
           reporter_id: string
+          scheduled_at: string | null
           state: string | null
           status: Database["public"]["Enums"]["approval_status"] | null
           tags: string[] | null
@@ -269,7 +301,9 @@ export type Database = {
           id?: string
           is_featured?: boolean | null
           likes?: number | null
+          pin_order?: number | null
           reporter_id: string
+          scheduled_at?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["approval_status"] | null
           tags?: string[] | null
@@ -290,7 +324,9 @@ export type Database = {
           id?: string
           is_featured?: boolean | null
           likes?: number | null
+          pin_order?: number | null
           reporter_id?: string
+          scheduled_at?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["approval_status"] | null
           tags?: string[] | null
@@ -456,6 +492,8 @@ export type Database = {
           ad_videos_reset_at: string | null
           approval_status: Database["public"]["Enums"]["approval_status"] | null
           avatar_url: string | null
+          ban_reason: string | null
+          banned_until: string | null
           category: Database["public"]["Enums"]["news_category"] | null
           created_at: string
           date_of_birth: string | null
@@ -464,6 +502,7 @@ export type Database = {
           employment_id: string | null
           full_name: string
           id: string
+          is_banned: boolean | null
           monthly_sub_active: boolean | null
           pending_payout: number | null
           phone: string | null
@@ -489,6 +528,8 @@ export type Database = {
             | Database["public"]["Enums"]["approval_status"]
             | null
           avatar_url?: string | null
+          ban_reason?: string | null
+          banned_until?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
           date_of_birth?: string | null
@@ -497,6 +538,7 @@ export type Database = {
           employment_id?: string | null
           full_name: string
           id: string
+          is_banned?: boolean | null
           monthly_sub_active?: boolean | null
           pending_payout?: number | null
           phone?: string | null
@@ -522,6 +564,8 @@ export type Database = {
             | Database["public"]["Enums"]["approval_status"]
             | null
           avatar_url?: string | null
+          ban_reason?: string | null
+          banned_until?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
           date_of_birth?: string | null
@@ -530,6 +574,7 @@ export type Database = {
           employment_id?: string | null
           full_name?: string
           id?: string
+          is_banned?: boolean | null
           monthly_sub_active?: boolean | null
           pending_payout?: number | null
           phone?: string | null
