@@ -1813,6 +1813,40 @@ export default function AdminPanel() {
           </ScrollArea>
         </DialogContent>
       </Dialog>
+
+      {/* ===== BAN DIALOG ===== */}
+      <Dialog open={banDialogOpen} onOpenChange={setBanDialogOpen}>
+        <DialogContent className="max-w-md bg-[hsl(0,0%,10%)] border-[hsl(0,0%,20%)] text-white">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Ban className="w-5 h-5 text-red-400" /> Ban User</DialogTitle></DialogHeader>
+          {banTargetUser && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 p-3 rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)]">
+                <Avatar className="w-10 h-10"><AvatarImage src={banTargetUser.avatar_url || undefined} /><AvatarFallback>{banTargetUser.full_name[0]}</AvatarFallback></Avatar>
+                <div><p className="text-sm font-bold">{banTargetUser.full_name}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">@{banTargetUser.username} • {ROLE_LABELS[banTargetUser.role]}</p></div>
+              </div>
+              <div>
+                <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ban Duration</label>
+                <Select value={banDuration} onValueChange={setBanDuration}>
+                  <SelectTrigger className="h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
+                    <SelectItem value="7d">7 Days</SelectItem>
+                    <SelectItem value="30d">30 Days</SelectItem>
+                    <SelectItem value="permanent">Permanent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Reason</label>
+                <Textarea className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" rows={3} placeholder="Reason for ban..." value={banReason} onChange={e => setBanReason(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <Button className="flex-1 bg-red-600 text-white hover:bg-red-700" onClick={banUserWithReason}>Ban User</Button>
+                <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => setBanDialogOpen(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
