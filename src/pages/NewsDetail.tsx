@@ -316,7 +316,7 @@ export default function NewsDetailPage() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Top Bar */}
-      <div className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+      <div className="sticky top-0 z-50 glass-header">
         <div className="flex items-center justify-between px-3 py-2.5 max-w-4xl mx-auto">
           <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-foreground hover:text-primary transition-colors">
             <ArrowLeft className="w-5 h-5" />
@@ -373,7 +373,7 @@ export default function NewsDetailPage() {
           </AnimatePresence>
 
           {/* Controls Overlay */}
-          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="absolute bottom-0 inset-x-0 glass-nav p-4 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 border-t-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <button onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
