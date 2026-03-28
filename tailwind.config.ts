@@ -57,7 +57,6 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        // Legacy news tokens
         news: {
           red: "hsl(var(--news-red))",
           blue: "hsl(var(--news-blue))",
@@ -66,7 +65,6 @@ export default {
           gold: "hsl(var(--news-gold))",
           green: "hsl(var(--news-green))",
         },
-        // YouTube tokens
         yt: {
           red: "hsl(var(--yt-red))",
           blue: "hsl(var(--yt-blue))",
@@ -96,8 +94,8 @@ export default {
           to: { height: "0" },
         },
         "fade-in": {
-          from: { opacity: "0" },
-          to: { opacity: "1" },
+          from: { opacity: "0", transform: "translateY(6px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
         },
         "scale-in": {
           from: { transform: "scale(0.95)", opacity: "0" },
@@ -107,18 +105,49 @@ export default {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
+        "gradient-shift": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" },
+        },
+        float: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-6px)" },
+        },
+        "pulse-glow": {
+          "0%, 100%": { boxShadow: "0 0 10px hsl(0 100% 50% / 0.2)" },
+          "50%": { boxShadow: "0 0 25px hsl(0 100% 50% / 0.4)" },
+        },
+        "slide-up": {
+          from: { opacity: "0", transform: "translateY(20px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "count-up": {
+          from: { opacity: "0", transform: "translateY(10px) scale(0.8)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        "fade-in": "fade-in 0.2s ease-out",
+        "fade-in": "fade-in 0.3s ease-out",
         "scale-in": "scale-in 0.2s ease-out",
         shimmer: "shimmer 2s linear infinite",
+        "gradient-shift": "gradient-shift 3s ease infinite",
+        float: "float 3s ease-in-out infinite",
+        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
+        "slide-up": "slide-up 0.4s ease-out",
+        "count-up": "count-up 0.5s ease-out",
       },
       boxShadow: {
         glow: "0 0 16px hsl(0 100% 50% / 0.2)",
+        "glow-lg": "0 0 30px hsl(0 100% 50% / 0.15)",
         card: "0 2px 8px hsl(0 0% 0% / 0.08)",
         elevated: "0 4px 16px hsl(0 0% 0% / 0.12)",
+        "elevated-lg": "0 8px 32px hsl(0 0% 0% / 0.16)",
+        glass: "0 8px 32px hsl(0 0% 0% / 0.08)",
+      },
+      backdropBlur: {
+        xs: "2px",
       },
     },
   },

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import breakingFrame from "@/assets/news-frame-breaking.png";
 import liveFrame from "@/assets/news-frame-live.png";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { motion } from "framer-motion";
 
 interface NewsCardProps {
   id: string;
@@ -42,13 +43,14 @@ interface NewsCardProps {
   onReporterClick?: () => void;
   variant?: "feed" | "grid" | "compact";
   commentCount?: number;
+  index?: number;
 }
 
 export function NewsCard({
   id, videoUrl, thumbnailUrl, caption, category, city, state, likes, views, createdAt,
   reporter, isLiked = false, isLive = false, isFeatured = false,
   onLike, onComment, onShare, onReporterClick,
-  variant = "feed", commentCount = 0,
+  variant = "feed", commentCount = 0, index = 0,
 }: NewsCardProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -56,6 +58,7 @@ export function NewsCard({
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
+  const [liked, setLiked] = useState(isLiked);
 
   useEffect(() => {
     if (!user || !reporter.id || user.id === reporter.id) return;
@@ -78,6 +81,12 @@ export function NewsCard({
       }
     } catch (error) { console.error("Follow error:", error); }
     finally { setFollowLoading(false); }
+  };
+
+  const handleLikeClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLiked(!liked);
+    onLike?.();
   };
 
   const formatCount = (count: number) => {
@@ -104,26 +113,29 @@ export function NewsCard({
     else { navigator.clipboard.writeText(url); toast.success("Link copied!"); }
   };
 
-
-  // ---- YouTube Compact Card (grid/compact) ----
+  // ---- Compact/Grid Card ----
   if (variant === "compact" || variant === "grid") {
     return (
-      <div className="group cursor-pointer" onClick={handleCardClick}>
-        <div className="relative aspect-video bg-muted rounded-xl overflow-hidden">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: index * 0.03, duration: 0.3 }}
+        className="group cursor-pointer"
+        onClick={handleCardClick}
+      >
+        <div className="relative aspect-video bg-muted rounded-xl overflow-hidden card-hover-lift">
           {thumbnailUrl ? (
             <img src={thumbnailUrl} alt={caption} className="w-full h-full object-cover" />
           ) : (
-            <video
-              src={videoUrl}
-              className="w-full h-full object-cover"
-              muted playsInline preload="metadata"
-            />
+            <video src={videoUrl} className="w-full h-full object-cover" muted playsInline preload="metadata" />
           )}
           <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded">
             {formatCount(views)} views
           </div>
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
-            <Play className="w-10 h-10 text-white drop-shadow-lg" fill="white" />
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 bg-black/20">
+            <div className="w-10 h-10 rounded-full bg-primary/90 flex items-center justify-center shadow-lg">
+              <Play className="w-4 h-4 text-primary-foreground ml-0.5" fill="currentColor" />
+            </div>
           </div>
           {isLive && <div className="absolute top-2 left-2"><LiveBadge variant="live" /></div>}
           {isFeatured && !isLive && <div className="absolute top-2 left-2"><LiveBadge variant="breaking" /></div>}
@@ -140,19 +152,21 @@ export function NewsCard({
             <p className="text-xs text-muted-foreground">{formatCount(views)} views · {timeAgo} ago</p>
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
-  // ---- YouTube Feed Card (mobile) ----
+  // ---- Feed Card (mobile) ----
   const overlayFrame = isLive ? liveFrame : isFeatured ? breakingFrame : null;
 
   return (
-    <div className="news-card bg-card mb-3">
-      <div
-        className="relative aspect-video bg-muted cursor-pointer"
-        onClick={handleCardClick}
-      >
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.04, duration: 0.3 }}
+      className="news-card bg-card mb-3"
+    >
+      <div className="relative aspect-video bg-muted cursor-pointer" onClick={handleCardClick}>
         {thumbnailUrl ? (
           <img src={thumbnailUrl} alt={caption} className="w-full h-full object-cover" />
         ) : (
@@ -162,8 +176,10 @@ export function NewsCard({
         <div className="absolute bottom-2 right-2 bg-black/80 text-white text-[11px] font-medium px-1.5 py-0.5 rounded z-20">
           {formatCount(views)} views
         </div>
-        <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-opacity bg-black/10">
-          <Play className="w-14 h-14 text-white drop-shadow-lg" fill="white" />
+        <div className="absolute inset-0 flex items-center justify-center z-20 opacity-0 hover:opacity-100 transition-all duration-300 bg-black/20">
+          <div className="w-14 h-14 rounded-full bg-primary/90 flex items-center justify-center shadow-glow">
+            <Play className="w-6 h-6 text-primary-foreground ml-0.5" fill="currentColor" />
+          </div>
         </div>
         {isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="live" /></div>}
         {isFeatured && !isLive && <div className="absolute top-3 left-3 z-30"><LiveBadge variant="breaking" /></div>}
@@ -187,19 +203,24 @@ export function NewsCard({
             {location && (<><span>·</span><span className="flex items-center gap-0.5"><MapPin className="w-3 h-3" />{location}</span></>)}
           </div>
         </div>
-        <button className="shrink-0 mt-1 text-muted-foreground hover:text-foreground"><MoreHorizontal className="w-5 h-5" /></button>
+        <button className="shrink-0 mt-1 text-muted-foreground hover:text-foreground transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
       </div>
 
       <div className="flex items-center gap-3 sm:gap-4 px-3 sm:px-4 pb-3 flex-wrap">
-        <button onClick={(e) => { e.stopPropagation(); onLike?.(); }} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
-          <Heart className={cn("w-5 h-5", isLiked && "text-primary fill-primary")} />
+        <motion.button
+          whileTap={{ scale: 1.3 }}
+          transition={{ type: "spring", stiffness: 400 }}
+          onClick={handleLikeClick}
+          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <Heart className={cn("w-5 h-5 transition-all", liked && "text-primary fill-primary")} />
           <span className="text-xs font-medium">{formatCount(likes)}</span>
-        </button>
-        <button onClick={(e) => { e.stopPropagation(); handleCardClick(); }} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
+        </motion.button>
+        <button onClick={(e) => { e.stopPropagation(); handleCardClick(); }} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors">
           <MessageCircle className="w-5 h-5" />
           <span className="text-xs font-medium">{commentCount}</span>
         </button>
-        <button onClick={handleNativeShare} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
+        <button onClick={handleNativeShare} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors">
           <Share2 className="w-5 h-5" />
           <span className="text-xs font-medium hidden sm:inline">Share</span>
         </button>
@@ -211,6 +232,6 @@ export function NewsCard({
           <span className="hidden sm:inline">WhatsApp</span>
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 }

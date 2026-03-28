@@ -10,10 +10,10 @@ import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
+import { motion } from "framer-motion";
 
 interface ChannelPost {
   id: string;
@@ -78,7 +78,6 @@ export default function HomePage() {
           ...item,
           channel: Array.isArray(item.channel) ? item.channel[0] : item.channel,
         })) as ChannelPost[];
-        // Shuffle for random order
         for (let i = mapped.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [mapped[i], mapped[j]] = [mapped[j], mapped[i]];
@@ -100,18 +99,18 @@ export default function HomePage() {
   return (
     <AppLayout>
       {/* Breaking News Ticker */}
-      <div className="bg-primary overflow-hidden relative">
+      <div className="bg-gradient-to-r from-primary via-primary to-primary/90 overflow-hidden relative">
         <div className="flex items-center py-2 px-4 gap-3">
           <LiveBadge variant="breaking" className="shrink-0 z-10" />
           <div className="overflow-hidden flex-1 relative">
             <div className="ticker-scroll flex gap-20 whitespace-nowrap">
-              <span className="text-xs text-white font-medium flex items-center gap-1.5">
+              <span className="text-xs text-primary-foreground font-medium flex items-center gap-1.5">
                 <Zap className="w-3 h-3" /> BREAKING: Latest updates from across India
               </span>
-              <span className="text-xs text-white font-medium">
+              <span className="text-xs text-primary-foreground font-medium">
                 📰 Stay informed with MSS Newz — Your trusted news source
               </span>
-              <span className="text-xs text-white font-medium">
+              <span className="text-xs text-primary-foreground font-medium">
                 🔴 Real-time coverage • Download the app now
               </span>
             </div>
@@ -122,8 +121,8 @@ export default function HomePage() {
       {/* Location Selector */}
       <Sheet open={locationOpen} onOpenChange={setLocationOpen}>
         <SheetTrigger asChild>
-          <button className="flex items-center gap-2 px-4 py-2.5 bg-card border-b border-border w-full text-left hover:bg-secondary transition-colors">
-            <MapPin className="w-4 h-4 text-muted-foreground" />
+          <button className="flex items-center gap-2 px-4 py-2.5 glass-card w-full text-left hover:bg-secondary/50 transition-all duration-200 border-0 border-b border-border">
+            <MapPin className="w-4 h-4 text-primary" />
             <span className="text-sm text-foreground font-medium flex-1">{displayLocation}</span>
             <ChevronDown className="w-4 h-4 text-muted-foreground" />
           </button>
@@ -169,7 +168,7 @@ export default function HomePage() {
       </Sheet>
 
       {/* YouTube-style Category Chips */}
-      <div className="sticky top-[52px] z-30 bg-card border-b border-border">
+      <div className="sticky top-[52px] z-30 glass-header">
         <CategoryTabs
           tabs={HOME_TABS}
           activeTab={activeTab}
@@ -182,16 +181,23 @@ export default function HomePage() {
         <div className="px-4 pt-4 pb-2 border-b border-border">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <Tv className="w-4 h-4 text-muted-foreground" />
+              <Tv className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-bold text-foreground">From Channels</h3>
             </div>
-            <button onClick={() => navigate("/channels")} className="text-xs text-accent font-medium hover:underline">View all</button>
+            <button onClick={() => navigate("/channels")} className="text-xs text-primary font-medium hover:underline">View all</button>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
-            {channelPosts.map(post => (
-              <div key={post.id} className="min-w-[220px] max-w-[220px] shrink-0 cursor-pointer group" onClick={() => navigate(`/channel/${post.channel.username}`)}>
+            {channelPosts.map((post, i) => (
+              <motion.div
+                key={post.id}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.05, duration: 0.3 }}
+                className="min-w-[220px] max-w-[220px] shrink-0 cursor-pointer group"
+                onClick={() => navigate(`/channel/${post.channel.username}`)}
+              >
                 {/* Thumbnail */}
-                <div className="aspect-video bg-muted rounded-xl overflow-hidden relative">
+                <div className="aspect-video bg-muted rounded-xl overflow-hidden relative card-hover-lift">
                   {post.post_type === "video" && post.video_url ? (
                     <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
                   ) : post.post_type === "image" && post.image_urls?.[0] ? (
@@ -202,8 +208,10 @@ export default function HomePage() {
                     </div>
                   )}
                   {post.post_type === "video" && (
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/10">
-                      <Play className="w-8 h-8 text-white drop-shadow-lg" fill="white" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20">
+                      <div className="w-10 h-10 rounded-full bg-primary/90 flex items-center justify-center">
+                        <Play className="w-4 h-4 text-primary-foreground ml-0.5" fill="currentColor" />
+                      </div>
                     </div>
                   )}
                   <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
@@ -221,7 +229,7 @@ export default function HomePage() {
                     <p className="text-[11px] text-muted-foreground mt-0.5">{post.channel.full_name}</p>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>

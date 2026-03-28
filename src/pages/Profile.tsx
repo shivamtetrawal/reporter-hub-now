@@ -123,8 +123,12 @@ export default function ProfilePage() {
     <AppLayout headerTitle="Profile" showSearch={false}>
       <div className="pb-24">
         {/* Hero Cover with Gradient */}
-        <div className={cn("relative h-32 bg-gradient-to-br", config.gradient)}>
-          <div className="absolute inset-0 bg-black/20" />
+        <div className={cn("relative h-36 bg-gradient-to-br", config.gradient, "overflow-hidden")}>
+          <div className="absolute inset-0 bg-black/20 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 opacity-20">
+            <div className="absolute top-4 right-8 w-24 h-24 rounded-full bg-white/20 blur-2xl" />
+            <div className="absolute bottom-2 left-12 w-32 h-32 rounded-full bg-white/10 blur-3xl" />
+          </div>
           <div className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-sm">
             <RoleIcon className="w-3.5 h-3.5 text-white" />
             <span className="text-[11px] font-semibold text-white">{config.label}</span>
@@ -135,10 +139,12 @@ export default function ProfilePage() {
         <div className="px-4 -mt-14 relative z-10">
           <div className="flex items-end gap-4">
             <div className="relative group">
-              <Avatar className="w-24 h-24 border-4 border-background shadow-elevated">
-                <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback className="bg-primary/20 text-primary text-2xl font-headline">{profile.full_name.charAt(0)}</AvatarFallback>
-              </Avatar>
+              <div className="gradient-ring">
+                <Avatar className="w-24 h-24 border-4 border-background shadow-elevated">
+                  <AvatarImage src={profile.avatar_url || undefined} />
+                  <AvatarFallback className="bg-primary/20 text-primary text-2xl font-headline">{profile.full_name.charAt(0)}</AvatarFallback>
+                </Avatar>
+              </div>
               {/* Camera overlay for upload */}
               <button
                 onClick={() => avatarInputRef.current?.click()}
@@ -183,12 +189,18 @@ export default function ProfilePage() {
               { label: "Followers", value: stats.followers, icon: Users },
               { label: "Following", value: stats.following, icon: Heart },
               { label: "Likes", value: stats.likes, icon: Star },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center p-2 sm:p-3 rounded-xl bg-card border border-border">
-                <stat.icon className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
+            ].map((stat, idx) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + (idx * 0.05) }}
+                className="text-center p-2 sm:p-3 rounded-xl glass-card"
+              >
+                <stat.icon className="w-4 h-4 mx-auto mb-1 text-primary/70" />
                 <p className="font-headline text-lg sm:text-xl text-foreground">{stat.value}</p>
                 <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
-              </div>
+              </motion.div>
             ))}
           </motion.div>
 

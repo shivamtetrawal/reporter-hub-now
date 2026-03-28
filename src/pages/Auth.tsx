@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Newspaper, Gift, Upload, Calendar, GraduationCap, CreditCard, Tv, Crown, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -163,13 +164,45 @@ export default function AuthPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-xl overflow-hidden mb-3">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
+      {/* Left brand panel - desktop only */}
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary/10 via-accent/5 to-background items-center justify-center p-12 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute top-20 left-20 w-40 h-40 rounded-full bg-primary blur-3xl animate-float" />
+          <div className="absolute bottom-32 right-16 w-56 h-56 rounded-full bg-accent blur-3xl animate-float" style={{ animationDelay: '1.5s' }} />
+        </div>
+        <div className="text-center relative z-10">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="w-24 h-24 rounded-2xl overflow-hidden mx-auto mb-6 shadow-glow-lg">
+              <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
+            </div>
+            <h1 className="text-4xl font-bold text-foreground mb-3">
+              MSS <span className="text-primary">NEWZ</span>
+            </h1>
+            <p className="text-lg text-muted-foreground max-w-sm mx-auto">
+              Your trusted platform for real-time news, reporting, and community journalism.
+            </p>
+          </motion.div>
+        </div>
+      </div>
+
+      {/* Right form panel */}
+      <div className="flex-1 flex flex-col items-center justify-center p-4 lg:p-8">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-md"
+      >
+        {/* Logo - mobile only */}
+        <div className="flex flex-col items-center mb-8 lg:hidden">
+          <motion.div animate={{ y: [0, -4, 0] }} transition={{ duration: 3, repeat: Infinity }} className="w-16 h-16 rounded-xl overflow-hidden mb-3 shadow-glow">
             <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
-          </div>
+          </motion.div>
           <h1 className="text-2xl font-bold text-foreground">
             MSS <span className="text-primary">NEWZ</span>
           </h1>
@@ -178,7 +211,7 @@ export default function AuthPage() {
           </p>
         </div>
 
-        <Card className="border border-border shadow-card">
+        <Card className="glass-card border-0 shadow-elevated">
           <CardContent className="pt-6">
             {/* Tab toggle */}
             <div className="flex border border-border rounded-lg overflow-hidden mb-6">
@@ -383,7 +416,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <Button type="submit" className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded-lg" disabled={loading || processing}>
+              <Button type="submit" className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded-xl shadow-glow transition-all duration-300 hover:shadow-glow-lg" disabled={loading || processing}>
                 {loading ? "Loading..." : mode === "login" ? "Sign In" : selectedRole === "free" ? "Create Free Account" : `Continue to Payment — ₹${getPrice()}`}
               </Button>
             </form>
@@ -396,6 +429,7 @@ export default function AuthPage() {
             </div>
           </CardContent>
         </Card>
+      </motion.div>
       </div>
     </div>
   );
