@@ -61,7 +61,7 @@ export default function ExplorePage() {
   return (
     <AppLayout headerTitle="Explore" showSearch={false}>
       {/* Search */}
-      <div className="px-4 py-3 bg-card border-b border-border/50">
+      <div className="px-4 py-3 glass-header border-b-0">
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
