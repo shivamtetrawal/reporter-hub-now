@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { NewsCard } from "./NewsCard";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { motion } from "framer-motion";
 
 interface NewsItem {
   id: string;
@@ -51,17 +52,12 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
   const lastItemRef = useRef<HTMLDivElement | null>(null);
 
   const ITEMS_PER_PAGE = limit || 10;
-
-  // Determine effective variant based on screen size
   const effectiveVariant = variant === "feed" && !isMobile ? "compact" : variant;
 
   useEffect(() => {
     if (!user) return;
     const fetchLikes = async () => {
-      const { data } = await supabase
-        .from("news_likes")
-        .select("news_id")
-        .eq("user_id", user.id);
+      const { data } = await supabase.from("news_likes").select("news_id").eq("user_id", user.id);
       if (data) setLikedNews(new Set(data.map(l => l.news_id)));
     };
     fetchLikes();
@@ -70,16 +66,9 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
   const fetchNews = useCallback(async (pageNum: number, refresh = false) => {
     try {
       if (pageNum === 0) setLoading(true);
-
       let query = supabase
         .from("news")
-        .select(`
-          id, video_url, thumbnail_url, caption, category, city, state,
-          likes, views, created_at, is_featured,
-          reporter:profiles!news_reporter_id_fkey (
-            id, full_name, username, avatar_url
-          )
-        `)
+        .select(`id, video_url, thumbnail_url, caption, category, city, state, likes, views, created_at, is_featured, reporter:profiles!news_reporter_id_fkey (id, full_name, username, avatar_url)`)
         .eq("status", "approved")
         .order("created_at", { ascending: false })
         .range(pageNum * ITEMS_PER_PAGE, (pageNum + 1) * ITEMS_PER_PAGE - 1);
@@ -87,16 +76,11 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
       if (category) query = query.eq("category", category as any);
       if (state) query = query.eq("state", state);
       if (reporterId) query = query.eq("reporter_id", reporterId);
-      
-      // District-based filtering for home feed
-      if (districtOnly && district) {
-        query = query.eq("city", district);
-      }
+      if (districtOnly && district) query = query.eq("city", district);
 
       const { data, error } = await query;
       if (error) throw error;
 
-      // Shuffle the results for random feed
       const shuffled = (data || []).map(item => ({
         ...item,
         reporter: Array.isArray(item.reporter) ? item.reporter[0] : item.reporter,
@@ -105,15 +89,13 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
         const j = Math.floor(Math.random() * (i + 1));
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
-      const formattedData = shuffled;
 
       if (refresh || pageNum === 0) {
-        setNews(formattedData);
+        setNews(shuffled);
       } else {
-        setNews(prev => [...prev, ...formattedData]);
+        setNews(prev => [...prev, ...shuffled]);
       }
-
-      setHasMore(!limit && formattedData.length === ITEMS_PER_PAGE);
+      setHasMore(!limit && shuffled.length === ITEMS_PER_PAGE);
       setPage(pageNum);
     } catch (error) {
       console.error("Error fetching news:", error);
@@ -122,23 +104,17 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
     }
   }, [category, state, district, reporterId, ITEMS_PER_PAGE, limit, districtOnly]);
 
-  useEffect(() => {
-    fetchNews(0);
-  }, [fetchNews]);
+  useEffect(() => { fetchNews(0); }, [fetchNews]);
 
   useEffect(() => {
     if (limit) return;
     if (observerRef.current) observerRef.current.disconnect();
-
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
-          fetchNews(page + 1);
-        }
+        if (entries[0].isIntersecting && hasMore && !loading) fetchNews(page + 1);
       },
       { threshold: 0.1 }
     );
-
     if (lastItemRef.current) observerRef.current.observe(lastItemRef.current);
     return () => observerRef.current?.disconnect();
   }, [hasMore, loading, page, fetchNews, limit]);
@@ -148,9 +124,7 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
       .channel("news-feed")
       .on("postgres_changes", { event: "*", schema: "public", table: "news" },
         (payload) => {
-          if (payload.eventType === "INSERT" && payload.new.status === "approved") {
-            fetchNews(0, true);
-          }
+          if (payload.eventType === "INSERT" && payload.new.status === "approved") fetchNews(0, true);
         }
       )
       .subscribe();
@@ -176,28 +150,31 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
 
   if (loading && news.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      <div className="flex flex-col items-center justify-center py-16 gap-3">
+        <div className="w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        <p className="text-xs text-muted-foreground">Loading news...</p>
       </div>
     );
   }
 
   if (news.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-        <p className="text-muted-foreground text-sm">No news available yet</p>
-        <button onClick={() => fetchNews(0, true)} className="flex items-center gap-1.5 text-primary text-sm mt-2">
+      <div className="flex flex-col items-center justify-center py-16 text-center px-4">
+        <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mb-3">
+          <RefreshCw className="w-6 h-6 text-muted-foreground" />
+        </div>
+        <p className="text-muted-foreground text-sm font-medium">No news available yet</p>
+        <button onClick={() => fetchNews(0, true)} className="flex items-center gap-1.5 text-primary text-sm mt-3 font-medium hover:underline">
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </button>
       </div>
     );
   }
 
-  // Horizontal layout for Explore sections (renders as fragments for CSS grid)
   if (layout === "horizontal") {
     return (
       <>
-        {news.map((item) => (
+        {news.map((item, index) => (
           <NewsCard
             key={item.id}
             id={item.id}
@@ -210,32 +187,24 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
             likes={item.likes}
             views={item.views}
             createdAt={item.created_at}
-            reporter={{
-              id: item.reporter.id,
-              name: item.reporter.full_name,
-              username: item.reporter.username,
-              avatarUrl: item.reporter.avatar_url || undefined,
-            }}
+            reporter={{ id: item.reporter.id, name: item.reporter.full_name, username: item.reporter.username, avatarUrl: item.reporter.avatar_url || undefined }}
             isLiked={likedNews.has(item.id)}
             isFeatured={item.is_featured || false}
             onLike={() => handleLike(item.id)}
             variant="compact"
+            index={index}
           />
         ))}
       </>
     );
   }
 
-  // Grid layout for compact cards (desktop/tablet)
   if (effectiveVariant === "compact") {
     return (
       <div className="px-4 py-3">
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {news.map((item, index) => (
-            <div
-              key={item.id}
-              ref={index === news.length - 1 ? lastItemRef : null}
-            >
+            <div key={item.id} ref={index === news.length - 1 ? lastItemRef : null}>
               <NewsCard
                 id={item.id}
                 videoUrl={item.video_url}
@@ -247,24 +216,19 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
                 likes={item.likes}
                 views={item.views}
                 createdAt={item.created_at}
-                reporter={{
-                  id: item.reporter.id,
-                  name: item.reporter.full_name,
-                  username: item.reporter.username,
-                  avatarUrl: item.reporter.avatar_url || undefined,
-                }}
+                reporter={{ id: item.reporter.id, name: item.reporter.full_name, username: item.reporter.username, avatarUrl: item.reporter.avatar_url || undefined }}
                 isLiked={likedNews.has(item.id)}
                 isFeatured={item.is_featured || false}
                 onLike={() => handleLike(item.id)}
                 variant="compact"
+                index={index}
               />
             </div>
           ))}
         </div>
-
         {hasMore && !limit && (
-          <div className="flex justify-center py-6">
-            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+          <div className="flex justify-center py-8">
+            <div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
           </div>
         )}
       </div>
@@ -274,10 +238,7 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
   return (
     <div className={variant === "grid" ? "space-y-3" : ""}>
       {news.map((item, index) => (
-        <div
-          key={item.id}
-          ref={index === news.length - 1 ? lastItemRef : null}
-        >
+        <div key={item.id} ref={index === news.length - 1 ? lastItemRef : null}>
           <NewsCard
             id={item.id}
             videoUrl={item.video_url}
@@ -289,18 +250,13 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
             likes={item.likes}
             views={item.views}
             createdAt={item.created_at}
-            reporter={{
-              id: item.reporter.id,
-              name: item.reporter.full_name,
-              username: item.reporter.username,
-              avatarUrl: item.reporter.avatar_url || undefined,
-            }}
+            reporter={{ id: item.reporter.id, name: item.reporter.full_name, username: item.reporter.username, avatarUrl: item.reporter.avatar_url || undefined }}
             isLiked={likedNews.has(item.id)}
             isFeatured={item.is_featured || false}
             onLike={() => handleLike(item.id)}
             variant={variant}
+            index={index}
           />
-
           {showAds && (index + 1) % 3 === 0 && profile?.role === "free" && (
             <div className="p-4 border-b border-border">
               <p className="text-[10px] text-muted-foreground text-center mb-2">Advertisement</p>
@@ -311,10 +267,9 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
           )}
         </div>
       ))}
-
       {hasMore && !limit && (
-        <div className="flex justify-center py-6">
-          <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+        <div className="flex justify-center py-8">
+          <div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
         </div>
       )}
     </div>
