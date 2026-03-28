@@ -189,12 +189,12 @@ export default function ProfilePage() {
               { label: "Followers", value: stats.followers, icon: Users },
               { label: "Following", value: stats.following, icon: Heart },
               { label: "Likes", value: stats.likes, icon: Star },
-            ].map((stat) => (
+            ].map((stat, idx) => (
               <motion.div
                 key={stat.label}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 + (index * 0.05) }}
+                transition={{ delay: 0.1 + (idx * 0.05) }}
                 className="text-center p-2 sm:p-3 rounded-xl glass-card"
               >
                 <stat.icon className="w-4 h-4 mx-auto mb-1 text-primary/70" />
