@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* MSS Newz — YouTube-Inspired Design System */
+/* MSS Newz — Futuristic Design System */
 
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 
@@ -48,13 +48,17 @@
     --yt-chip-active: 0 0% 6%;
     --yt-hover: 0 0% 94%;
 
-    /* Legacy tokens for compatibility */
+    /* Legacy tokens */
     --news-red: 0 100% 50%;
     --news-blue: 210 100% 40%;
     --news-purple: 265 70% 55%;
     --news-orange: 25 95% 53%;
     --news-gold: 43 96% 50%;
     --news-green: 152 69% 42%;
+
+    /* Glass tokens */
+    --glass-bg: 0 0% 100% / 0.7;
+    --glass-border: 0 0% 100% / 0.2;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 6%;
@@ -98,6 +102,10 @@
     --yt-chip: 0 0% 20%;
     --yt-chip-active: 0 0% 93%;
     --yt-hover: 0 0% 16%;
+
+    /* Glass tokens dark */
+    --glass-bg: 0 0% 11% / 0.7;
+    --glass-border: 0 0% 100% / 0.08;
 
     --sidebar-background: 0 0% 11%;
     --sidebar-foreground: 0 0% 93%;
@@ -144,6 +152,74 @@
 }
 
 @layer components {
+  /* ===== Glassmorphism ===== */
+  .glass-card {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid hsl(var(--glass-border));
+    @apply shadow-elevated;
+  }
+
+  .glass-header {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-bottom: 1px solid hsl(var(--glass-border));
+  }
+
+  .glass-nav {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid hsl(var(--glass-border));
+  }
+
+  /* ===== Glow Effects ===== */
+  .glow-primary {
+    box-shadow: 0 0 20px hsl(0 100% 50% / 0.15), 0 0 60px hsl(0 100% 50% / 0.05);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 20px hsl(210 100% 50% / 0.15), 0 0 60px hsl(210 100% 50% / 0.05);
+  }
+
+  .glow-gold {
+    box-shadow: 0 0 20px hsl(43 96% 50% / 0.2), 0 0 60px hsl(43 96% 50% / 0.05);
+  }
+
+  /* ===== Gradient Border ===== */
+  .gradient-border {
+    position: relative;
+    border: none !important;
+  }
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, hsl(0 100% 50% / 0.4), hsl(210 100% 50% / 0.4), hsl(265 70% 55% / 0.4));
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: xor;
+    -webkit-mask-composite: xor;
+    pointer-events: none;
+  }
+
+  /* ===== Gradient Ring (avatar) ===== */
+  .gradient-ring {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)), hsl(var(--news-purple)));
+    padding: 2px;
+    border-radius: 9999px;
+  }
+
+  /* ===== Shimmer Skeleton ===== */
+  .shimmer {
+    background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.08) 50%, hsl(var(--muted)) 75%);
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded;
+  }
+
   /* Breaking news ticker */
   .ticker-scroll {
     animation: ticker 30s linear infinite;
@@ -189,26 +265,28 @@
     background: linear-gradient(0deg, hsl(0 0% 0% / 0.6) 0%, transparent 40%);
   }
 
-  /* Bottom navigation — YouTube style */
+  /* Bottom navigation — glass style */
   .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card;
+    @apply fixed bottom-0 left-0 right-0 z-50;
   }
 
   /* YouTube category chips */
   .yt-chip {
-    @apply px-3 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors;
+    @apply px-3 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all duration-200;
     background: hsl(var(--yt-chip));
     color: hsl(var(--foreground));
   }
   .yt-chip:hover {
     background: hsl(var(--yt-hover));
+    transform: scale(1.02);
   }
   .yt-chip-active {
     background: hsl(var(--yt-chip-active)) !important;
     color: hsl(var(--background)) !important;
+    box-shadow: 0 2px 8px hsl(0 0% 0% / 0.15);
   }
 
-  /* Gradient text - legacy support */
+  /* Gradient text */
   .gradient-text {
     @apply text-primary font-bold;
   }
@@ -226,6 +304,7 @@
   }
   .whatsapp-btn:hover {
     filter: brightness(1.1);
+    transform: scale(1.02);
   }
 
   /* YouTube-style scrollbar */
@@ -245,14 +324,14 @@
 
   /* Page enter animation */
   .page-enter {
-    animation: pageIn 0.2s ease-out;
+    animation: pageIn 0.3s ease-out;
   }
   @keyframes pageIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 
-  /* Glass - simplified for YouTube style */
+  /* Glass */
   .glass {
     @apply bg-card border-b border-border;
   }
@@ -267,9 +346,41 @@
   .badge-technology { background-color: rgb(6 182 212 / 0.1); color: rgb(6 182 212); }
   .badge-business { background-color: rgb(234 179 8 / 0.1); color: rgb(234 179 8); }
 
-  /* Active category tab - YouTube underline */
+  /* Active category tab */
   .category-tab-active {
     @apply text-foreground border-b-2 border-foreground font-medium;
+  }
+
+  /* Futuristic card hover */
+  .card-hover-lift {
+    @apply transition-all duration-300 ease-out;
+  }
+  .card-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px hsl(0 0% 0% / 0.12);
+  }
+
+  /* Animated underline for tabs */
+  .tab-underline {
+    @apply relative;
+  }
+  .tab-underline::after {
+    content: '';
+    @apply absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full;
+    transform: scaleX(0);
+    transition: transform 0.2s ease;
+  }
+  .tab-underline.active::after {
+    transform: scaleX(1);
+  }
+
+  /* Notification pulse dot */
+  .pulse-dot {
+    animation: pulseDot 2s ease-in-out infinite;
+  }
+  @keyframes pulseDot {
+    0%, 100% { box-shadow: 0 0 0 0 hsl(0 100% 50% / 0.5); }
+    50% { box-shadow: 0 0 0 6px hsl(0 100% 50% / 0); }
   }
 }
 
@@ -301,5 +412,13 @@
   }
   .interactive:active {
     transform: scale(0.98);
+  }
+
+  /* Text gradient utility */
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
 }
