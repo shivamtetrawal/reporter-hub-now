@@ -133,7 +133,25 @@ export default function ChannelProfilePage() {
 
   const formatCount = (count: number) => { if (count >= 100000) return `${(count / 100000).toFixed(1)} lakh`; if (count >= 1000) return `${(count / 1000).toFixed(1)}K`; return count.toString(); };
 
-  if (loading) return <AppLayout headerTitle="Channel"><div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></AppLayout>;
+  if (loading) return (
+    <AppLayout headerTitle="Channel">
+      <div className="space-y-4 p-4">
+        <div className="shimmer w-full h-32 sm:h-48 rounded-xl" />
+        <div className="flex items-center gap-4">
+          <div className="shimmer w-20 h-20 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <div className="shimmer h-5 w-40 rounded" />
+            <div className="shimmer h-4 w-24 rounded" />
+          </div>
+        </div>
+        <div className="flex gap-6">
+          <div className="shimmer h-10 w-20 rounded" />
+          <div className="shimmer h-10 w-20 rounded" />
+          <div className="shimmer h-10 w-20 rounded" />
+        </div>
+      </div>
+    </AppLayout>
+  );
   if (!channel) return <AppLayout headerTitle="Channel"><div className="flex flex-col items-center justify-center py-20"><p className="text-muted-foreground">Channel not found</p><Button variant="outline" className="mt-4" onClick={() => navigate("/channels")}>Browse Channels</Button></div></AppLayout>;
 
   const totalViews = posts.reduce((sum, p) => sum + (p.views || 0), 0);

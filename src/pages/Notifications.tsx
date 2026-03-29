@@ -5,7 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Skeleton } from "@/components/ui/skeleton";
+import { NotificationSkeleton } from "@/components/ui/ShimmerSkeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -118,17 +118,10 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        {/* Loading state */}
         {loading && (
           <div className="space-y-3">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-start gap-3.5 p-4 rounded-2xl bg-card border border-border/50">
-                <Skeleton className="w-11 h-11 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <NotificationSkeleton key={i} />
             ))}
           </div>
         )}
