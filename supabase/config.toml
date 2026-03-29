@@ -1,5 +1,8 @@
 project_id = "tvxuavekxzmkcbfsarcb"
 
+[storage]
+file_size_limit = "500MiB"
+
 [functions.create-razorpay-order]
 verify_jwt = false
 
