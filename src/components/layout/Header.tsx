@@ -25,7 +25,7 @@ export function Header({ showSearch = true, title }: HeaderProps) {
           <motion.div
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="w-[88px] h-[88px] rounded-lg overflow-hidden"
+            className="w-14 h-14 rounded-lg overflow-hidden"
           >
             <img src={appLogo} alt="MSS Newz" className="w-full h-full object-contain" />
           </motion.div>
