@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
 import { LiveBadge } from "@/components/ui/LiveBadge";
 import { NewsCard } from "@/components/news/NewsCard";
