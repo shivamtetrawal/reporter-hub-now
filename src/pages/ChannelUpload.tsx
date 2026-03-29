@@ -39,7 +39,7 @@ export default function ChannelUploadPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) { toast.error("Please select a video file"); return; }
-    if (file.size > 100 * 1024 * 1024) { toast.error("Video must be less than 100MB"); return; }
+    if (file.size > 500 * 1024 * 1024) { toast.error("Video must be less than 500MB"); return; }
     setVideoFile(file);
     setVideoPreview(URL.createObjectURL(file));
   };

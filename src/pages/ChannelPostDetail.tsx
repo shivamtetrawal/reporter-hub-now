@@ -134,7 +134,17 @@ export default function ChannelPostDetail() {
   if (loading) {
     return (
       <AppLayout headerTitle="Post">
-        <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+        <div className="max-w-6xl mx-auto p-4 space-y-4">
+          <div className="shimmer w-full aspect-video rounded-xl" />
+          <div className="shimmer h-6 w-3/4 rounded" />
+          <div className="flex items-center gap-3">
+            <div className="shimmer w-10 h-10 rounded-full" />
+            <div className="space-y-1.5 flex-1">
+              <div className="shimmer h-4 w-32 rounded" />
+              <div className="shimmer h-3 w-20 rounded" />
+            </div>
+          </div>
+        </div>
       </AppLayout>
     );
   }

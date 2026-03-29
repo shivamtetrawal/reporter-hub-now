@@ -6,6 +6,7 @@ import { NewsCard } from "./NewsCard";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
+import { NewsCardSkeleton } from "@/components/ui/ShimmerSkeleton";
 
 interface NewsItem {
   id: string;
@@ -150,9 +151,10 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
 
   if (loading && news.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-        <p className="text-xs text-muted-foreground">Loading news...</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 px-4 py-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <NewsCardSkeleton key={i} />
+        ))}
       </div>
     );
   }
