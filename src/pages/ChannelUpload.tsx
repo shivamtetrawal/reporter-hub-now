@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon } from "lucide-react";
+import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon, Film } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -284,6 +284,16 @@ export default function ChannelUploadPage() {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>Your post will be reviewed by an admin before publishing.</AlertDescription>
         </Alert>
+
+        {/* Upload Reel Link */}
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full mb-4 border-[hsl(0,100%,50%)]/30 text-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,50%)]/10"
+          onClick={() => navigate("/upload-reel")}
+        >
+          <Film className="w-4 h-4 mr-2" /> Upload a Reel Instead
+        </Button>
 
         <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0)}>
           {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Submit for Review"}

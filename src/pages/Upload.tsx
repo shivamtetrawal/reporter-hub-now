@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon,
+  Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon, Film,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -416,6 +416,16 @@ export default function UploadPage() {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>Your post will be reviewed by your district Bureau Chief before publishing.</AlertDescription>
         </Alert>
+
+        {/* Upload Reel Link */}
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full mb-4 border-[hsl(0,100%,50%)]/30 text-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,50%)]/10"
+          onClick={() => navigate("/upload-reel")}
+        >
+          <Film className="w-4 h-4 mr-2" /> Upload a Reel Instead
+        </Button>
 
         {/* Submit Button - RED bg, WHITE text */}
         <Button

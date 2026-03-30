@@ -7,7 +7,7 @@ import {
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
   Mail, CreditCard, ExternalLink, Copy, X, ArrowLeft, Timer, Tv, Image,
   Settings, UserCheck, UserX, Database, Globe, Lock, Unlock, RotateCcw,
-  Upload, Camera, ImageIcon, LayoutDashboard, Menu, ChevronRight, Headphones
+  Upload, Camera, ImageIcon, LayoutDashboard, Menu, ChevronRight, Headphones, Film
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -275,6 +275,16 @@ export default function AdminPanel() {
   const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
   const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
 
+  // Reels
+  const [reelsList, setReelsList] = useState<any[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(true);
+  const [reelsStatus, setReelsStatus] = useState("all");
+  const [reelsSearch, setReelsSearch] = useState("");
+  const [reelBoostViews, setReelBoostViews] = useState<Record<string, string>>({});
+  const [reelBoostLikes, setReelBoostLikes] = useState<Record<string, string>>({});
+  const [selectedReel, setSelectedReel] = useState<any>(null);
+  const [reelDetailOpen, setReelDetailOpen] = useState(false);
+
   // Comments
   const [allComments, setAllComments] = useState<any[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
@@ -441,6 +451,15 @@ export default function AdminPanel() {
     setChannelPostsLoading(false);
   };
 
+  const fetchReels = async () => {
+    setReelsLoading(true);
+    let query = supabase.from("reels").select(`id, title, description, video_url, thumbnail_url, views, likes, status, created_at, tags, user_id, user:profiles!reels_user_id_fkey(full_name, username, avatar_url, role)`).order("created_at", { ascending: false }).limit(200);
+    if (reelsStatus !== "all") query = query.eq("status", reelsStatus as any);
+    const { data } = await query;
+    setReelsList((data || []).map(item => ({ ...item, user: Array.isArray(item.user) ? item.user[0] : item.user })));
+    setReelsLoading(false);
+  };
+
   const fetchAllComments = async () => {
     setCommentsLoading(true);
     const { data } = await supabase.from("comments").select(`id, content, created_at, user_id, news_id`).order("created_at", { ascending: false }).limit(500);
@@ -483,6 +502,29 @@ export default function AdminPanel() {
   const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); await logAudit("approve", "channel_post", postId, {}); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
   const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); await logAudit("reject", "channel_post", postId, {}); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
   const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); await logAudit("delete", "channel_post", postId, {}); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
+  // Reels actions
+  const approveReel = async (reelId: string) => { await supabase.from("reels").update({ status: "approved" as any }).eq("id", reelId); await logAudit("approve", "reel", reelId, {}); toast.success("Approved"); fetchReels(); };
+  const rejectReel = async (reelId: string) => { await supabase.from("reels").update({ status: "rejected" as any }).eq("id", reelId); await logAudit("reject", "reel", reelId, {}); toast.success("Rejected"); fetchReels(); };
+  const deleteReel = async (reelId: string) => { await supabase.from("reels").delete().eq("id", reelId); await logAudit("delete", "reel", reelId, {}); toast.success("Deleted"); fetchReels(); };
+  const bulkApproveAllPendingReels = async () => { await supabase.from("reels").update({ status: "approved" as any }).eq("status", "pending" as any); await logAudit("bulk_approve", "reels", "all_pending", {}); toast.success("All approved"); fetchReels(); };
+  const boostReelViews = async (reelId: string, amount: number) => {
+    if (!amount || amount <= 0) { toast.error("Enter a valid number"); return; }
+    const reel = reelsList.find(r => r.id === reelId);
+    await supabase.from("reels").update({ views: (reel?.views || 0) + amount }).eq("id", reelId);
+    toast.success(`+${amount} views`);
+    setReelsList(prev => prev.map(r => r.id === reelId ? { ...r, views: (r.views || 0) + amount } : r));
+    if (selectedReel?.id === reelId) setSelectedReel((prev: any) => prev ? { ...prev, views: (prev.views || 0) + amount } : prev);
+    setReelBoostViews(prev => ({ ...prev, [reelId]: "" }));
+  };
+  const boostReelLikes = async (reelId: string, amount: number) => {
+    if (!amount || amount <= 0) { toast.error("Enter a valid number"); return; }
+    const reel = reelsList.find(r => r.id === reelId);
+    await supabase.from("reels").update({ likes: (reel?.likes || 0) + amount }).eq("id", reelId);
+    toast.success(`+${amount} likes`);
+    setReelsList(prev => prev.map(r => r.id === reelId ? { ...r, likes: (r.likes || 0) + amount } : r));
+    if (selectedReel?.id === reelId) setSelectedReel((prev: any) => prev ? { ...prev, likes: (prev.likes || 0) + amount } : prev);
+    setReelBoostLikes(prev => ({ ...prev, [reelId]: "" }));
+  };
   const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); await logAudit("approve", "news", newsId, {}); toast.success("Approved"); fetchNews(); fetchStats(); };
   const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); await logAudit("reject", "news", newsId, {}); toast.success("Rejected"); fetchNews(); fetchStats(); };
   const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); await logAudit("toggle_featured", "news", newsId, { featured: !current }); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
@@ -650,7 +692,7 @@ export default function AdminPanel() {
     fetchChatMessages(activeChatUser);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); } }, [isAdmin]);
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
@@ -668,6 +710,7 @@ export default function AdminPanel() {
   useEffect(() => { if (isAdmin) fetchUsers(); }, [isAdmin, roleFilter]);
   useEffect(() => { if (isAdmin) fetchNews(); }, [isAdmin, newsStatus]);
   useEffect(() => { if (isAdmin) fetchChannelPosts(); }, [isAdmin, channelPostStatus]);
+  useEffect(() => { if (isAdmin) fetchReels(); }, [isAdmin, reelsStatus]);
 
   if (!isAdmin) {
     return (
@@ -751,6 +794,7 @@ export default function AdminPanel() {
   const pendingModerationItems = [
     ...newsList.filter(n => n.status === "pending").map(n => ({ ...n, _type: "news" as const, _date: n.created_at, _title: n.caption, _author: n.reporter?.full_name || "?" })),
     ...channelPosts.filter(p => p.status === "pending").map(p => ({ ...p, _type: "channel" as const, _date: p.created_at, _title: p.title, _author: p.channel?.full_name || "?" })),
+    ...reelsList.filter(r => r.status === "pending").map(r => ({ ...r, _type: "reel" as const, _date: r.created_at, _title: r.title || "Untitled Reel", _author: r.user?.full_name || "?" })),
   ].sort((a, b) => new Date(a._date).getTime() - new Date(b._date).getTime());
 
   // System health: expiring subscriptions
@@ -769,6 +813,7 @@ export default function AdminPanel() {
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
     { icon: Tv, label: "Channels", value: "channels", badge: stats.pendingChannelPosts },
+    { icon: Film, label: "Reels", value: "reels", badge: reelsList.filter(r => r.status === "pending").length },
     { icon: MessageSquare, label: "Comments", value: "comments" },
     { icon: DollarSign, label: "Payments", value: "payments" },
     { icon: Gift, label: "Referrals", value: "referrals" },
@@ -1220,7 +1265,75 @@ export default function AdminPanel() {
               </div>
             )}
 
-            {/* ===== COMMENTS ===== */}
+            {/* ===== REELS ===== */}
+            {activeTab === "reels" && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3">
+                  {[{ label: "Total Reels", value: reelsList.length }, { label: "Pending", value: reelsList.filter(r => r.status === "pending").length }, { label: "Approved", value: reelsList.filter(r => r.status === "approved").length }].map(s => (
+                    <div key={s.label} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-3 text-center"><p className="text-xl font-bold">{s.value}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p></div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[hsl(0,0%,40%)]" /><Input placeholder="Search reels..." className="pl-10 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" value={reelsSearch} onChange={e => setReelsSearch(e.target.value)} /></div>
+                  <Select value={reelsStatus} onValueChange={setReelsStatus}><SelectTrigger className="w-28 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="all">All</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="approved">Approved</SelectItem><SelectItem value="rejected">Rejected</SelectItem></SelectContent></Select>
+                  {reelsList.filter(r => r.status === "pending").length > 0 && <Button size="sm" className="h-9 bg-green-600 text-white" onClick={() => { if (window.confirm("Approve all pending reels?")) bulkApproveAllPendingReels(); }}><CheckCircle className="w-3.5 h-3.5 mr-1" />Approve All</Button>}
+                  <Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={fetchReels}><RefreshCw className="w-4 h-4" /></Button>
+                </div>
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
+                  <Table>
+                    <TableHeader><TableRow className="border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)]">
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Reel</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Creator</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)] hidden md:table-cell">Stats</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Status</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Boost</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Actions</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {reelsList.filter(r => (r.title || "").toLowerCase().includes(reelsSearch.toLowerCase()) || (r.user?.full_name || "").toLowerCase().includes(reelsSearch.toLowerCase())).map(r => (
+                        <TableRow key={r.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)] cursor-pointer" onClick={() => { setSelectedReel(r); setReelDetailOpen(true); }}>
+                          <TableCell className="max-w-[160px] md:max-w-[220px]">
+                            <div className="flex items-center gap-2">
+                              <div className="w-10 h-14 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0 overflow-hidden">
+                                {r.thumbnail_url ? <img src={r.thumbnail_url} alt="" className="w-full h-full object-cover" /> : <Film className="w-4 h-4 text-[hsl(var(--yt-red))]" />}
+                              </div>
+                              <div className="min-w-0 overflow-hidden">
+                                <p className="text-xs font-medium text-white truncate max-w-[100px] md:max-w-[160px]">{r.title || "Untitled Reel"}</p>
+                                <p className="text-[10px] text-[hsl(0,0%,50%)]">{new Date(r.created_at).toLocaleDateString()}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <Avatar className="w-6 h-6"><AvatarImage src={r.user?.avatar_url || undefined} /><AvatarFallback className="text-[8px]">{r.user?.full_name?.[0] || "?"}</AvatarFallback></Avatar>
+                              <div><p className="text-xs text-white">{r.user?.full_name || "?"}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{ROLE_LABELS[r.user?.role] || r.user?.role}</p></div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell"><div className="text-[10px] text-[hsl(0,0%,60%)]"><span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{r.views || 0}</span><span className="flex items-center gap-0.5"><Heart className="w-3 h-3" />{r.likes || 0}</span></div></TableCell>
+                          <TableCell><span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full", r.status === "approved" ? "bg-green-500/20 text-green-400" : r.status === "pending" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400")}>{r.status}</span></TableCell>
+                          <TableCell onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center gap-1">
+                              <Input type="number" placeholder="V" className="w-14 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostViews[r.id] || ""} onChange={e => setReelBoostViews(prev => ({ ...prev, [r.id]: e.target.value }))} />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-400" onClick={() => boostReelViews(r.id, Number(reelBoostViews[r.id] || 0))}><Eye className="w-3 h-3" /></Button>
+                              <Input type="number" placeholder="L" className="w-14 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostLikes[r.id] || ""} onChange={e => setReelBoostLikes(prev => ({ ...prev, [r.id]: e.target.value }))} />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-400" onClick={() => boostReelLikes(r.id, Number(reelBoostLikes[r.id] || 0))}><Heart className="w-3 h-3" /></Button>
+                            </div>
+                          </TableCell>
+                          <TableCell onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center gap-0.5">
+                              {r.status === "pending" && <><Button variant="ghost" size="icon" className="h-7 w-7 text-green-400" onClick={() => approveReel(r.id)}><CheckCircle className="w-4 h-4" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => rejectReel(r.id)}><XCircle className="w-4 h-4" /></Button></>}
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteReel(r.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+
             {activeTab === "comments" && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[hsl(0,0%,40%)]" /><Input placeholder="Search comments..." className="pl-10 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" value={commentSearch} onChange={e => setCommentSearch(e.target.value)} /></div><Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={fetchAllComments}><RefreshCw className="w-4 h-4" /></Button></div>
@@ -1824,6 +1937,40 @@ export default function AdminPanel() {
                 <div className="flex gap-2 mt-4">
                   {selectedChannelPost.status === "pending" && <><Button size="sm" className="bg-green-600 text-white" onClick={() => { approveChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>Approve</Button><Button size="sm" variant="outline" className="text-red-400 border-red-500/30" onClick={() => { rejectChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}>Reject</Button></>}
                   <Button size="sm" className="bg-red-600 text-white" onClick={() => { deleteChannelPost(selectedChannelPost.id); setChannelPostDetailOpen(false); }}><Trash2 className="w-3 h-3 mr-1" />Delete</Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===== REEL DETAIL MODAL ===== */}
+      <Dialog open={reelDetailOpen} onOpenChange={setReelDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 bg-[hsl(0,0%,10%)] border-[hsl(0,0%,20%)] text-white">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedReel && (
+              <div className="p-6">
+                <DialogHeader><DialogTitle className="text-lg font-bold">{selectedReel.title || "Untitled Reel"}</DialogTitle></DialogHeader>
+                <div className="mt-4 rounded-xl overflow-hidden bg-black aspect-[9/16] max-h-[350px]">
+                  <video src={selectedReel.video_url} controls className="w-full h-full object-contain" />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-[hsl(0,0%,50%)]">Creator</p><p className="font-medium">{selectedReel.user?.full_name || "?"} ({ROLE_LABELS[selectedReel.user?.role] || selectedReel.user?.role})</p></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Views / Likes</p><p className="font-medium">{selectedReel.views || 0} / {selectedReel.likes || 0}</p></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Status</p><span className={cn("text-[10px] capitalize px-2 py-0.5 rounded-full", selectedReel.status === "approved" ? "bg-green-500/20 text-green-400" : selectedReel.status === "pending" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400")}>{selectedReel.status}</span></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Date</p><p className="font-medium">{new Date(selectedReel.created_at).toLocaleString()}</p></div>
+                </div>
+                {selectedReel.description && <p className="mt-3 text-xs text-[hsl(0,0%,70%)] whitespace-pre-wrap">{selectedReel.description}</p>}
+                {selectedReel.tags?.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{selectedReel.tags.map((t: string, i: number) => <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[hsl(0,0%,16%)] text-[hsl(0,0%,60%)]">#{t}</span>)}</div>}
+                <div className="mt-3 flex items-center gap-2">
+                  <Input type="number" placeholder="Views" className="w-20 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostViews[selectedReel.id] || ""} onChange={e => setReelBoostViews(prev => ({ ...prev, [selectedReel.id]: e.target.value }))} />
+                  <Button size="sm" variant="outline" className="text-blue-400 border-blue-500/30" onClick={() => boostReelViews(selectedReel.id, Number(reelBoostViews[selectedReel.id] || 0))}><Eye className="w-3 h-3 mr-1" />Views</Button>
+                  <Input type="number" placeholder="Likes" className="w-20 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostLikes[selectedReel.id] || ""} onChange={e => setReelBoostLikes(prev => ({ ...prev, [selectedReel.id]: e.target.value }))} />
+                  <Button size="sm" variant="outline" className="text-pink-400 border-pink-500/30" onClick={() => boostReelLikes(selectedReel.id, Number(reelBoostLikes[selectedReel.id] || 0))}><Heart className="w-3 h-3 mr-1" />Likes</Button>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  {selectedReel.status === "pending" && <><Button size="sm" className="bg-green-600 text-white" onClick={() => { approveReel(selectedReel.id); setReelDetailOpen(false); }}>Approve</Button><Button size="sm" variant="outline" className="text-red-400 border-red-500/30" onClick={() => { rejectReel(selectedReel.id); setReelDetailOpen(false); }}>Reject</Button></>}
+                  <Button size="sm" className="bg-red-600 text-white" onClick={() => { deleteReel(selectedReel.id); setReelDetailOpen(false); }}><Trash2 className="w-3 h-3 mr-1" />Delete</Button>
                 </div>
               </div>
             )}
