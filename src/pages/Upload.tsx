@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon,
+  Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon, Film,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";

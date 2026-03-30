@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon } from "lucide-react";
+import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon, Film } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
