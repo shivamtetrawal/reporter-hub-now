@@ -460,7 +460,7 @@ export default function AdminPanel() {
     setReelsLoading(false);
   };
 
-
+  const fetchAllComments = async () => {
     setCommentsLoading(true);
     const { data } = await supabase.from("comments").select(`id, content, created_at, user_id, news_id`).order("created_at", { ascending: false }).limit(500);
     if (data && data.length > 0) {
