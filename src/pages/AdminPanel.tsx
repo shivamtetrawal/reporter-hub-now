@@ -1943,6 +1943,40 @@ export default function AdminPanel() {
         </DialogContent>
       </Dialog>
 
+      {/* ===== REEL DETAIL MODAL ===== */}
+      <Dialog open={reelDetailOpen} onOpenChange={setReelDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 bg-[hsl(0,0%,10%)] border-[hsl(0,0%,20%)] text-white">
+          <ScrollArea className="max-h-[90vh]">
+            {selectedReel && (
+              <div className="p-6">
+                <DialogHeader><DialogTitle className="text-lg font-bold">{selectedReel.title || "Untitled Reel"}</DialogTitle></DialogHeader>
+                <div className="mt-4 rounded-xl overflow-hidden bg-black aspect-[9/16] max-h-[350px]">
+                  <video src={selectedReel.video_url} controls className="w-full h-full object-contain" />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-[hsl(0,0%,50%)]">Creator</p><p className="font-medium">{selectedReel.user?.full_name || "?"} ({ROLE_LABELS[selectedReel.user?.role] || selectedReel.user?.role})</p></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Views / Likes</p><p className="font-medium">{selectedReel.views || 0} / {selectedReel.likes || 0}</p></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Status</p><span className={cn("text-[10px] capitalize px-2 py-0.5 rounded-full", selectedReel.status === "approved" ? "bg-green-500/20 text-green-400" : selectedReel.status === "pending" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400")}>{selectedReel.status}</span></div>
+                  <div><p className="text-[hsl(0,0%,50%)]">Date</p><p className="font-medium">{new Date(selectedReel.created_at).toLocaleString()}</p></div>
+                </div>
+                {selectedReel.description && <p className="mt-3 text-xs text-[hsl(0,0%,70%)] whitespace-pre-wrap">{selectedReel.description}</p>}
+                {selectedReel.tags?.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{selectedReel.tags.map((t: string, i: number) => <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[hsl(0,0%,16%)] text-[hsl(0,0%,60%)]">#{t}</span>)}</div>}
+                <div className="mt-3 flex items-center gap-2">
+                  <Input type="number" placeholder="Views" className="w-20 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostViews[selectedReel.id] || ""} onChange={e => setReelBoostViews(prev => ({ ...prev, [selectedReel.id]: e.target.value }))} />
+                  <Button size="sm" variant="outline" className="text-blue-400 border-blue-500/30" onClick={() => boostReelViews(selectedReel.id, Number(reelBoostViews[selectedReel.id] || 0))}><Eye className="w-3 h-3 mr-1" />Views</Button>
+                  <Input type="number" placeholder="Likes" className="w-20 h-8 text-xs bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostLikes[selectedReel.id] || ""} onChange={e => setReelBoostLikes(prev => ({ ...prev, [selectedReel.id]: e.target.value }))} />
+                  <Button size="sm" variant="outline" className="text-pink-400 border-pink-500/30" onClick={() => boostReelLikes(selectedReel.id, Number(reelBoostLikes[selectedReel.id] || 0))}><Heart className="w-3 h-3 mr-1" />Likes</Button>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  {selectedReel.status === "pending" && <><Button size="sm" className="bg-green-600 text-white" onClick={() => { approveReel(selectedReel.id); setReelDetailOpen(false); }}>Approve</Button><Button size="sm" variant="outline" className="text-red-400 border-red-500/30" onClick={() => { rejectReel(selectedReel.id); setReelDetailOpen(false); }}>Reject</Button></>}
+                  <Button size="sm" className="bg-red-600 text-white" onClick={() => { deleteReel(selectedReel.id); setReelDetailOpen(false); }}><Trash2 className="w-3 h-3 mr-1" />Delete</Button>
+                </div>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
       {/* ===== BAN DIALOG ===== */}
       <Dialog open={banDialogOpen} onOpenChange={setBanDialogOpen}>
         <DialogContent className="max-w-md bg-[hsl(0,0%,10%)] border-[hsl(0,0%,20%)] text-white">
