@@ -275,6 +275,16 @@ export default function AdminPanel() {
   const [selectedChannelPost, setSelectedChannelPost] = useState<any>(null);
   const [channelPostDetailOpen, setChannelPostDetailOpen] = useState(false);
 
+  // Reels
+  const [reelsList, setReelsList] = useState<any[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(true);
+  const [reelsStatus, setReelsStatus] = useState("all");
+  const [reelsSearch, setReelsSearch] = useState("");
+  const [reelBoostViews, setReelBoostViews] = useState<Record<string, string>>({});
+  const [reelBoostLikes, setReelBoostLikes] = useState<Record<string, string>>({});
+  const [selectedReel, setSelectedReel] = useState<any>(null);
+  const [reelDetailOpen, setReelDetailOpen] = useState(false);
+
   // Comments
   const [allComments, setAllComments] = useState<any[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
