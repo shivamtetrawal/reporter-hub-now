@@ -1,4 +1,4 @@
-import { Home, Search, PlusCircle, User, Tv } from "lucide-react";
+import { Home, Search, PlusCircle, User, Tv, Film } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
