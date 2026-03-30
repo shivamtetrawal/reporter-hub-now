@@ -812,6 +812,7 @@ export default function AdminPanel() {
     { icon: Users, label: "Users", value: "users", badge: stats.todaySignups },
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
     { icon: Tv, label: "Channels", value: "channels", badge: stats.pendingChannelPosts },
+    { icon: Film, label: "Reels", value: "reels", badge: reelsList.filter(r => r.status === "pending").length },
     { icon: MessageSquare, label: "Comments", value: "comments" },
     { icon: DollarSign, label: "Payments", value: "payments" },
     { icon: Gift, label: "Referrals", value: "referrals" },
