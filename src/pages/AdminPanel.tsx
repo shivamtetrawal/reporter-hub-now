@@ -451,7 +451,16 @@ export default function AdminPanel() {
     setChannelPostsLoading(false);
   };
 
-  const fetchAllComments = async () => {
+  const fetchReels = async () => {
+    setReelsLoading(true);
+    let query = supabase.from("reels").select(`id, title, description, video_url, thumbnail_url, views, likes, status, created_at, tags, user_id, user:profiles!reels_user_id_fkey(full_name, username, avatar_url, role)`).order("created_at", { ascending: false }).limit(200);
+    if (reelsStatus !== "all") query = query.eq("status", reelsStatus as any);
+    const { data } = await query;
+    setReelsList((data || []).map(item => ({ ...item, user: Array.isArray(item.user) ? item.user[0] : item.user })));
+    setReelsLoading(false);
+  };
+
+
     setCommentsLoading(true);
     const { data } = await supabase.from("comments").select(`id, content, created_at, user_id, news_id`).order("created_at", { ascending: false }).limit(500);
     if (data && data.length > 0) {
