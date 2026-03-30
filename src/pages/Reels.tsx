@@ -73,7 +73,7 @@ export default function ReelsPage() {
         video.play().catch(() => {});
         // Increment views
         if (reels[idx]) {
-          supabase.rpc("increment_reel_views", { reel_id: reels[idx].id } as any).catch(() => {});
+          supabase.rpc("increment_reel_views", { reel_id: reels[idx].id } as any).then(() => {});
         }
       } else {
         video.pause();
