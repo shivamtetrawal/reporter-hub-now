@@ -1264,7 +1264,75 @@ export default function AdminPanel() {
               </div>
             )}
 
-            {/* ===== COMMENTS ===== */}
+            {/* ===== REELS ===== */}
+            {activeTab === "reels" && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3">
+                  {[{ label: "Total Reels", value: reelsList.length }, { label: "Pending", value: reelsList.filter(r => r.status === "pending").length }, { label: "Approved", value: reelsList.filter(r => r.status === "approved").length }].map(s => (
+                    <div key={s.label} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-3 text-center"><p className="text-xl font-bold">{s.value}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p></div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[hsl(0,0%,40%)]" /><Input placeholder="Search reels..." className="pl-10 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" value={reelsSearch} onChange={e => setReelsSearch(e.target.value)} /></div>
+                  <Select value={reelsStatus} onValueChange={setReelsStatus}><SelectTrigger className="w-28 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]"><SelectItem value="all">All</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="approved">Approved</SelectItem><SelectItem value="rejected">Rejected</SelectItem></SelectContent></Select>
+                  {reelsList.filter(r => r.status === "pending").length > 0 && <Button size="sm" className="h-9 bg-green-600 text-white" onClick={() => { if (window.confirm("Approve all pending reels?")) bulkApproveAllPendingReels(); }}><CheckCircle className="w-3.5 h-3.5 mr-1" />Approve All</Button>}
+                  <Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={fetchReels}><RefreshCw className="w-4 h-4" /></Button>
+                </div>
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
+                  <Table>
+                    <TableHeader><TableRow className="border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)]">
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Reel</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Creator</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)] hidden md:table-cell">Stats</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Status</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Boost</TableHead>
+                      <TableHead className="text-xs text-[hsl(0,0%,60%)]">Actions</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {reelsList.filter(r => (r.title || "").toLowerCase().includes(reelsSearch.toLowerCase()) || (r.user?.full_name || "").toLowerCase().includes(reelsSearch.toLowerCase())).map(r => (
+                        <TableRow key={r.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)] cursor-pointer" onClick={() => { setSelectedReel(r); setReelDetailOpen(true); }}>
+                          <TableCell className="max-w-[160px] md:max-w-[220px]">
+                            <div className="flex items-center gap-2">
+                              <div className="w-10 h-14 rounded bg-[hsl(0,0%,15%)] flex items-center justify-center shrink-0 overflow-hidden">
+                                {r.thumbnail_url ? <img src={r.thumbnail_url} alt="" className="w-full h-full object-cover" /> : <Film className="w-4 h-4 text-[hsl(var(--yt-red))]" />}
+                              </div>
+                              <div className="min-w-0 overflow-hidden">
+                                <p className="text-xs font-medium text-white truncate max-w-[100px] md:max-w-[160px]">{r.title || "Untitled Reel"}</p>
+                                <p className="text-[10px] text-[hsl(0,0%,50%)]">{new Date(r.created_at).toLocaleDateString()}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <Avatar className="w-6 h-6"><AvatarImage src={r.user?.avatar_url || undefined} /><AvatarFallback className="text-[8px]">{r.user?.full_name?.[0] || "?"}</AvatarFallback></Avatar>
+                              <div><p className="text-xs text-white">{r.user?.full_name || "?"}</p><p className="text-[10px] text-[hsl(0,0%,50%)]">{ROLE_LABELS[r.user?.role] || r.user?.role}</p></div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell"><div className="text-[10px] text-[hsl(0,0%,60%)]"><span className="flex items-center gap-0.5"><Eye className="w-3 h-3" />{r.views || 0}</span><span className="flex items-center gap-0.5"><Heart className="w-3 h-3" />{r.likes || 0}</span></div></TableCell>
+                          <TableCell><span className={cn("text-[10px] font-medium capitalize px-2 py-0.5 rounded-full", r.status === "approved" ? "bg-green-500/20 text-green-400" : r.status === "pending" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400")}>{r.status}</span></TableCell>
+                          <TableCell onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center gap-1">
+                              <Input type="number" placeholder="V" className="w-14 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostViews[r.id] || ""} onChange={e => setReelBoostViews(prev => ({ ...prev, [r.id]: e.target.value }))} />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-400" onClick={() => boostReelViews(r.id, Number(reelBoostViews[r.id] || 0))}><Eye className="w-3 h-3" /></Button>
+                              <Input type="number" placeholder="L" className="w-14 h-7 text-[10px] bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" value={reelBoostLikes[r.id] || ""} onChange={e => setReelBoostLikes(prev => ({ ...prev, [r.id]: e.target.value }))} />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-pink-400" onClick={() => boostReelLikes(r.id, Number(reelBoostLikes[r.id] || 0))}><Heart className="w-3 h-3" /></Button>
+                            </div>
+                          </TableCell>
+                          <TableCell onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center gap-0.5">
+                              {r.status === "pending" && <><Button variant="ghost" size="icon" className="h-7 w-7 text-green-400" onClick={() => approveReel(r.id)}><CheckCircle className="w-4 h-4" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-red-400" onClick={() => rejectReel(r.id)}><XCircle className="w-4 h-4" /></Button></>}
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteReel(r.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+
             {activeTab === "comments" && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[hsl(0,0%,40%)]" /><Input placeholder="Search comments..." className="pl-10 h-9 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white placeholder:text-[hsl(0,0%,40%)]" value={commentSearch} onChange={e => setCommentSearch(e.target.value)} /></div><Button variant="outline" size="icon" className="h-9 w-9 border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={fetchAllComments}><RefreshCw className="w-4 h-4" /></Button></div>
