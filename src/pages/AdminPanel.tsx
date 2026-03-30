@@ -710,6 +710,7 @@ export default function AdminPanel() {
   useEffect(() => { if (isAdmin) fetchUsers(); }, [isAdmin, roleFilter]);
   useEffect(() => { if (isAdmin) fetchNews(); }, [isAdmin, newsStatus]);
   useEffect(() => { if (isAdmin) fetchChannelPosts(); }, [isAdmin, channelPostStatus]);
+  useEffect(() => { if (isAdmin) fetchReels(); }, [isAdmin, reelsStatus]);
 
   if (!isAdmin) {
     return (
