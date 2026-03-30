@@ -794,6 +794,7 @@ export default function AdminPanel() {
   const pendingModerationItems = [
     ...newsList.filter(n => n.status === "pending").map(n => ({ ...n, _type: "news" as const, _date: n.created_at, _title: n.caption, _author: n.reporter?.full_name || "?" })),
     ...channelPosts.filter(p => p.status === "pending").map(p => ({ ...p, _type: "channel" as const, _date: p.created_at, _title: p.title, _author: p.channel?.full_name || "?" })),
+    ...reelsList.filter(r => r.status === "pending").map(r => ({ ...r, _type: "reel" as const, _date: r.created_at, _title: r.title || "Untitled Reel", _author: r.user?.full_name || "?" })),
   ].sort((a, b) => new Date(a._date).getTime() - new Date(b._date).getTime());
 
   // System health: expiring subscriptions
