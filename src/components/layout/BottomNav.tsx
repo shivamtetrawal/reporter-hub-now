@@ -22,14 +22,15 @@ export function BottomNav() {
         { icon: Home, label: "होम", path: "/" },
         { icon: Search, label: "डिस्कवर", path: "/explore" },
         { icon: PlusCircle, label: "बनाएं", path: uploadPath },
+        { icon: Film, label: "रील्स", path: "/reels" },
         { icon: Tv, label: "चैनल", path: "/channels" },
         { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
       ]
     : [
         { icon: Home, label: "होम", path: "/" },
         { icon: Search, label: "डिस्कवर", path: "/explore" },
+        { icon: Film, label: "रील्स", path: "/reels" },
         { icon: Tv, label: "चैनल", path: "/channels" },
-        { icon: PlusCircle, label: "बनाएं", path: user ? "/profile" : "/auth?mode=register" },
         { icon: User, label: "प्रोफ़ाइल", path: user ? "/profile" : "/auth" },
       ];
 
