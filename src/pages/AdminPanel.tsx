@@ -502,6 +502,29 @@ export default function AdminPanel() {
   const approveChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "approved" as any, approved_by: profile?.id } as any).eq("id", postId); await logAudit("approve", "channel_post", postId, {}); toast.success("Approved"); fetchChannelPosts(); fetchStats(); };
   const rejectChannelPost = async (postId: string) => { await supabase.from("channel_posts").update({ status: "rejected" as any } as any).eq("id", postId); await logAudit("reject", "channel_post", postId, {}); toast.success("Rejected"); fetchChannelPosts(); fetchStats(); };
   const deleteChannelPost = async (postId: string) => { await supabase.from("channel_posts").delete().eq("id", postId); await logAudit("delete", "channel_post", postId, {}); toast.success("Deleted"); fetchChannelPosts(); fetchStats(); };
+  // Reels actions
+  const approveReel = async (reelId: string) => { await supabase.from("reels").update({ status: "approved" as any }).eq("id", reelId); await logAudit("approve", "reel", reelId, {}); toast.success("Approved"); fetchReels(); };
+  const rejectReel = async (reelId: string) => { await supabase.from("reels").update({ status: "rejected" as any }).eq("id", reelId); await logAudit("reject", "reel", reelId, {}); toast.success("Rejected"); fetchReels(); };
+  const deleteReel = async (reelId: string) => { await supabase.from("reels").delete().eq("id", reelId); await logAudit("delete", "reel", reelId, {}); toast.success("Deleted"); fetchReels(); };
+  const bulkApproveAllPendingReels = async () => { await supabase.from("reels").update({ status: "approved" as any }).eq("status", "pending" as any); await logAudit("bulk_approve", "reels", "all_pending", {}); toast.success("All approved"); fetchReels(); };
+  const boostReelViews = async (reelId: string, amount: number) => {
+    if (!amount || amount <= 0) { toast.error("Enter a valid number"); return; }
+    const reel = reelsList.find(r => r.id === reelId);
+    await supabase.from("reels").update({ views: (reel?.views || 0) + amount }).eq("id", reelId);
+    toast.success(`+${amount} views`);
+    setReelsList(prev => prev.map(r => r.id === reelId ? { ...r, views: (r.views || 0) + amount } : r));
+    if (selectedReel?.id === reelId) setSelectedReel((prev: any) => prev ? { ...prev, views: (prev.views || 0) + amount } : prev);
+    setReelBoostViews(prev => ({ ...prev, [reelId]: "" }));
+  };
+  const boostReelLikes = async (reelId: string, amount: number) => {
+    if (!amount || amount <= 0) { toast.error("Enter a valid number"); return; }
+    const reel = reelsList.find(r => r.id === reelId);
+    await supabase.from("reels").update({ likes: (reel?.likes || 0) + amount }).eq("id", reelId);
+    toast.success(`+${amount} likes`);
+    setReelsList(prev => prev.map(r => r.id === reelId ? { ...r, likes: (r.likes || 0) + amount } : r));
+    if (selectedReel?.id === reelId) setSelectedReel((prev: any) => prev ? { ...prev, likes: (prev.likes || 0) + amount } : prev);
+    setReelBoostLikes(prev => ({ ...prev, [reelId]: "" }));
+  };
   const approveNews = async (newsId: string) => { await supabase.from("news").update({ status: "approved" as any, bureau_approved: true }).eq("id", newsId); await logAudit("approve", "news", newsId, {}); toast.success("Approved"); fetchNews(); fetchStats(); };
   const rejectNews = async (newsId: string) => { await supabase.from("news").update({ status: "rejected" as any }).eq("id", newsId); await logAudit("reject", "news", newsId, {}); toast.success("Rejected"); fetchNews(); fetchStats(); };
   const toggleFeatured = async (newsId: string, current: boolean) => { await supabase.from("news").update({ is_featured: !current }).eq("id", newsId); await logAudit("toggle_featured", "news", newsId, { featured: !current }); toast.success(current ? "Unfeatured" : "Featured"); fetchNews(); };
