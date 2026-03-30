@@ -692,7 +692,7 @@ export default function AdminPanel() {
     fetchChatMessages(activeChatUser);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); } }, [isAdmin]);
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
