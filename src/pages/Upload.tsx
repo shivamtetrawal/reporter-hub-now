@@ -342,6 +342,34 @@ export default function UploadPage() {
           </Card>
         )}
 
+        {/* Reel Upload Area */}
+        {postType === "reel" && (
+          <Card className="mb-6">
+            <CardContent className="p-4">
+              {!videoPreview ? (
+                <motion.div
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                >
+                  <Film className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="font-medium mb-1">Upload Reel Video</p>
+                  <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
+                </motion.div>
+              ) : (
+                <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black mx-auto">
+                  <video src={videoPreview} className="w-full h-full object-contain" controls muted />
+                  <button type="button" onClick={handleRemoveVideo} className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              )}
+              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" />
+            </CardContent>
+          </Card>
+        )}
+
         {/* Image Upload - show first image large */}
         {postType === "image" && (
           <Card className="mb-6">
