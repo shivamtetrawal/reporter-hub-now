@@ -117,8 +117,48 @@ export default function UploadPage() {
     e.preventDefault();
     if (!user || !profile) return;
     if (!caption.trim()) { toast.error("Please add a caption"); return; }
-    if (!category) { toast.error("No category assigned to your profile. Contact admin."); return; }
 
+    // Reel upload flow
+    if (postType === "reel") {
+      if (!videoFile) { toast.error("Please select a video"); return; }
+      setUploading(true);
+      try {
+        const vExt = videoFile.name.split(".").pop();
+        const vName = `${user.id}/${Date.now()}.${vExt}`;
+        const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
+        if (vErr) throw vErr;
+        const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
+
+        let thumbnailUrl: string | null = null;
+        if (thumbnailFile) {
+          const tExt = thumbnailFile.name.split(".").pop();
+          const tName = `${user.id}/thumb-${Date.now()}.${tExt}`;
+          const { error: tErr } = await supabase.storage.from("reels").upload(tName, thumbnailFile, { cacheControl: "3600" });
+          if (tErr) throw tErr;
+          const { data: tUrl } = supabase.storage.from("reels").getPublicUrl(tName);
+          thumbnailUrl = tUrl.publicUrl;
+        }
+
+        const { error: insertErr } = await supabase.from("reels").insert({
+          user_id: user.id,
+          title: caption.trim() || null,
+          description: description.trim() || null,
+          video_url: vUrl.publicUrl,
+          thumbnail_url: thumbnailUrl,
+          tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        } as any) as any;
+        if (insertErr) throw insertErr;
+        toast.success("Reel uploaded successfully!");
+        navigate("/reels");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to upload reel");
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+
+    if (!category) { toast.error("No category assigned to your profile. Contact admin."); return; }
     if (postType === "video" && !videoFile) { toast.error("Please select a video"); return; }
     if (postType === "image" && imageFiles.length === 0) { toast.error("Please select at least one image"); return; }
 
