@@ -355,7 +355,7 @@ export default function ChannelUploadPage() {
         </Alert>
 
 
-        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0)}>
+        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0) || (postType === "reel" && !videoFile)}>
           {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Submit for Review"}
         </Button>
       </form>
