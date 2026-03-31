@@ -231,7 +231,8 @@ export default function UploadPage() {
 
   const isSubmitDisabled = uploading || processing || !caption.trim() ||
     (postType === "video" && !videoFile) ||
-    (postType === "image" && imageFiles.length === 0);
+    (postType === "image" && imageFiles.length === 0) ||
+    (postType === "reel" && !videoFile);
 
   return (
     <AppLayout headerTitle="Upload News">
