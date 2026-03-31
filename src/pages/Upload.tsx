@@ -18,7 +18,7 @@ import { INDIAN_STATES, AD_BOOST_PRICE, NEWS_CATEGORIES } from "@/lib/constants"
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image";
+type PostType = "video" | "image" | "reel";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -117,8 +117,48 @@ export default function UploadPage() {
     e.preventDefault();
     if (!user || !profile) return;
     if (!caption.trim()) { toast.error("Please add a caption"); return; }
-    if (!category) { toast.error("No category assigned to your profile. Contact admin."); return; }
 
+    // Reel upload flow
+    if (postType === "reel") {
+      if (!videoFile) { toast.error("Please select a video"); return; }
+      setUploading(true);
+      try {
+        const vExt = videoFile.name.split(".").pop();
+        const vName = `${user.id}/${Date.now()}.${vExt}`;
+        const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
+        if (vErr) throw vErr;
+        const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
+
+        let thumbnailUrl: string | null = null;
+        if (thumbnailFile) {
+          const tExt = thumbnailFile.name.split(".").pop();
+          const tName = `${user.id}/thumb-${Date.now()}.${tExt}`;
+          const { error: tErr } = await supabase.storage.from("reels").upload(tName, thumbnailFile, { cacheControl: "3600" });
+          if (tErr) throw tErr;
+          const { data: tUrl } = supabase.storage.from("reels").getPublicUrl(tName);
+          thumbnailUrl = tUrl.publicUrl;
+        }
+
+        const { error: insertErr } = await supabase.from("reels").insert({
+          user_id: user.id,
+          title: caption.trim() || null,
+          description: description.trim() || null,
+          video_url: vUrl.publicUrl,
+          thumbnail_url: thumbnailUrl,
+          tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        } as any) as any;
+        if (insertErr) throw insertErr;
+        toast.success("Reel uploaded successfully!");
+        navigate("/reels");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to upload reel");
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+
+    if (!category) { toast.error("No category assigned to your profile. Contact admin."); return; }
     if (postType === "video" && !videoFile) { toast.error("Please select a video"); return; }
     if (postType === "image" && imageFiles.length === 0) { toast.error("Please select at least one image"); return; }
 
@@ -231,7 +271,8 @@ export default function UploadPage() {
 
   const isSubmitDisabled = uploading || processing || !caption.trim() ||
     (postType === "video" && !videoFile) ||
-    (postType === "image" && imageFiles.length === 0);
+    (postType === "image" && imageFiles.length === 0) ||
+    (postType === "reel" && !videoFile);
 
   return (
     <AppLayout headerTitle="Upload News">
@@ -251,11 +292,12 @@ export default function UploadPage() {
           </CardContent>
         </Card>
 
-        {/* Post Type Selector - Video & Image only */}
+        {/* Post Type Selector - Video, Image & Reel */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
+            { type: "reel" as PostType, icon: Film, label: "Reel" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
@@ -289,6 +331,34 @@ export default function UploadPage() {
                 </motion.div>
               ) : (
                 <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black">
+                  <video src={videoPreview} className="w-full h-full object-contain" controls muted />
+                  <button type="button" onClick={handleRemoveVideo} className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              )}
+              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Reel Upload Area */}
+        {postType === "reel" && (
+          <Card className="mb-6">
+            <CardContent className="p-4">
+              {!videoPreview ? (
+                <motion.div
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                >
+                  <Film className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="font-medium mb-1">Upload Reel Video</p>
+                  <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
+                </motion.div>
+              ) : (
+                <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black mx-auto">
                   <video src={videoPreview} className="w-full h-full object-contain" controls muted />
                   <button type="button" onClick={handleRemoveVideo} className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors">
                     <X className="w-4 h-4 text-white" />
@@ -417,15 +487,6 @@ export default function UploadPage() {
           <AlertDescription>Your post will be reviewed by your district Bureau Chief before publishing.</AlertDescription>
         </Alert>
 
-        {/* Upload Reel Link */}
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full mb-4 border-[hsl(0,100%,50%)]/30 text-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,50%)]/10"
-          onClick={() => navigate("/upload-reel")}
-        >
-          <Film className="w-4 h-4 mr-2" /> Upload a Reel Instead
-        </Button>
 
         {/* Submit Button - RED bg, WHITE text */}
         <Button

@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image";
+type PostType = "video" | "image" | "reel";
 
 export default function ChannelUploadPage() {
   const navigate = useNavigate();
@@ -71,6 +71,46 @@ export default function ChannelUploadPage() {
     e.preventDefault();
     if (!user || !profile) return;
     if (!title.trim()) { toast.error("Please add a title"); return; }
+
+    // Reel upload flow
+    if (postType === "reel") {
+      if (!videoFile) { toast.error("Please select a video"); return; }
+      setUploading(true);
+      try {
+        const vExt = videoFile.name.split(".").pop();
+        const vName = `${user.id}/${Date.now()}.${vExt}`;
+        const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
+        if (vErr) throw vErr;
+        const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
+
+        let thumbnailUrl: string | null = null;
+        if (thumbnailFile) {
+          const tExt = thumbnailFile.name.split(".").pop();
+          const tName = `${user.id}/thumb-${Date.now()}.${tExt}`;
+          const { error: tErr } = await supabase.storage.from("reels").upload(tName, thumbnailFile, { cacheControl: "3600" });
+          if (tErr) throw tErr;
+          const { data: tUrl } = supabase.storage.from("reels").getPublicUrl(tName);
+          thumbnailUrl = tUrl.publicUrl;
+        }
+
+        const { error: insertErr } = await supabase.from("reels").insert({
+          user_id: user.id,
+          title: title.trim() || null,
+          description: description.trim() || null,
+          video_url: vUrl.publicUrl,
+          thumbnail_url: thumbnailUrl,
+          tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        } as any) as any;
+        if (insertErr) throw insertErr;
+        toast.success("Reel uploaded successfully!");
+        navigate("/reels");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to upload reel");
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
 
     setUploading(true);
     try {
@@ -149,11 +189,12 @@ export default function ChannelUploadPage() {
   return (
     <AppLayout headerTitle="Create Post">
       <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
-        {/* Post Type Selector - Video & Image only */}
+        {/* Post Type Selector - Video, Image & Reel */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
+            { type: "reel" as PostType, icon: Film, label: "Reel" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
@@ -199,6 +240,34 @@ export default function ChannelUploadPage() {
                 </motion.div>
               ) : (
                 <div className="relative aspect-video max-h-[300px] rounded-xl overflow-hidden bg-black">
+                  <video src={videoPreview} className="w-full h-full object-contain" controls muted />
+                  <button type="button" onClick={() => { setVideoFile(null); if (videoPreview) URL.revokeObjectURL(videoPreview); setVideoPreview(null); }}
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              )}
+              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleVideoSelect} className="hidden" />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Reel Upload Area */}
+        {postType === "reel" && (
+          <Card className="mb-6">
+            <CardContent className="p-4">
+              {!videoPreview ? (
+                <motion.div
+                  whileHover={{ scale: 1.01 }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                >
+                  <Film className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="font-medium mb-1">Upload Reel Video</p>
+                  <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
+                </motion.div>
+              ) : (
+                <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black mx-auto">
                   <video src={videoPreview} className="w-full h-full object-contain" controls muted />
                   <button type="button" onClick={() => { setVideoFile(null); if (videoPreview) URL.revokeObjectURL(videoPreview); setVideoPreview(null); }}
                     className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
@@ -285,17 +354,8 @@ export default function ChannelUploadPage() {
           <AlertDescription>Your post will be reviewed by an admin before publishing.</AlertDescription>
         </Alert>
 
-        {/* Upload Reel Link */}
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full mb-4 border-[hsl(0,100%,50%)]/30 text-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,50%)]/10"
-          onClick={() => navigate("/upload-reel")}
-        >
-          <Film className="w-4 h-4 mr-2" /> Upload a Reel Instead
-        </Button>
 
-        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0)}>
+        <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0) || (postType === "reel" && !videoFile)}>
           {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Submit for Review"}
         </Button>
       </form>

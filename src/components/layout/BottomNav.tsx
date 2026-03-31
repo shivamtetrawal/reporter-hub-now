@@ -12,6 +12,7 @@ export function BottomNav() {
     if (!user || !profile) return null;
     if (profile.role === "channel") return "/channel-upload";
     if (["reporter", "bureau", "state_bureau", "admin"].includes(profile.role)) return "/upload";
+    if (profile.role === "paid") return "/upload-reel";
     return null;
   };
 
