@@ -149,11 +149,12 @@ export default function ChannelUploadPage() {
   return (
     <AppLayout headerTitle="Create Post">
       <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
-        {/* Post Type Selector - Video & Image only */}
+        {/* Post Type Selector - Video, Image & Reel */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
+            { type: "reel" as PostType, icon: Film, label: "Reel" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}

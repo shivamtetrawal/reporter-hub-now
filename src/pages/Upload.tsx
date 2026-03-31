@@ -252,11 +252,12 @@ export default function UploadPage() {
           </CardContent>
         </Card>
 
-        {/* Post Type Selector - Video & Image only */}
+        {/* Post Type Selector - Video, Image & Reel */}
         <div className="flex gap-2 mb-6">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
             { type: "image" as PostType, icon: Image, label: "Image" },
+            { type: "reel" as PostType, icon: Film, label: "Reel" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
