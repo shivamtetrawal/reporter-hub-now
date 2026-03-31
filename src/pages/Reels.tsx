@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Heart, MessageCircle, Share2, Music2, Plus, ChevronUp, ChevronDown, Eye, User, Loader2 } from "lucide-react";
+import { Heart, Share2, Eye, Loader2, ChevronUp, ChevronDown, ArrowLeft, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -22,7 +22,6 @@ interface Reel {
     full_name: string;
     username: string;
     avatar_url: string | null;
-    role: string;
   };
 }
 
@@ -37,18 +36,13 @@ export default function ReelsPage() {
   const videoRefs = useRef<Map<number, HTMLVideoElement>>(new Map());
   const touchStartY = useRef(0);
 
-  useEffect(() => {
-    fetchReels();
-  }, []);
-
-  useEffect(() => {
-    if (user) fetchLikedReels();
-  }, [user]);
+  useEffect(() => { fetchReels(); }, []);
+  useEffect(() => { if (user) fetchLikedReels(); }, [user]);
 
   const fetchReels = async () => {
     const { data } = await supabase
       .from("reels")
-      .select("*, profiles(full_name, username, avatar_url, role)")
+      .select("*, profiles(full_name, username, avatar_url)")
       .eq("status", "approved")
       .order("created_at", { ascending: false })
       .limit(50) as any;
@@ -58,20 +52,15 @@ export default function ReelsPage() {
 
   const fetchLikedReels = async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from("reel_likes")
-      .select("reel_id")
-      .eq("user_id", user.id) as any;
+    const { data } = await supabase.from("reel_likes").select("reel_id").eq("user_id", user.id) as any;
     setLikedReels(new Set((data || []).map((d: any) => d.reel_id)));
   };
 
-  // Play/pause based on current index
   useEffect(() => {
     videoRefs.current.forEach((video, idx) => {
       if (idx === currentIndex) {
         video.currentTime = 0;
         video.play().catch(() => {});
-        // Increment views
         if (reels[idx]) {
           supabase.rpc("increment_reel_views", { reel_id: reels[idx].id } as any).then(() => {});
         }
@@ -90,20 +79,13 @@ export default function ReelsPage() {
   }, [reels.length]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
-    if (Math.abs(e.deltaY) > 30) {
-      goToReel(e.deltaY > 0 ? "down" : "up");
-    }
+    if (Math.abs(e.deltaY) > 30) goToReel(e.deltaY > 0 ? "down" : "up");
   }, [goToReel]);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
-  };
-
+  const handleTouchStart = (e: React.TouchEvent) => { touchStartY.current = e.touches[0].clientY; };
   const handleTouchEnd = (e: React.TouchEvent) => {
     const diff = touchStartY.current - e.changedTouches[0].clientY;
-    if (Math.abs(diff) > 50) {
-      goToReel(diff > 0 ? "down" : "up");
-    }
+    if (Math.abs(diff) > 50) goToReel(diff > 0 ? "down" : "up");
   };
 
   const handleLike = async (reelId: string) => {
@@ -129,14 +111,22 @@ export default function ReelsPage() {
     }
   };
 
-  const canUpload = user && ["paid", "reporter", "channel", "bureau", "state_bureau", "admin"].includes(
-    (user as any)?.user_metadata?.role || ""
-  );
+  const formatCount = (n: number) => {
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1) + "K";
+    return String(n);
+  };
 
   if (loading) {
     return (
       <div className="fixed inset-0 bg-black flex items-center justify-center z-50">
-        <Loader2 className="w-8 h-8 text-white animate-spin" />
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative">
+            <div className="w-12 h-12 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+            <Sparkles className="w-5 h-5 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+          </div>
+          <p className="text-white/60 text-sm font-medium">Loading Reels...</p>
+        </div>
       </div>
     );
   }
@@ -144,17 +134,16 @@ export default function ReelsPage() {
   if (reels.length === 0) {
     return (
       <div className="fixed inset-0 bg-black flex flex-col items-center justify-center z-50 text-white">
-        <Music2 className="w-16 h-16 mb-4 opacity-50" />
-        <p className="text-lg font-medium mb-2">No Reels Yet</p>
-        <p className="text-sm text-white/60 mb-6">Be the first to upload a reel!</p>
-        <div className="flex gap-3">
-          <button onClick={() => navigate("/")} className="px-4 py-2 rounded-full bg-white/10 text-sm">
-            Go Home
-          </button>
-          <button onClick={() => navigate("/upload-reel")} className="px-4 py-2 rounded-full bg-primary text-white text-sm font-medium">
-            Upload Reel
-          </button>
+        <div className="relative mb-6">
+          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
+            <Sparkles className="w-10 h-10 text-primary/60" />
+          </div>
         </div>
+        <p className="text-xl font-bold mb-2 bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">No Reels Yet</p>
+        <p className="text-sm text-white/40 mb-8">Be the first to share something amazing!</p>
+        <button onClick={() => navigate("/")} className="px-6 py-2.5 rounded-full bg-white/10 backdrop-blur-sm text-white text-sm font-medium border border-white/10 hover:bg-white/20 transition-all">
+          Go Home
+        </button>
       </div>
     );
   }
@@ -167,18 +156,15 @@ export default function ReelsPage() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Top bar */}
-      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 pt-3 pb-2 bg-gradient-to-b from-black/60 to-transparent">
-        <button onClick={() => navigate(-1)} className="text-white text-2xl font-bold">←</button>
-        <h1 className="text-white font-bold text-lg">Reels</h1>
-        <button onClick={() => navigate("/upload-reel")} className="p-2">
-          <Plus className="w-6 h-6 text-white" />
+      {/* Top bar - minimal */}
+      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 pt-3 pb-8 bg-gradient-to-b from-black/70 via-black/30 to-transparent">
+        <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 transition-all">
+          <ArrowLeft className="w-5 h-5 text-white" />
         </button>
-      </div>
-
-      {/* Reel counter */}
-      <div className="absolute top-14 right-4 z-30 text-white/60 text-xs">
-        {currentIndex + 1}/{reels.length}
+        <h1 className="text-white font-bold text-lg tracking-wide">
+          <span className="bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">Reels</span>
+        </h1>
+        <div className="w-9" /> {/* Spacer for centering */}
       </div>
 
       {/* Reels */}
@@ -203,70 +189,80 @@ export default function ReelsPage() {
               playsInline
               preload={Math.abs(idx - currentIndex) <= 1 ? "auto" : "none"}
               poster={reel.thumbnail_url || undefined}
-              onClick={(e) => {
-                const v = e.currentTarget;
-                v.paused ? v.play() : v.pause();
-              }}
+              onClick={(e) => { const v = e.currentTarget; v.paused ? v.play() : v.pause(); }}
             />
 
             {/* Gradient overlays */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-transparent pointer-events-none h-24" />
 
             {/* Right side actions */}
             {idx === currentIndex && (
-              <div className="absolute right-3 bottom-32 flex flex-col items-center gap-5 z-20">
+              <div className="absolute right-3 bottom-28 flex flex-col items-center gap-6 z-20">
                 {/* Profile */}
-                <button onClick={() => navigate(`/profile/${reel.profiles?.username}`)} className="relative">
-                  <Avatar className="w-10 h-10 border-2 border-white">
-                    <AvatarImage src={reel.profiles?.avatar_url || ""} />
-                    <AvatarFallback className="bg-primary text-white text-xs">
-                      {reel.profiles?.full_name?.[0] || "U"}
-                    </AvatarFallback>
-                  </Avatar>
-                </button>
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => navigate(`/profile/${reel.profiles?.username}`)}
+                  className="relative"
+                >
+                  <div className="p-0.5 rounded-full bg-gradient-to-br from-primary to-primary/50">
+                    <Avatar className="w-11 h-11 border-2 border-black">
+                      <AvatarImage src={reel.profiles?.avatar_url || ""} />
+                      <AvatarFallback className="bg-primary/20 text-white text-xs font-bold">
+                        {reel.profiles?.full_name?.[0] || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                </motion.button>
 
                 {/* Like */}
                 <motion.button
-                  whileTap={{ scale: 1.4 }}
+                  whileTap={{ scale: 1.3 }}
                   onClick={() => handleLike(reel.id)}
                   className="flex flex-col items-center gap-1"
                 >
-                  <Heart
-                    className={cn("w-7 h-7", likedReels.has(reel.id) ? "fill-red-500 text-red-500" : "text-white")}
-                  />
-                  <span className="text-white text-xs font-medium">{reel.likes || 0}</span>
+                  <div className={cn(
+                    "p-2.5 rounded-full transition-all",
+                    likedReels.has(reel.id) ? "bg-primary/20" : "bg-white/10 backdrop-blur-sm"
+                  )}>
+                    <Heart className={cn("w-6 h-6", likedReels.has(reel.id) ? "fill-primary text-primary" : "text-white")} />
+                  </div>
+                  <span className="text-white text-[11px] font-semibold">{formatCount(reel.likes || 0)}</span>
                 </motion.button>
 
                 {/* Views */}
                 <div className="flex flex-col items-center gap-1">
-                  <Eye className="w-6 h-6 text-white" />
-                  <span className="text-white text-xs">{reel.views || 0}</span>
+                  <div className="p-2.5 rounded-full bg-white/10 backdrop-blur-sm">
+                    <Eye className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-white/70 text-[11px] font-medium">{formatCount(reel.views || 0)}</span>
                 </div>
 
                 {/* Share */}
-                <button onClick={() => handleShare(reel)} className="flex flex-col items-center gap-1">
-                  <Share2 className="w-6 h-6 text-white" />
-                  <span className="text-white text-xs">Share</span>
-                </button>
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => handleShare(reel)}
+                  className="flex flex-col items-center gap-1"
+                >
+                  <div className="p-2.5 rounded-full bg-white/10 backdrop-blur-sm">
+                    <Share2 className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-white/70 text-[11px] font-medium">Share</span>
+                </motion.button>
               </div>
             )}
 
             {/* Bottom info */}
             {idx === currentIndex && (
-              <div className="absolute left-4 right-16 bottom-20 z-20">
-                <div className="flex items-center gap-2 mb-2">
+              <div className="absolute left-4 right-20 bottom-16 z-20">
+                <div className="flex items-center gap-2.5 mb-2.5">
                   <span className="text-white font-bold text-sm">@{reel.profiles?.username}</span>
-                  {reel.profiles?.role && reel.profiles.role !== "free" && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-primary/80 text-white font-medium">
-                      {reel.profiles.role}
-                    </span>
-                  )}
                 </div>
                 {reel.title && (
-                  <p className="text-white text-sm font-medium mb-1 line-clamp-2">{reel.title}</p>
+                  <p className="text-white text-sm font-semibold mb-1 line-clamp-2 leading-snug">{reel.title}</p>
                 )}
                 {reel.description && (
-                  <p className="text-white/70 text-xs line-clamp-2">{reel.description}</p>
+                  <p className="text-white/50 text-xs line-clamp-2 leading-relaxed">{reel.description}</p>
                 )}
               </div>
             )}
@@ -275,21 +271,43 @@ export default function ReelsPage() {
       </AnimatePresence>
 
       {/* Navigation arrows (desktop) */}
-      <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col gap-2">
-        <button
+      <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col gap-3">
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
           onClick={() => goToReel("up")}
           disabled={currentIndex === 0}
-          className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white disabled:opacity-30 hover:bg-white/20 transition"
+          className="p-2.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white disabled:opacity-20 hover:bg-white/20 transition-all"
         >
           <ChevronUp className="w-5 h-5" />
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
           onClick={() => goToReel("down")}
           disabled={currentIndex === reels.length - 1}
-          className="p-2 rounded-full bg-white/10 backdrop-blur-sm text-white disabled:opacity-30 hover:bg-white/20 transition"
+          className="p-2.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white disabled:opacity-20 hover:bg-white/20 transition-all"
         >
           <ChevronDown className="w-5 h-5" />
-        </button>
+        </motion.button>
+      </div>
+
+      {/* Progress dots */}
+      <div className="absolute left-2 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1">
+        {reels.slice(Math.max(0, currentIndex - 3), currentIndex + 4).map((_, i) => {
+          const actualIdx = Math.max(0, currentIndex - 3) + i;
+          return (
+            <div
+              key={actualIdx}
+              className={cn(
+                "rounded-full transition-all duration-300",
+                actualIdx === currentIndex
+                  ? "w-1 h-4 bg-primary"
+                  : "w-1 h-1 bg-white/20"
+              )}
+            />
+          );
+        })}
       </div>
     </div>
   );

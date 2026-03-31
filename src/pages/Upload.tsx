@@ -18,7 +18,7 @@ import { INDIAN_STATES, AD_BOOST_PRICE, NEWS_CATEGORIES } from "@/lib/constants"
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image";
+type PostType = "video" | "image" | "reel";
 
 export default function UploadPage() {
   const navigate = useNavigate();

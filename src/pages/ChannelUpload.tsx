@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type PostType = "video" | "image";
+type PostType = "video" | "image" | "reel";
 
 export default function ChannelUploadPage() {
   const navigate = useNavigate();
