@@ -44,6 +44,7 @@ interface NewsFeedProps {
 
 export function NewsFeed({ category, state, district, reporterId, showAds = false, variant = "feed", limit, layout = "vertical", districtOnly = false }: NewsFeedProps) {
   const { user, profile } = useAuth();
+  const { getAdForIndex, shouldShowAds } = useAds("feed");
   const isMobile = useIsMobile();
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
