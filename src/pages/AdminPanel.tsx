@@ -821,6 +821,7 @@ export default function AdminPanel() {
     { icon: Video, label: "News Content", value: "news", badge: stats.pendingNews },
     { icon: Tv, label: "Channels", value: "channels", badge: stats.pendingChannelPosts },
     { icon: Film, label: "Reels", value: "reels", badge: reelsList.filter(r => r.status === "pending").length },
+    { icon: MegaphoneIcon, label: "Ad Manager", value: "ads" },
     { icon: MessageSquare, label: "Comments", value: "comments" },
     { icon: DollarSign, label: "Payments", value: "payments" },
     { icon: Gift, label: "Referrals", value: "referrals" },
