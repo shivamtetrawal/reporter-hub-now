@@ -699,7 +699,54 @@ export default function AdminPanel() {
     fetchChatMessages(activeChatUser);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); } }, [isAdmin]);
+  // Ads management functions
+  const fetchAds = async () => {
+    setAdsLoading(true);
+    const { data } = await supabase.from("ads").select("*").order("created_at", { ascending: false }) as any;
+    setAdsList(data || []);
+    setAdsLoading(false);
+  };
+
+  const saveAd = async () => {
+    if (!adForm.title || !adForm.image_url || !adForm.target_url) { toast.error("Fill required fields"); return; }
+    const payload = { ...adForm, created_by: profile?.id } as any;
+    if (adEditId) {
+      await supabase.from("ads").update(payload).eq("id", adEditId) as any;
+      toast.success("Ad updated");
+    } else {
+      await supabase.from("ads").insert(payload) as any;
+      toast.success("Ad created");
+    }
+    setAdForm({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true });
+    setAdEditId(null);
+    fetchAds();
+  };
+
+  const deleteAd = async (adId: string) => {
+    await supabase.from("ads").delete().eq("id", adId) as any;
+    toast.success("Ad deleted");
+    fetchAds();
+  };
+
+  const toggleAdActive = async (adId: string, current: boolean) => {
+    await supabase.from("ads").update({ active: !current }).eq("id", adId) as any;
+    toast.success(current ? "Ad deactivated" : "Ad activated");
+    setAdsList(prev => prev.map(a => a.id === adId ? { ...a, active: !current } : a));
+  };
+
+  const uploadAdImage = async (file: File) => {
+    setAdImageUploading(true);
+    const ext = file.name.split('.').pop();
+    const path = `ad_${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("ad-images").upload(path, file, { upsert: true });
+    if (error) { toast.error("Upload failed"); setAdImageUploading(false); return; }
+    const { data: { publicUrl } } = supabase.storage.from("ad-images").getPublicUrl(path);
+    setAdForm(prev => ({ ...prev, image_url: publicUrl }));
+    setAdImageUploading(false);
+    toast.success("Image uploaded");
+  };
+
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
