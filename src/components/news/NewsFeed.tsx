@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
 import { NewsCardSkeleton } from "@/components/ui/ShimmerSkeleton";
+import { AdCard } from "@/components/ads/AdCard";
+import { useAds } from "@/hooks/useAds";
 
 interface NewsItem {
   id: string;
