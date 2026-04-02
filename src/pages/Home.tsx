@@ -5,7 +5,7 @@ import { NewsFeed } from "@/components/news/NewsFeed";
 import { CategoryTabs, HOME_TABS } from "@/components/news/CategoryTabs";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBadge } from "@/components/ui/LiveBadge";
-import { MapPin, ChevronDown, Zap, Play, Image, FileText, Heart, Eye, Tv } from "lucide-react";
+import { MapPin, ChevronDown, Zap, Play, Image, FileText, Heart, Eye, Tv, Film, TrendingUp, ChevronRight } from "lucide-react";
 import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -23,10 +23,21 @@ interface ChannelPost {
   video_url: string | null;
   image_urls: string[] | null;
   content: string | null;
+  thumbnail_url: string | null;
   views: number;
   likes: number;
   created_at: string;
   channel: { full_name: string; username: string; avatar_url: string | null };
+}
+
+interface ReelPreview {
+  id: string;
+  title: string | null;
+  thumbnail_url: string | null;
+  video_url: string;
+  views: number;
+  likes: number;
+  profiles?: { full_name: string; username: string; avatar_url: string | null };
 }
 
 export default function HomePage() {
@@ -40,6 +51,7 @@ export default function HomePage() {
   const [districts, setDistricts] = useState<string[]>([]);
   const [locationOpen, setLocationOpen] = useState(false);
   const [channelPosts, setChannelPosts] = useState<ChannelPost[]>([]);
+  const [reelPreviews, setReelPreviews] = useState<ReelPreview[]>([]);
 
   useEffect(() => {
     if (profile?.state && !selectedState) setSelectedState(profile.state);
@@ -68,7 +80,7 @@ export default function HomePage() {
     const fetchChannelPosts = async () => {
       const { data } = await supabase
         .from("channel_posts")
-        .select(`id, channel_id, post_type, title, video_url, image_urls, content, views, likes, created_at,
+        .select(`id, channel_id, post_type, title, video_url, image_urls, content, thumbnail_url, views, likes, created_at,
           channel:profiles!channel_posts_channel_id_fkey(full_name, username, avatar_url)`)
         .eq("status", "approved" as any)
         .order("created_at", { ascending: false })
@@ -86,6 +98,27 @@ export default function HomePage() {
       }
     };
     fetchChannelPosts();
+  }, []);
+
+  // Fetch reels previews
+  useEffect(() => {
+    const fetchReels = async () => {
+      const { data } = await supabase
+        .from("reels")
+        .select("id, title, thumbnail_url, video_url, views, likes, profiles(full_name, username, avatar_url)")
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .limit(10) as any;
+      if (data) {
+        const shuffled = [...data];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        setReelPreviews(shuffled.slice(0, 8));
+      }
+    };
+    fetchReels();
   }, []);
 
   const categoryFilter = activeTab === "for_you" || activeTab === "new" ? undefined : activeTab;
@@ -176,6 +209,49 @@ export default function HomePage() {
         />
       </div>
 
+      {/* Reels Preview Shelf */}
+      {activeTab === "for_you" && reelPreviews.length > 0 && (
+        <div className="px-4 pt-4 pb-2 border-b border-border">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Film className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold text-foreground">Reels</h3>
+            </div>
+            <button onClick={() => navigate("/reels")} className="text-xs text-primary font-medium hover:underline flex items-center gap-0.5">
+              View all <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
+            {reelPreviews.map((reel, i) => (
+              <motion.div
+                key={reel.id}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: i * 0.04, duration: 0.25 }}
+                className="min-w-[110px] max-w-[110px] shrink-0 cursor-pointer group"
+                onClick={() => navigate("/reels")}
+              >
+                <div className="aspect-[9/16] bg-muted rounded-xl overflow-hidden relative">
+                  {reel.thumbnail_url ? (
+                    <img src={reel.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <video src={reel.video_url} className="w-full h-full object-cover" preload="metadata" />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-1.5 left-1.5 right-1.5">
+                    <p className="text-[9px] text-white font-medium line-clamp-2 leading-tight">{reel.title || "Reel"}</p>
+                    <p className="text-[8px] text-white/60 mt-0.5">{formatCount(reel.views)} views</p>
+                  </div>
+                  <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary/90 flex items-center justify-center">
+                    <Play className="w-2.5 h-2.5 text-white" fill="white" />
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Channel Posts Shelf */}
       {activeTab === "for_you" && channelPosts.length > 0 && (
         <div className="px-4 pt-4 pb-2 border-b border-border">
@@ -184,7 +260,9 @@ export default function HomePage() {
               <Tv className="w-4 h-4 text-primary" />
               <h3 className="text-sm font-bold text-foreground">From Channels</h3>
             </div>
-            <button onClick={() => navigate("/channels")} className="text-xs text-primary font-medium hover:underline">View all</button>
+            <button onClick={() => navigate("/channels")} className="text-xs text-primary font-medium hover:underline flex items-center gap-0.5">
+              View all <ChevronRight className="w-3 h-3" />
+            </button>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
             {channelPosts.map((post, i) => (
@@ -194,11 +272,12 @@ export default function HomePage() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.05, duration: 0.3 }}
                 className="min-w-[220px] max-w-[220px] shrink-0 cursor-pointer group"
-                onClick={() => navigate(`/channel/${post.channel.username}`)}
+                onClick={() => navigate(`/channel-post/${post.id}`)}
               >
-                {/* Thumbnail */}
                 <div className="aspect-video bg-muted rounded-xl overflow-hidden relative card-hover-lift">
-                  {post.post_type === "video" && post.video_url ? (
+                  {post.thumbnail_url ? (
+                    <img src={post.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                  ) : post.post_type === "video" && post.video_url ? (
                     <video src={post.video_url} className="w-full h-full object-cover" preload="metadata" />
                   ) : post.post_type === "image" && post.image_urls?.[0] ? (
                     <img src={post.image_urls[0]} alt="" className="w-full h-full object-cover" />
@@ -218,7 +297,6 @@ export default function HomePage() {
                     {formatCount(post.views)} views
                   </div>
                 </div>
-                {/* Info */}
                 <div className="flex gap-2 mt-2">
                   <Avatar className="w-7 h-7 shrink-0">
                     <AvatarImage src={post.channel.avatar_url || ""} />
