@@ -30,6 +30,7 @@ import ChannelProfile from "./pages/ChannelProfile";
 import ChannelPostDetail from "./pages/ChannelPostDetail";
 import Reels from "./pages/Reels";
 import UploadReel from "./pages/UploadReel";
+import Library from "./pages/Library";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
