@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
 import { NewsCardSkeleton } from "@/components/ui/ShimmerSkeleton";
+import { AdCard } from "@/components/ads/AdCard";
+import { useAds } from "@/hooks/useAds";
 
 interface NewsItem {
   id: string;
@@ -42,6 +44,7 @@ interface NewsFeedProps {
 
 export function NewsFeed({ category, state, district, reporterId, showAds = false, variant = "feed", limit, layout = "vertical", districtOnly = false }: NewsFeedProps) {
   const { user, profile } = useAuth();
+  const { getAdForIndex, shouldShowAds } = useAds("feed");
   const isMobile = useIsMobile();
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -259,14 +262,17 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
             variant={variant}
             index={index}
           />
-          {showAds && (index + 1) % 3 === 0 && profile?.role === "free" && (
-            <div className="p-4 border-b border-border">
-              <p className="text-[10px] text-muted-foreground text-center mb-2">Advertisement</p>
-              <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
-                <span className="text-muted-foreground text-sm">Ad Space</span>
+          {showAds && shouldShowAds && (index + 1) % 3 === 0 && (() => {
+            const ad = getAdForIndex(Math.floor(index / 3));
+            return ad ? <AdCard ad={ad} /> : (
+              <div className="p-4 border-b border-border">
+                <p className="text-[10px] text-muted-foreground text-center mb-2">Advertisement</p>
+                <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
+                  <span className="text-muted-foreground text-sm">Ad Space</span>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       ))}
       {hasMore && !limit && (

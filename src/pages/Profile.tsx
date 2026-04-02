@@ -243,6 +243,35 @@ export default function ProfilePage() {
           </motion.div>
         )}
 
+        {/* Media Hub Quick Access */}
+        <div className="px-4 mb-5">
+          <h2 className="text-sm font-bold mb-3 flex items-center gap-2">
+            <Video className="w-4 h-4 text-primary" /> Your Media Hub
+          </h2>
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { icon: Eye, label: "History", path: "/library", color: "text-accent" },
+              { icon: Heart, label: "Liked", path: "/library", color: "text-primary" },
+              { icon: Bookmark, label: "Saved", path: "/library", color: "text-news-gold" },
+              { icon: Video, label: "Uploads", path: isChannel ? "/channel-upload" : "/upload", color: "text-news-green" },
+            ].map((item, i) => (
+              <motion.button
+                key={item.label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.05 }}
+                onClick={() => navigate(item.path)}
+                className="flex flex-col items-center gap-1 p-3 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
+              >
+                <item.icon className={cn("w-5 h-5", item.color)} />
+                <span className="text-[10px] font-medium text-muted-foreground">{item.label}</span>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
+        <Separator className="mb-5" />
+
         {/* Quick Links */}
         <div className="px-4 space-y-1.5 mb-5">
           {profile.role === "free" && (
@@ -272,6 +301,16 @@ export default function ProfilePage() {
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
           )}
+
+          <button onClick={() => navigate("/explore")} className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors">
+            <div className="flex items-center gap-3"><div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center"><ImageIcon className="w-4 h-4 text-accent" /></div><span className="font-medium text-sm">Explore & Discover</span></div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+          </button>
+
+          <button onClick={() => navigate("/channels")} className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors">
+            <div className="flex items-center gap-3"><div className="w-9 h-9 rounded-lg bg-primary/15 flex items-center justify-center"><Video className="w-4 h-4 text-primary" /></div><span className="font-medium text-sm">Channels</span></div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+          </button>
 
           <button onClick={() => navigate("/settings")} className="w-full flex items-center justify-between p-4 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors">
             <div className="flex items-center gap-3"><div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center"><Settings className="w-4 h-4 text-muted-foreground" /></div><span className="font-medium text-sm">Settings</span></div>

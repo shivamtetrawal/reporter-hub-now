@@ -1,4 +1,4 @@
-import { Home, Search, PlusCircle, User, Tv, Film } from "lucide-react";
+import { Home, Search, PlusCircle, User, Tv, Film, Library } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -21,17 +21,15 @@ export function BottomNav() {
   const items = uploadPath
     ? [
         { icon: Home, label: "होम", path: "/" },
-        { icon: Search, label: "डिस्कवर", path: "/explore" },
-        { icon: PlusCircle, label: "बनाएं", path: uploadPath },
         { icon: Film, label: "रील्स", path: "/reels" },
-        { icon: Tv, label: "चैनल", path: "/channels" },
+        { icon: PlusCircle, label: "बनाएं", path: uploadPath },
+        { icon: Library, label: "लाइब्रेरी", path: "/library" },
         { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
       ]
     : [
         { icon: Home, label: "होम", path: "/" },
-        { icon: Search, label: "डिस्कवर", path: "/explore" },
         { icon: Film, label: "रील्स", path: "/reels" },
-        { icon: Tv, label: "चैनल", path: "/channels" },
+        { icon: Library, label: "लाइब्रेरी", path: user ? "/library" : "/auth" },
         { icon: User, label: "प्रोफ़ाइल", path: user ? "/profile" : "/auth" },
       ];
 

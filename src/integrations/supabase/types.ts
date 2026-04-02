@@ -14,6 +14,124 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_clicks: {
+        Row: {
+          ad_id: string
+          created_at: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          ad_id: string
+          created_at?: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          ad_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_clicks_ad_id_fkey"
+            columns: ["ad_id"]
+            isOneToOne: false
+            referencedRelation: "ads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_impressions: {
+        Row: {
+          ad_id: string
+          created_at: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          ad_id: string
+          created_at?: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          ad_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_impressions_ad_id_fkey"
+            columns: ["ad_id"]
+            isOneToOne: false
+            referencedRelation: "ads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ads: {
+        Row: {
+          active: boolean | null
+          audience_type: string | null
+          clicks: number | null
+          created_at: string
+          created_by: string | null
+          cta_label: string | null
+          description: string | null
+          end_date: string | null
+          id: string
+          image_url: string
+          impressions: number | null
+          is_free_users_only: boolean | null
+          placement: string[] | null
+          start_date: string | null
+          target_url: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean | null
+          audience_type?: string | null
+          clicks?: number | null
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          image_url: string
+          impressions?: number | null
+          is_free_users_only?: boolean | null
+          placement?: string[] | null
+          start_date?: string | null
+          target_url: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean | null
+          audience_type?: string | null
+          clicks?: number | null
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          image_url?: string
+          impressions?: number | null
+          is_free_users_only?: boolean | null
+          placement?: string[] | null
+          start_date?: string | null
+          target_url?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action_type: string
@@ -766,6 +884,30 @@ export type Database = {
           },
         ]
       }
+      saved_items: {
+        Row: {
+          content_id: string
+          content_type: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          content_id: string
+          content_type?: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          content_id?: string
+          content_type?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           created_at: string
@@ -861,6 +1003,33 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      watch_history: {
+        Row: {
+          content_id: string
+          content_type: string
+          id: string
+          user_id: string
+          watch_duration: number | null
+          watched_at: string
+        }
+        Insert: {
+          content_id: string
+          content_type?: string
+          id?: string
+          user_id: string
+          watch_duration?: number | null
+          watched_at?: string
+        }
+        Update: {
+          content_id?: string
+          content_type?: string
+          id?: string
+          user_id?: string
+          watch_duration?: number | null
+          watched_at?: string
         }
         Relationships: []
       }
