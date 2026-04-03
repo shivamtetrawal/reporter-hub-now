@@ -81,8 +81,59 @@ export default function NewsDetailPage() {
     if (!id) return;
     fetchNewsDetail();
     fetchComments();
-    if (user) checkIfLiked();
+    if (user) {
+      checkIfLiked();
+      checkIfSaved();
+      logWatchHistory();
+    }
   }, [id, user]);
+
+  const logWatchHistory = async () => {
+    if (!user || !id) return;
+    try {
+      // Upsert watch history - just insert, duplicates are fine for history
+      await supabase.from("watch_history").insert({
+        user_id: user.id,
+        content_id: id,
+        content_type: "news",
+      } as any);
+    } catch (e) {
+      // Silently fail - non-critical
+    }
+  };
+
+  const checkIfSaved = async () => {
+    if (!user || !id) return;
+    const { data } = await supabase
+      .from("saved_items")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("content_id", id)
+      .eq("content_type", "news")
+      .maybeSingle() as any;
+    setIsSaved(!!data);
+  };
+
+  const handleSave = async () => {
+    if (!user) { toast.error("Please sign in to save"); return; }
+    if (!id) return;
+    setSavingBookmark(true);
+    try {
+      if (isSaved) {
+        await supabase.from("saved_items").delete().eq("user_id", user.id).eq("content_id", id).eq("content_type", "news") as any;
+        setIsSaved(false);
+        toast.success("Removed from saved");
+      } else {
+        await supabase.from("saved_items").insert({ user_id: user.id, content_id: id, content_type: "news" } as any);
+        setIsSaved(true);
+        toast.success("Saved to library");
+      }
+    } catch (e: any) {
+      toast.error("Failed to save");
+    } finally {
+      setSavingBookmark(false);
+    }
+  };
 
   useEffect(() => {
     if (!user || !news) return;
