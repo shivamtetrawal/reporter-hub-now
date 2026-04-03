@@ -264,7 +264,16 @@ export default function ChannelPostDetail() {
               <Button variant="outline" size="sm" className="rounded-full gap-1.5" onClick={sharePost}>
                 <Share2 className="w-4 h-4" /> Share
               </Button>
-            </div>
+              <Button
+                variant={isSaved ? "default" : "outline"}
+                size="sm"
+                className={cn("rounded-full gap-1.5", isSaved && "bg-primary text-primary-foreground")}
+                onClick={handleSave}
+                disabled={savingBookmark}
+              >
+                <Bookmark className={cn("w-4 h-4", isSaved && "fill-current")} />
+                {isSaved ? "Saved" : "Save"}
+              </Button>
 
             <Separator className="my-4" />
 
