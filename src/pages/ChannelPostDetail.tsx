@@ -123,6 +123,24 @@ export default function ChannelPostDetail() {
     }
   };
 
+  const handleSave = async () => {
+    if (!user) { toast.error("Please sign in to save"); return; }
+    if (!postId) return;
+    setSavingBookmark(true);
+    try {
+      if (isSaved) {
+        await supabase.from("saved_items").delete().eq("user_id", user.id).eq("content_id", postId).eq("content_type", "channel_post") as any;
+        setIsSaved(false);
+        toast.success("Removed from saved");
+      } else {
+        await supabase.from("saved_items").insert({ user_id: user.id, content_id: postId, content_type: "channel_post" } as any);
+        setIsSaved(true);
+        toast.success("Saved to library");
+      }
+    } catch { toast.error("Failed"); }
+    finally { setSavingBookmark(false); }
+  };
+
   const toggleSubscribe = async () => {
     if (!user || !channel) { toast.error("Please sign in"); return; }
     if (isSubscribed) {
