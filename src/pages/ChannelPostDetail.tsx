@@ -86,6 +86,25 @@ export default function ChannelPostDetail() {
         .limit(8);
       setRelatedPosts(related || []);
 
+      // Log watch history
+      if (user) {
+        await supabase.from("watch_history").insert({
+          user_id: user.id,
+          content_id: postId,
+          content_type: "channel_post",
+        } as any).then(() => {});
+        
+        // Check if saved
+        const { data: savedData } = await supabase
+          .from("saved_items")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("content_id", postId)
+          .eq("content_type", "channel_post")
+          .maybeSingle() as any;
+        setIsSaved(!!savedData);
+      }
+
       setLoading(false);
     };
     fetchPost();
