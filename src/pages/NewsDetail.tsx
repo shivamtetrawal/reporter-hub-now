@@ -386,7 +386,7 @@ export default function NewsDetailPage() {
             <span className="text-sm font-medium">Back</span>
           </button>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setIsSaved(!isSaved)}>
+            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleSave} disabled={savingBookmark}>
               <Bookmark className={cn("w-5 h-5", isSaved && "fill-primary text-primary")} />
             </Button>
             <Button variant="ghost" size="icon" className="h-9 w-9">
