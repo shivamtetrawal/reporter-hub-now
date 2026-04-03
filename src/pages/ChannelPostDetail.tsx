@@ -274,6 +274,7 @@ export default function ChannelPostDetail() {
                 <Bookmark className={cn("w-4 h-4", isSaved && "fill-current")} />
                 {isSaved ? "Saved" : "Save"}
               </Button>
+            </div>
 
             <Separator className="my-4" />
 
