@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Heart, Eye, Share2, Loader2, ArrowLeft, Play, FileText, MessageSquare, Send } from "lucide-react";
+import { Heart, Eye, Share2, Loader2, ArrowLeft, Play, FileText, MessageSquare, Send, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,6 +26,8 @@ export default function ChannelPostDetail() {
   const [relatedPosts, setRelatedPosts] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState("");
+  const [isSaved, setIsSaved] = useState(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
   const viewedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -84,6 +86,25 @@ export default function ChannelPostDetail() {
         .limit(8);
       setRelatedPosts(related || []);
 
+      // Log watch history
+      if (user) {
+        await supabase.from("watch_history").insert({
+          user_id: user.id,
+          content_id: postId,
+          content_type: "channel_post",
+        } as any).then(() => {});
+        
+        // Check if saved
+        const { data: savedData } = await supabase
+          .from("saved_items")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("content_id", postId)
+          .eq("content_type", "channel_post")
+          .maybeSingle() as any;
+        setIsSaved(!!savedData);
+      }
+
       setLoading(false);
     };
     fetchPost();
@@ -100,6 +121,24 @@ export default function ChannelPostDetail() {
       setIsLiked(true);
       setPost((prev: any) => ({ ...prev, likes: (prev.likes || 0) + 1 }));
     }
+  };
+
+  const handleSave = async () => {
+    if (!user) { toast.error("Please sign in to save"); return; }
+    if (!postId) return;
+    setSavingBookmark(true);
+    try {
+      if (isSaved) {
+        await supabase.from("saved_items").delete().eq("user_id", user.id).eq("content_id", postId).eq("content_type", "channel_post") as any;
+        setIsSaved(false);
+        toast.success("Removed from saved");
+      } else {
+        await supabase.from("saved_items").insert({ user_id: user.id, content_id: postId, content_type: "channel_post" } as any);
+        setIsSaved(true);
+        toast.success("Saved to library");
+      }
+    } catch { toast.error("Failed"); }
+    finally { setSavingBookmark(false); }
   };
 
   const toggleSubscribe = async () => {
@@ -224,6 +263,16 @@ export default function ChannelPostDetail() {
               </Button>
               <Button variant="outline" size="sm" className="rounded-full gap-1.5" onClick={sharePost}>
                 <Share2 className="w-4 h-4" /> Share
+              </Button>
+              <Button
+                variant={isSaved ? "default" : "outline"}
+                size="sm"
+                className={cn("rounded-full gap-1.5", isSaved && "bg-primary text-primary-foreground")}
+                onClick={handleSave}
+                disabled={savingBookmark}
+              >
+                <Bookmark className={cn("w-4 h-4", isSaved && "fill-current")} />
+                {isSaved ? "Saved" : "Save"}
               </Button>
             </div>
 
