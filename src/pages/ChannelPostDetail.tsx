@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Heart, Eye, Share2, Loader2, ArrowLeft, Play, FileText, MessageSquare, Send } from "lucide-react";
+import { Heart, Eye, Share2, Loader2, ArrowLeft, Play, FileText, MessageSquare, Send, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
