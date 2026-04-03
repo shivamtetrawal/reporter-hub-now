@@ -26,6 +26,8 @@ export default function ChannelPostDetail() {
   const [relatedPosts, setRelatedPosts] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState("");
+  const [isSaved, setIsSaved] = useState(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
   const viewedRef = useRef<string | null>(null);
 
   useEffect(() => {
