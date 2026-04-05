@@ -192,7 +192,7 @@ export default function UploadPage() {
           state: state || profile.state,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
           with_ad: withAd === "with",
-          status: "pending" as const,
+          status: "approved" as const,
         };
 
         const { data: insertedNews, error: insertError } = await supabase.from("news").insert(insertData).select("id").single();
@@ -207,7 +207,7 @@ export default function UploadPage() {
             onFailure: () => { toast.info("Video uploaded but ad payment failed."); navigate("/"); },
           });
         } else {
-          toast.success("Video uploaded! Awaiting approval.");
+          toast.success("Video uploaded successfully!");
           navigate("/");
         }
       } else if (postType === "image") {
@@ -230,11 +230,11 @@ export default function UploadPage() {
           state: state || profile.state,
           tags: [...tags.split(",").map(t => t.trim()).filter(Boolean), "image_post"],
           with_ad: withAd === "with",
-          status: "pending" as const,
+          status: "approved" as const,
         };
         const { error: insertError } = await supabase.from("news").insert(insertData);
         if (insertError) throw insertError;
-        toast.success("Image post uploaded! Awaiting approval.");
+        toast.success("Image post uploaded successfully!");
         navigate("/");
       }
     } catch (error: any) {

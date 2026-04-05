@@ -29,8 +29,10 @@ export default function ProfilePage() {
   const [stats, setStats] = useState({ posts: 0, likes: 0, followers: 0, following: 0, reels: 0 });
   const [copied, setCopied] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -79,6 +81,23 @@ export default function ProfilePage() {
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
     } finally { setAvatarUploading(false); }
+  };
+
+  const handleBannerUpload = async (file: File) => {
+    if (!user) return;
+    setBannerUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${user.id}/banner.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      await supabase.from("profiles").update({ banner_url: publicUrl + '?t=' + Date.now() } as any).eq("id", user.id);
+      toast.success("Banner updated!");
+      refreshProfile();
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally { setBannerUploading(false); }
   };
 
   if (!user || !profile) {
@@ -143,12 +162,23 @@ export default function ProfilePage() {
     <AppLayout headerTitle="" showSearch={false}>
       <div className="pb-24">
         {/* Banner - YouTube channel style */}
-        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br", config.gradient, "overflow-hidden")}>
+        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br", config.gradient, "overflow-hidden group/banner")}>
+          {(profile as any).banner_url && (
+            <img src={(profile as any).banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
+          )}
           <div className="absolute inset-0 bg-black/10" />
           <div className="absolute inset-0 opacity-30">
             <div className="absolute top-2 right-16 w-40 h-40 rounded-full bg-white/20 blur-3xl" />
             <div className="absolute bottom-0 left-8 w-32 h-32 rounded-full bg-white/10 blur-3xl" />
           </div>
+          <button
+            onClick={() => bannerInputRef.current?.click()}
+            disabled={bannerUploading}
+            className="absolute top-2 right-2 p-2 rounded-full bg-black/50 opacity-0 group-hover/banner:opacity-100 transition-opacity cursor-pointer z-10"
+          >
+            <Camera className="w-4 h-4 text-white" />
+          </button>
+          <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleBannerUpload(e.target.files[0]); }} />
         </div>
 
         {/* Profile Section - YouTube style */}
