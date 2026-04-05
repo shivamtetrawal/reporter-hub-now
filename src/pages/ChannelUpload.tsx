@@ -160,11 +160,11 @@ export default function ChannelUploadPage() {
           thumbnail_url: thumbnailUrl || (postType === "image" && imageUrls[0] ? imageUrls[0] : null),
           content: null,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-          status: "pending" as any,
+          status: "approved" as any,
         } as any);
 
       if (insertError) throw insertError;
-      toast.success("Post submitted for review! It'll be live once approved.");
+      toast.success("Post uploaded successfully!");
       navigate("/channels");
     } catch (error: any) {
       console.error("Upload error:", error);
@@ -349,14 +349,8 @@ export default function ChannelUploadPage() {
           </div>
         </div>
 
-        <Alert className="mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>Your post will be reviewed by an admin before publishing.</AlertDescription>
-        </Alert>
-
-
         <Button type="submit" className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6" disabled={uploading || !title.trim() || (postType === "video" && !videoFile) || (postType === "image" && imageFiles.length === 0) || (postType === "reel" && !videoFile)}>
-          {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Submit for Review"}
+          {uploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading...</> : "Upload"}
         </Button>
       </form>
     </AppLayout>
