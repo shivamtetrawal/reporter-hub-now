@@ -162,12 +162,23 @@ export default function ProfilePage() {
     <AppLayout headerTitle="" showSearch={false}>
       <div className="pb-24">
         {/* Banner - YouTube channel style */}
-        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br", config.gradient, "overflow-hidden")}>
+        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br", config.gradient, "overflow-hidden group/banner")}>
+          {(profile as any).banner_url && (
+            <img src={(profile as any).banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
+          )}
           <div className="absolute inset-0 bg-black/10" />
           <div className="absolute inset-0 opacity-30">
             <div className="absolute top-2 right-16 w-40 h-40 rounded-full bg-white/20 blur-3xl" />
             <div className="absolute bottom-0 left-8 w-32 h-32 rounded-full bg-white/10 blur-3xl" />
           </div>
+          <button
+            onClick={() => bannerInputRef.current?.click()}
+            disabled={bannerUploading}
+            className="absolute top-2 right-2 p-2 rounded-full bg-black/50 opacity-0 group-hover/banner:opacity-100 transition-opacity cursor-pointer z-10"
+          >
+            <Camera className="w-4 h-4 text-white" />
+          </button>
+          <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleBannerUpload(e.target.files[0]); }} />
         </div>
 
         {/* Profile Section - YouTube style */}
