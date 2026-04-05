@@ -50,7 +50,9 @@ export default function ChannelProfilePage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const viewedPosts = useRef<Set<string>>(new Set());
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = user?.id === channel?.id;
 
@@ -88,6 +90,12 @@ export default function ChannelProfilePage() {
     } else {
       await supabase.from("channel_subscriptions").insert({ subscriber_id: user.id, channel_id: channel.id });
       setIsSubscribed(true); setSubscriberCount(prev => prev + 1);
+      await supabase.from("notifications").insert({
+        user_id: channel.id,
+        title: "New Subscriber",
+        message: `${user.user_metadata?.full_name || "Someone"} subscribed to your channel`,
+        type: "subscribe",
+      });
     }
   };
 
