@@ -83,6 +83,23 @@ export default function ProfilePage() {
     } finally { setAvatarUploading(false); }
   };
 
+  const handleBannerUpload = async (file: File) => {
+    if (!user) return;
+    setBannerUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${user.id}/banner.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      await supabase.from("profiles").update({ banner_url: publicUrl + '?t=' + Date.now() } as any).eq("id", user.id);
+      toast.success("Banner updated!");
+      refreshProfile();
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally { setBannerUploading(false); }
+  };
+
   if (!user || !profile) {
     return (
       <AppLayout headerTitle="Profile">
