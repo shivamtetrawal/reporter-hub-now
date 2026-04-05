@@ -29,8 +29,10 @@ export default function ProfilePage() {
   const [stats, setStats] = useState({ posts: 0, likes: 0, followers: 0, following: 0, reels: 0 });
   const [copied, setCopied] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) return;
