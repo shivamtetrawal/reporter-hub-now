@@ -136,6 +136,12 @@ export default function PublicProfilePage() {
         await supabase.from("channel_subscriptions").insert({ subscriber_id: user.id, channel_id: profileData.id });
         setIsSubscribed(true);
         setStats(prev => ({ ...prev, subscribers: prev.subscribers + 1 }));
+        await supabase.from("notifications").insert({
+          user_id: profileData.id,
+          title: "New Subscriber",
+          message: `${user.user_metadata?.full_name || "Someone"} subscribed to your channel`,
+          type: "subscribe",
+        });
       }
     } catch (error: any) { toast.error(error.message || "Action failed"); }
   };

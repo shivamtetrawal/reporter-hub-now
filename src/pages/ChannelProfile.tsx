@@ -50,7 +50,9 @@ export default function ChannelProfilePage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const viewedPosts = useRef<Set<string>>(new Set());
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = user?.id === channel?.id;
 
@@ -88,6 +90,12 @@ export default function ChannelProfilePage() {
     } else {
       await supabase.from("channel_subscriptions").insert({ subscriber_id: user.id, channel_id: channel.id });
       setIsSubscribed(true); setSubscriberCount(prev => prev + 1);
+      await supabase.from("notifications").insert({
+        user_id: channel.id,
+        title: "New Subscriber",
+        message: `${user.user_metadata?.full_name || "Someone"} subscribed to your channel`,
+        type: "subscribe",
+      });
     }
   };
 
@@ -131,6 +139,23 @@ export default function ChannelProfilePage() {
     finally { setAvatarUploading(false); }
   };
 
+  const handleBannerUpload = async (file: File) => {
+    if (!user || !channel) return;
+    setBannerUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${user.id}/banner.${ext}`;
+      const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      await supabase.from("profiles").update({ banner_url: publicUrl + '?t=' + Date.now() } as any).eq("id", user.id);
+      setChannel((prev: any) => ({ ...prev, banner_url: publicUrl + '?t=' + Date.now() }));
+      toast.success("Banner updated!");
+      refreshProfile();
+    } catch (err: any) { toast.error(err.message || "Upload failed"); }
+    finally { setBannerUploading(false); }
+  };
+
   const formatCount = (count: number) => { if (count >= 100000) return `${(count / 100000).toFixed(1)} lakh`; if (count >= 1000) return `${(count / 1000).toFixed(1)}K`; return count.toString(); };
 
   if (loading) return (
@@ -159,7 +184,20 @@ export default function ChannelProfilePage() {
   return (
     <AppLayout headerTitle={channel.full_name}>
       {/* YouTube-style Banner */}
-      <div className="h-28 sm:h-32 md:h-44 bg-gradient-to-r from-muted via-muted/50 to-muted relative" />
+      <div className="h-28 sm:h-32 md:h-44 bg-gradient-to-r from-muted via-muted/50 to-muted relative group/banner overflow-hidden">
+        {channel.banner_url && (
+          <img src={channel.banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
+        )}
+        {isOwner && (
+          <>
+            <button onClick={() => bannerInputRef.current?.click()} disabled={bannerUploading}
+              className="absolute top-2 right-2 p-2 rounded-full bg-black/50 opacity-0 group-hover/banner:opacity-100 transition-opacity cursor-pointer z-10">
+              <Camera className="w-4 h-4 text-white" />
+            </button>
+            <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleBannerUpload(e.target.files[0]); }} />
+          </>
+        )}
+      </div>
 
       {/* Channel Info */}
       <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-4">
