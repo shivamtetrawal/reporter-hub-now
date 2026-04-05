@@ -612,6 +612,7 @@ export type Database = {
           avatar_url: string | null
           ban_reason: string | null
           banned_until: string | null
+          banner_url: string | null
           category: Database["public"]["Enums"]["news_category"] | null
           created_at: string
           date_of_birth: string | null
@@ -648,6 +649,7 @@ export type Database = {
           avatar_url?: string | null
           ban_reason?: string | null
           banned_until?: string | null
+          banner_url?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
           date_of_birth?: string | null
@@ -684,6 +686,7 @@ export type Database = {
           avatar_url?: string | null
           ban_reason?: string | null
           banned_until?: string | null
+          banner_url?: string | null
           category?: Database["public"]["Enums"]["news_category"] | null
           created_at?: string
           date_of_birth?: string | null
