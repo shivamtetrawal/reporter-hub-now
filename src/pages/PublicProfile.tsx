@@ -5,6 +5,7 @@ import {
   Share2, Video, Heart, Users, MapPin, Calendar, Star,
   BadgeCheck, Crown, Shield, UserPlus, UserMinus, ArrowLeft, Bell, Film, Play
 } from "lucide-react";
+import defaultBanner from "@/assets/default-banner.jpg";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,11 +213,14 @@ export default function PublicProfilePage() {
         </button>
 
         {/* Banner */}
-        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br overflow-hidden", config.gradient)}>
-          {profileData.banner_url && (
-            <img src={profileData.banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
-          )}
-          <div className="absolute inset-0 bg-black/10" />
+        <div className="relative h-28 sm:h-36 md:h-44 overflow-hidden">
+          <img
+            src={profileData.banner_url || defaultBanner}
+            alt="Banner"
+            className="w-full h-full object-cover"
+            loading="eager"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
         </div>
 
         {/* Profile Info - YouTube style */}
