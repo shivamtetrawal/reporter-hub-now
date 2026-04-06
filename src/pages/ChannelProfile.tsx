@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Users, Play, Image, FileText, Heart, Eye, Share2, Loader2, Grid3X3, List, Bell, Camera, ImageIcon } from "lucide-react";
+import defaultBanner from "@/assets/default-banner.jpg";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -145,9 +146,9 @@ export default function ChannelProfilePage() {
     try {
       const ext = file.name.split('.').pop();
       const path = `${user.id}/banner.${ext}`;
-      const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from("banners").upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      const { data: { publicUrl } } = supabase.storage.from("banners").getPublicUrl(path);
       await supabase.from("profiles").update({ banner_url: publicUrl + '?t=' + Date.now() } as any).eq("id", user.id);
       setChannel((prev: any) => ({ ...prev, banner_url: publicUrl + '?t=' + Date.now() }));
       toast.success("Banner updated!");
@@ -184,10 +185,13 @@ export default function ChannelProfilePage() {
   return (
     <AppLayout headerTitle={channel.full_name}>
       {/* YouTube-style Banner */}
-      <div className="h-28 sm:h-32 md:h-44 bg-gradient-to-r from-muted via-muted/50 to-muted relative group/banner overflow-hidden">
-        {channel.banner_url && (
-          <img src={channel.banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
-        )}
+      <div className="h-28 sm:h-32 md:h-44 relative group/banner overflow-hidden">
+        <img
+          src={channel.banner_url || defaultBanner}
+          alt="Banner"
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
         {isOwner && (
           <>
             <button onClick={() => bannerInputRef.current?.click()} disabled={bannerUploading}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, useCallback, memo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -6,7 +6,7 @@ import {
   ChevronRight, Crown, Shield, MapPin, Calendar, Star, Eye, Bookmark,
   Award, Wallet, Copy, Check, BadgeCheck, Camera, ImageIcon, Film,
   HelpCircle, Moon, Globe, Flag, Bell, CreditCard, MoreVertical, X,
-  History, Library, Play
+  History, Library, Play, Plus, Trash2
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +20,81 @@ import { NewsFeed } from "@/components/news/NewsFeed";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { ROLE_LABELS } from "@/lib/constants";
+import defaultBanner from "@/assets/default-banner.jpg";
+
+// Reels grid component for profile
+const ReelsGrid = memo(function ReelsGrid({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const [reels, setReels] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetch = async () => {
+      const { data } = await supabase
+        .from("reels")
+        .select("id, title, thumbnail_url, video_url, views, likes")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      setReels(data || []);
+      setLoading(false);
+    };
+    fetch();
+  }, [userId]);
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-3 gap-0.5 px-0.5">
+        {[1, 2, 3, 4, 5, 6].map(i => (
+          <div key={i} className="aspect-[9/16] shimmer rounded-sm" />
+        ))}
+      </div>
+    );
+  }
+
+  if (reels.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <Film className="w-12 h-12 text-muted-foreground/40 mb-3" />
+        <p className="text-sm text-muted-foreground">No reels yet</p>
+        <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={() => navigate("/upload-reel")}>
+          <Plus className="w-4 h-4 mr-1" /> Upload Reel
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between px-4 mb-3">
+        <span className="text-sm text-muted-foreground">{reels.length} reels</span>
+        <Button variant="outline" size="sm" className="h-8 rounded-full text-xs" onClick={() => navigate("/upload-reel")}>
+          <Plus className="w-3 h-3 mr-1" /> Upload
+        </Button>
+      </div>
+      <div className="grid grid-cols-3 gap-0.5 px-0.5">
+        {reels.map(reel => (
+          <div
+            key={reel.id}
+            onClick={() => navigate("/reels")}
+            className="relative aspect-[9/16] bg-muted rounded-sm overflow-hidden cursor-pointer group"
+          >
+            {reel.thumbnail_url ? (
+              <img src={reel.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+            ) : (
+              <video src={reel.video_url} className="w-full h-full object-cover" preload="metadata" />
+            )}
+            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors" />
+            <div className="absolute bottom-1 left-1 flex items-center gap-1 text-white text-[10px]">
+              <Play className="w-3 h-3" fill="white" />
+              <span>{reel.views || 0}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+});
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -55,18 +130,18 @@ export default function ProfilePage() {
     fetchStats();
   }, [user]);
 
-  const handleCopyReferral = () => {
+  const handleCopyReferral = useCallback(() => {
     if (profile?.referral_code) {
       navigator.clipboard.writeText(profile.referral_code);
       setCopied(true);
       toast.success("Referral code copied!");
       setTimeout(() => setCopied(false), 2000);
     }
-  };
+  }, [profile?.referral_code]);
 
-  const handleSignOut = async () => { await signOut(); navigate("/auth"); };
+  const handleSignOut = useCallback(async () => { await signOut(); navigate("/auth"); }, [signOut, navigate]);
 
-  const handleAvatarUpload = async (file: File) => {
+  const handleAvatarUpload = useCallback(async (file: File) => {
     if (!user) return;
     setAvatarUploading(true);
     try {
@@ -81,24 +156,24 @@ export default function ProfilePage() {
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
     } finally { setAvatarUploading(false); }
-  };
+  }, [user, refreshProfile]);
 
-  const handleBannerUpload = async (file: File) => {
+  const handleBannerUpload = useCallback(async (file: File) => {
     if (!user) return;
     setBannerUploading(true);
     try {
       const ext = file.name.split('.').pop();
       const path = `${user.id}/banner.${ext}`;
-      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error: uploadError } = await supabase.storage.from("banners").upload(path, file, { upsert: true });
       if (uploadError) throw uploadError;
-      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      const { data: { publicUrl } } = supabase.storage.from("banners").getPublicUrl(path);
       await supabase.from("profiles").update({ banner_url: publicUrl + '?t=' + Date.now() } as any).eq("id", user.id);
       toast.success("Banner updated!");
       refreshProfile();
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
     } finally { setBannerUploading(false); }
-  };
+  }, [user, refreshProfile]);
 
   if (!user || !profile) {
     return (
@@ -127,22 +202,31 @@ export default function ProfilePage() {
 
   const config = roleConfig[profile.role] || roleConfig.free;
   const memberSince = profile.created_at ? formatDistanceToNow(new Date(profile.created_at), { addSuffix: true }) : "recently";
+  const bannerUrl = (profile as any).banner_url || defaultBanner;
 
-  // More menu items (like YouTube's account menu - image 2)
   const moreMenuItems = [
-    ...(profile.role === "admin" ? [{ icon: Shield, label: "Admin Panel", action: () => navigate("/admin"), color: "text-news-gold" }] : []),
+    ...(profile.role === "admin" ? [{ icon: Shield, label: "MSS Studio", action: () => navigate("/admin"), color: "text-news-gold" }] : []),
     ...(profile.role === "state_bureau" ? [{ icon: Shield, label: "State Bureau Panel", action: () => navigate("/state-bureau"), color: "text-news-orange" }] : []),
     ...(profile.role === "bureau" ? [{ icon: Shield, label: "Bureau Panel", action: () => navigate("/bureau"), color: "text-news-purple" }] : []),
     { icon: History, label: "History", action: () => navigate("/library"), color: "text-foreground" },
     { icon: Heart, label: "Liked Videos", action: () => navigate("/library"), color: "text-foreground" },
     { icon: Bookmark, label: "Saved Items", action: () => navigate("/library"), color: "text-foreground" },
     { icon: Play, label: "Your Uploads", action: () => navigate(isChannel ? "/channel-upload" : "/upload"), color: "text-foreground" },
+    { icon: Film, label: "Upload Reel", action: () => navigate("/upload-reel"), color: "text-foreground" },
     { icon: Library, label: "Library", action: () => navigate("/library"), color: "text-foreground" },
     { icon: Globe, label: "Explore & Discover", action: () => navigate("/explore"), color: "text-foreground" },
     { icon: Video, label: "Channels", action: () => navigate("/channels"), color: "text-foreground" },
     ...(profile.role === "free" ? [{ icon: Crown, label: "Upgrade to Supporter", action: () => initiatePayment({ payment_type: "subscription_paid", onSuccess: () => toast.success("You're now a Supporter! 🎉") }), color: "text-accent" }] : []),
     { icon: CreditCard, label: "Subscription", action: () => navigate("/settings/subscription"), color: "text-foreground" },
     ...(hasReferral && profile.referral_code ? [{ icon: Gift, label: `Referral: ${profile.referral_code}`, action: handleCopyReferral, color: "text-primary" }] : []),
+    { icon: Trash2, label: "Clear Cache", action: () => {
+      if ('caches' in window) {
+        caches.keys().then(names => names.forEach(name => caches.delete(name)));
+      }
+      localStorage.removeItem('sb-tvxuavekxzmkcbfsarcb-auth-token');
+      toast.success("Cache cleared! Reload for fresh data.");
+      setTimeout(() => window.location.reload(), 1000);
+    }, color: "text-foreground" },
     { icon: Bell, label: "Notifications", action: () => navigate("/notifications"), color: "text-foreground" },
     { icon: Settings, label: "Settings", action: () => navigate("/settings"), color: "text-foreground" },
     { icon: HelpCircle, label: "Help & Support", action: () => navigate("/settings/help"), color: "text-foreground" },
@@ -150,7 +234,6 @@ export default function ProfilePage() {
     { icon: LogOut, label: "Sign Out", action: handleSignOut, color: "text-destructive" },
   ];
 
-  // Tabs like YouTube channel
   const tabs = [
     { key: "home" as const, label: "Home" },
     ...(isReporter || isChannel ? [{ key: "videos" as const, label: "Videos" }] : []),
@@ -161,16 +244,15 @@ export default function ProfilePage() {
   return (
     <AppLayout headerTitle="" showSearch={false}>
       <div className="pb-24">
-        {/* Banner - YouTube channel style */}
-        <div className={cn("relative h-24 sm:h-32 md:h-40 bg-gradient-to-br", config.gradient, "overflow-hidden group/banner")}>
-          {(profile as any).banner_url && (
-            <img src={(profile as any).banner_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
-          )}
-          <div className="absolute inset-0 bg-black/10" />
-          <div className="absolute inset-0 opacity-30">
-            <div className="absolute top-2 right-16 w-40 h-40 rounded-full bg-white/20 blur-3xl" />
-            <div className="absolute bottom-0 left-8 w-32 h-32 rounded-full bg-white/10 blur-3xl" />
-          </div>
+        {/* Banner */}
+        <div className="relative h-28 sm:h-36 md:h-44 overflow-hidden group/banner">
+          <img
+            src={bannerUrl}
+            alt="Banner"
+            className="w-full h-full object-cover"
+            loading="eager"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
           <button
             onClick={() => bannerInputRef.current?.click()}
             disabled={bannerUploading}
@@ -181,12 +263,11 @@ export default function ProfilePage() {
           <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleBannerUpload(e.target.files[0]); }} />
         </div>
 
-        {/* Profile Section - YouTube style */}
+        {/* Profile Section */}
         <div className="px-4 py-4">
           <div className="flex items-start gap-4">
-            {/* Avatar */}
-            <div className="relative group -mt-10 shrink-0">
-              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border-4 border-background shadow-lg">
+            <div className="relative group -mt-12 shrink-0">
+              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border-4 border-background shadow-xl ring-2 ring-background">
                 <AvatarImage src={profile.avatar_url || undefined} />
                 <AvatarFallback className="bg-primary/20 text-primary text-2xl font-bold">{profile.full_name.charAt(0)}</AvatarFallback>
               </Avatar>
@@ -200,7 +281,6 @@ export default function ProfilePage() {
               <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) handleAvatarUpload(e.target.files[0]); }} />
             </div>
 
-            {/* Info */}
             <div className="flex-1 min-w-0 pt-1">
               <div className="flex items-center gap-1.5">
                 <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">{profile.full_name}</h1>
@@ -219,10 +299,9 @@ export default function ProfilePage() {
                 {(profile as any).employment_id && <> • ID: {(profile as any).employment_id}</>}
               </p>
 
-              {/* Action row */}
               <div className="flex items-center gap-2 mt-3">
                 <Button size="sm" variant="outline" className="h-8 text-xs rounded-full" onClick={() => navigate("/settings")}>
-                  <Edit className="w-3 h-3 mr-1" /> Edit Profile
+                  <Edit className="w-3 h-3 mr-1" /> Edit
                 </Button>
                 <Button size="sm" variant="outline" className="h-8 text-xs rounded-full" onClick={() => {
                   const url = `${window.location.origin}/profile/${profile.username}`;
@@ -239,7 +318,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* YouTube-style Channel Tabs */}
+        {/* Tabs */}
         <div className="sticky top-[52px] z-20 bg-background border-b border-border">
           <div className="flex overflow-x-auto no-scrollbar">
             {tabs.map(tab => (
@@ -264,7 +343,6 @@ export default function ProfilePage() {
         <div className="mt-2">
           {activeTab === "home" && (
             <div className="space-y-6">
-              {/* Reporter Dashboard - compact */}
               {isReporter && (
                 <div className="px-4">
                   <div className="grid grid-cols-3 gap-2">
@@ -287,20 +365,37 @@ export default function ProfilePage() {
                 </div>
               )}
 
-              {/* "For you" section like YouTube channel */}
+              {/* Quick Actions */}
+              <div className="px-4">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  <Button variant="outline" size="sm" className="rounded-full shrink-0 text-xs h-8" onClick={() => navigate("/upload-reel")}>
+                    <Film className="w-3 h-3 mr-1" /> Upload Reel
+                  </Button>
+                  {(isReporter || isChannel) && (
+                    <Button variant="outline" size="sm" className="rounded-full shrink-0 text-xs h-8" onClick={() => navigate(isChannel ? "/channel-upload" : "/upload")}>
+                      <Video className="w-3 h-3 mr-1" /> Upload Video
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" className="rounded-full shrink-0 text-xs h-8" onClick={() => navigate("/library")}>
+                    <Library className="w-3 h-3 mr-1" /> Library
+                  </Button>
+                </div>
+              </div>
+
               {(isReporter || isChannel) && (
                 <div>
-                  <h3 className="px-4 text-base font-bold mb-2">For you</h3>
+                  <h3 className="px-4 text-base font-bold mb-2">Your Videos</h3>
                   <NewsFeed reporterId={user?.id} variant="grid" />
                 </div>
               )}
 
-              {/* Empty state for non-content users */}
               {!isReporter && !isChannel && (
                 <div className="flex flex-col items-center justify-center py-16 text-center px-4">
                   <Film className="w-12 h-12 text-muted-foreground/40 mb-3" />
-                  <p className="text-sm text-muted-foreground">Your activity will appear here</p>
-                  <Button variant="ghost" size="sm" className="mt-3 text-primary" onClick={() => navigate("/")}>Browse Content</Button>
+                  <p className="text-sm text-muted-foreground">Upload your first reel to get started</p>
+                  <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={() => navigate("/upload-reel")}>
+                    <Plus className="w-4 h-4 mr-1" /> Upload Reel
+                  </Button>
                 </div>
               )}
             </div>
@@ -356,11 +451,32 @@ export default function ProfilePage() {
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Reels</p><p className="text-lg font-bold">{stats.reels}</p></div>
                 </div>
               </div>
+
+              {/* Referral Section */}
+              {hasReferral && profile.referral_code && (
+                <div className="pt-2 border-t border-border">
+                  <h4 className="text-sm font-bold mb-2">Referral Program</h4>
+                  <div className="p-3 rounded-xl bg-primary/5 border border-primary/20">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Your Referral Code</p>
+                        <p className="text-lg font-bold font-mono text-primary">{profile.referral_code}</p>
+                      </div>
+                      <Button size="sm" variant="outline" className="rounded-full" onClick={handleCopyReferral}>
+                        {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-2">
+                      Share your code to earn commissions. Reporter referrals: ₹50 • Supporter referrals: ₹150
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* More Menu Overlay - YouTube account menu style (image 2) */}
+        {/* More Menu */}
         <AnimatePresence>
           {showMoreMenu && (
             <>
@@ -378,7 +494,6 @@ export default function ProfilePage() {
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
                 className="fixed right-0 top-0 bottom-0 w-[300px] max-w-[85vw] bg-background z-50 shadow-2xl overflow-y-auto"
               >
-                {/* Menu header */}
                 <div className="p-4 border-b border-border">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-sm font-medium text-muted-foreground">Account</span>
@@ -398,14 +513,13 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* Menu items */}
                 <div className="py-2">
                   {moreMenuItems.map((item, i) => {
                     const Icon = item.icon;
                     const isSignOut = item.label === "Sign Out";
                     return (
                       <div key={i}>
-                        {(i === 4 || i === 7 || i === moreMenuItems.length - 1) && <div className="my-1 border-t border-border" />}
+                        {(i === 3 || i === 7 || i === moreMenuItems.length - 1) && <div className="my-1 border-t border-border" />}
                         <button
                           onClick={() => { item.action(); setShowMoreMenu(false); }}
                           className={cn(
@@ -415,7 +529,7 @@ export default function ProfilePage() {
                         >
                           <Icon className={cn("w-5 h-5", item.color)} />
                           <span>{item.label}</span>
-                          {!isSignOut && item.label !== "Sign Out" && <ChevronRight className="w-4 h-4 ml-auto text-muted-foreground" />}
+                          {!isSignOut && <ChevronRight className="w-4 h-4 ml-auto text-muted-foreground" />}
                         </button>
                       </div>
                     );
@@ -427,68 +541,5 @@ export default function ProfilePage() {
         </AnimatePresence>
       </div>
     </AppLayout>
-  );
-}
-
-// Reels grid component for profile
-function ReelsGrid({ userId }: { userId: string }) {
-  const navigate = useNavigate();
-  const [reels, setReels] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("reels")
-        .select("id, title, thumbnail_url, video_url, views, likes")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      setReels(data || []);
-      setLoading(false);
-    };
-    fetch();
-  }, [userId]);
-
-  if (loading) {
-    return (
-      <div className="grid grid-cols-3 gap-0.5 px-0.5">
-        {[1, 2, 3, 4, 5, 6].map(i => (
-          <div key={i} className="aspect-[9/16] shimmer rounded-sm" />
-        ))}
-      </div>
-    );
-  }
-
-  if (reels.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <Film className="w-12 h-12 text-muted-foreground/40 mb-3" />
-        <p className="text-sm text-muted-foreground">No reels yet</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-3 gap-0.5 px-0.5">
-      {reels.map(reel => (
-        <div
-          key={reel.id}
-          onClick={() => navigate("/reels")}
-          className="relative aspect-[9/16] bg-muted rounded-sm overflow-hidden cursor-pointer group"
-        >
-          {reel.thumbnail_url ? (
-            <img src={reel.thumbnail_url} alt="" className="w-full h-full object-cover" />
-          ) : (
-            <video src={reel.video_url} className="w-full h-full object-cover" preload="metadata" />
-          )}
-          <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors" />
-          <div className="absolute bottom-1 left-1 flex items-center gap-1 text-white text-[10px]">
-            <Play className="w-3 h-3" fill="white" />
-            <span>{reel.views || 0}</span>
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }

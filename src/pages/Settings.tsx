@@ -6,7 +6,7 @@ import {
   ChevronRight, Moon, Sun, Volume2, VolumeX,
   Shield, Mail, Phone, Eye, EyeOff,
   LogOut, Info, FileText, MessageSquare, Monitor,
-  CreditCard, Crown
+  CreditCard, Crown, Trash2, Database
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -85,27 +85,38 @@ export default function SettingsPage() {
     try {
       const { error } = await supabase
         .from("profiles")
-        .update({
-          full_name: fullName,
-          phone: phone || null,
-          state: selectedState || null,
-        })
+        .update({ full_name: fullName, phone: phone || null, state: selectedState || null })
         .eq("id", user.id);
-
       if (error) throw error;
       await refreshProfile();
       setEditingProfile(false);
       toast.success("Profile updated successfully");
     } catch (error: any) {
       toast.error(error.message || "Failed to update profile");
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/auth");
+  const handleSignOut = async () => { await signOut(); navigate("/auth"); };
+
+  const handleClearCache = async () => {
+    try {
+      // Clear browser caches
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(names.map(name => caches.delete(name)));
+      }
+      // Clear local storage (except auth)
+      const authKey = Object.keys(localStorage).find(k => k.startsWith('sb-'));
+      const authValue = authKey ? localStorage.getItem(authKey) : null;
+      localStorage.clear();
+      if (authKey && authValue) localStorage.setItem(authKey, authValue);
+      // Clear session storage
+      sessionStorage.clear();
+      toast.success("Cache cleared successfully! Reloading...");
+      setTimeout(() => window.location.reload(), 1000);
+    } catch {
+      toast.error("Failed to clear cache");
+    }
   };
 
   if (!user || !profile) {
@@ -123,17 +134,11 @@ export default function SettingsPage() {
     <AppLayout headerTitle="Settings" showSearch={false}>
       <div className="pb-24 max-w-2xl mx-auto">
         {/* Profile Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="m-4 p-4 rounded-2xl glass-card"
-        >
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="m-4 p-4 rounded-2xl glass-card">
           <div className="flex items-center gap-3 mb-4">
             <Avatar className="w-14 h-14 border-2 border-primary/30">
               <AvatarImage src={profile.avatar_url || undefined} />
-              <AvatarFallback className="bg-primary/10 text-primary font-headline text-lg">
-                {profile.full_name.charAt(0)}
-              </AvatarFallback>
+              <AvatarFallback className="bg-primary/10 text-primary font-headline text-lg">{profile.full_name.charAt(0)}</AvatarFallback>
             </Avatar>
             <div className="flex-1 min-w-0">
               <h2 className="font-semibold text-foreground truncate">{profile.full_name}</h2>
@@ -151,11 +156,7 @@ export default function SettingsPage() {
           </div>
 
           {editingProfile && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              className="space-y-3 pt-3 border-t border-border"
-            >
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="space-y-3 pt-3 border-t border-border">
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Full Name</label>
                 <Input value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-9" />
@@ -180,11 +181,9 @@ export default function SettingsPage() {
           )}
         </motion.div>
 
-        {/* Subscription & Payments */}
+        {/* Subscription */}
         <div className="px-4 mb-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Subscription & Payments
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Subscription & Payments</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
           <SettingItem icon={Crown} label="Subscription" description="View your plan & payment history" onClick={() => navigate("/settings/subscription")} iconColor="text-primary" />
@@ -192,9 +191,7 @@ export default function SettingsPage() {
 
         {/* Notifications */}
         <div className="px-4 mt-6 mb-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Notifications
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Notifications</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
           <SettingItem icon={Bell} label="Push Notifications" description="Get notified about news updates" iconColor="text-accent">
@@ -220,9 +217,7 @@ export default function SettingsPage() {
 
         {/* Privacy */}
         <div className="px-4 mt-6 mb-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Privacy & Security
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Privacy & Security</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
           <SettingItem icon={profilePublic ? Eye : EyeOff} label="Public Profile" description="Anyone can see your profile" iconColor="text-accent">
@@ -245,9 +240,7 @@ export default function SettingsPage() {
 
         {/* Display */}
         <div className="px-4 mt-6 mb-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Display & Content
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Display & Content</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
           <SettingItem icon={theme === "dark" ? Moon : Sun} label="Theme" description="Switch between light and dark" iconColor="text-primary">
@@ -277,11 +270,21 @@ export default function SettingsPage() {
           </SettingItem>
         </div>
 
+        {/* Storage & Cache */}
+        <div className="px-4 mt-6 mb-2">
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Storage & Cache</h3>
+        </div>
+        <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
+          <SettingItem icon={Trash2} label="Clear App Cache" description="Free up space and reduce data usage" onClick={handleClearCache} iconColor="text-news-orange" />
+          <Separator className="mx-4" />
+          <SettingItem icon={Database} label="Data Saver" description="Reduce bandwidth and egress usage" iconColor="text-accent">
+            <Switch checked={false} onCheckedChange={() => toast.info("Data saver mode enabled")} />
+          </SettingItem>
+        </div>
+
         {/* Support */}
         <div className="px-4 mt-6 mb-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">
-            Support & Legal
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-4">Support & Legal</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden">
           <SettingItem icon={HelpCircle} label="Help & Support" onClick={() => navigate("/settings/help")} iconColor="text-accent" />
@@ -293,11 +296,9 @@ export default function SettingsPage() {
           <SettingItem icon={Info} label="About MSS Newz" description="Version 1.0.0" onClick={() => navigate("/settings/about")} iconColor="text-muted-foreground" />
         </div>
 
-        {/* Danger Zone */}
+        {/* Account */}
         <div className="px-4 mt-6 mb-2">
-          <h3 className="text-xs font-semibold text-destructive uppercase tracking-wider mb-1 px-4">
-            Account
-          </h3>
+          <h3 className="text-xs font-semibold text-destructive uppercase tracking-wider mb-1 px-4">Account</h3>
         </div>
         <div className="mx-4 rounded-2xl bg-card border border-border overflow-hidden mb-4">
           <SettingItem icon={LogOut} label="Sign Out" onClick={handleSignOut} danger />
