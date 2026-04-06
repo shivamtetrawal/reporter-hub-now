@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Users, Play, Image, FileText, Heart, Eye, Share2, Loader2, Grid3X3, List, Bell, Camera, ImageIcon } from "lucide-react";
+import defaultBanner from "@/assets/default-banner.jpg";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
