@@ -214,6 +214,7 @@ export default function ProfilePage() {
     { icon: Play, label: "Your Uploads", action: () => navigate(isChannel ? "/channel-upload" : "/upload"), color: "text-foreground" },
     { icon: Film, label: "Upload Reel", action: () => navigate("/upload-reel"), color: "text-foreground" },
     { icon: Library, label: "Library", action: () => navigate("/library"), color: "text-foreground" },
+    ...(hasReferral ? [{ icon: Gift, label: "Referral Dashboard", action: () => navigate("/referrals"), color: "text-primary" }] : []),
     { icon: Globe, label: "Explore & Discover", action: () => navigate("/explore"), color: "text-foreground" },
     { icon: Video, label: "Channels", action: () => navigate("/channels"), color: "text-foreground" },
     ...(profile.role === "free" ? [{ icon: Crown, label: "Upgrade to Supporter", action: () => initiatePayment({ payment_type: "subscription_paid", onSuccess: () => toast.success("You're now a Supporter! 🎉") }), color: "text-accent" }] : []),
