@@ -207,7 +207,7 @@ function ReporterFollowersSection({ users }: { users: UserProfile[] }) {
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
   const [activeTab, setActiveTab] = useState("overview");
 
   // Data states
