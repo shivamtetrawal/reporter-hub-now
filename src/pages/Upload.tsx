@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Upload, Video, Image, X, MapPin, Tag, Megaphone, Loader2, AlertCircle, Lock, ImageIcon, Film,
+  ChevronDown, Info, Sparkles
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { INDIAN_STATES, AD_BOOST_PRICE, NEWS_CATEGORIES } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -37,9 +39,11 @@ export default function UploadPage() {
   const [tags, setTags] = useState("");
   const [withAd, setWithAd] = useState<"with" | "without">("without");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [districts, setDistricts] = useState<string[]>([]);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
 
   const category = profile?.category || "";
   const state = profile?.state || "";
@@ -118,15 +122,16 @@ export default function UploadPage() {
     if (!user || !profile) return;
     if (!caption.trim()) { toast.error("Please add a caption"); return; }
 
-    // Reel upload flow
     if (postType === "reel") {
       if (!videoFile) { toast.error("Please select a video"); return; }
       setUploading(true);
+      setUploadProgress(20);
       try {
         const vExt = videoFile.name.split(".").pop();
         const vName = `${user.id}/${Date.now()}.${vExt}`;
         const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
         if (vErr) throw vErr;
+        setUploadProgress(60);
         const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
 
         let thumbnailUrl: string | null = null;
@@ -138,6 +143,7 @@ export default function UploadPage() {
           const { data: tUrl } = supabase.storage.from("reels").getPublicUrl(tName);
           thumbnailUrl = tUrl.publicUrl;
         }
+        setUploadProgress(80);
 
         const { error: insertErr } = await supabase.from("reels").insert({
           user_id: user.id,
@@ -148,12 +154,14 @@ export default function UploadPage() {
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
         } as any) as any;
         if (insertErr) throw insertErr;
-        toast.success("Reel uploaded successfully!");
+        setUploadProgress(100);
+        toast.success("Reel published! 🎉");
         navigate("/reels");
       } catch (err: any) {
         toast.error(err.message || "Failed to upload reel");
       } finally {
         setUploading(false);
+        setUploadProgress(0);
       }
       return;
     }
@@ -163,8 +171,8 @@ export default function UploadPage() {
     if (postType === "image" && imageFiles.length === 0) { toast.error("Please select at least one image"); return; }
 
     setUploading(true);
+    setUploadProgress(10);
     try {
-      // Upload thumbnail if provided
       let thumbnailUrl: string | null = null;
       if (thumbnailFile) {
         const ext = thumbnailFile.name.split(".").pop();
@@ -174,12 +182,14 @@ export default function UploadPage() {
         const { data: urlData } = supabase.storage.from("news-videos").getPublicUrl(fileName);
         thumbnailUrl = urlData.publicUrl;
       }
+      setUploadProgress(30);
 
       if (postType === "video") {
         const fileExt = videoFile!.name.split(".").pop();
         const fileName = `${user.id}/${Date.now()}.${fileExt}`;
         const { error: uploadError } = await supabase.storage.from("news-videos").upload(fileName, videoFile!, { cacheControl: "3600", upsert: false });
         if (uploadError) throw uploadError;
+        setUploadProgress(70);
         const { data: urlData } = supabase.storage.from("news-videos").getPublicUrl(fileName);
 
         const insertData = {
@@ -197,28 +207,32 @@ export default function UploadPage() {
 
         const { data: insertedNews, error: insertError } = await supabase.from("news").insert(insertData).select("id").single();
         if (insertError) throw insertError;
+        setUploadProgress(90);
 
         if (withAd === "with" && insertedNews) {
           setUploading(false);
           initiatePayment({
             payment_type: "ad_boost",
             news_id: insertedNews.id,
-            onSuccess: () => { toast.success("Video uploaded & ad boost paid!"); navigate("/"); },
-            onFailure: () => { toast.info("Video uploaded but ad payment failed."); navigate("/"); },
+            onSuccess: () => { toast.success("Video published & ad boost paid! 🎉"); navigate("/"); },
+            onFailure: () => { toast.info("Video published but ad payment failed."); navigate("/"); },
           });
         } else {
-          toast.success("Video uploaded successfully!");
+          setUploadProgress(100);
+          toast.success("Video published! 🎉");
           navigate("/");
         }
       } else if (postType === "image") {
         const imageUrls: string[] = [];
-        for (const file of imageFiles) {
+        for (let i = 0; i < imageFiles.length; i++) {
+          const file = imageFiles[i];
           const ext = file.name.split(".").pop();
           const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
           const { error } = await supabase.storage.from("channel-content").upload(fileName, file, { cacheControl: "3600" });
           if (error) throw error;
           const { data: urlData } = supabase.storage.from("channel-content").getPublicUrl(fileName);
           imageUrls.push(urlData.publicUrl);
+          setUploadProgress(30 + Math.floor((i / imageFiles.length) * 50));
         }
         const insertData = {
           reporter_id: user.id,
@@ -234,7 +248,8 @@ export default function UploadPage() {
         };
         const { error: insertError } = await supabase.from("news").insert(insertData);
         if (insertError) throw insertError;
-        toast.success("Image post uploaded successfully!");
+        setUploadProgress(100);
+        toast.success("Image post published! 🎉");
         navigate("/");
       }
     } catch (error: any) {
@@ -242,16 +257,20 @@ export default function UploadPage() {
       toast.error(error.message || "Failed to upload");
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
   if (!canUpload) {
     return (
-      <AppLayout headerTitle="Upload News">
-        <div className="flex flex-col items-center justify-center h-[50vh] text-center px-4">
-          <Video className="w-12 h-12 text-muted-foreground mb-4" />
-          <p className="text-muted-foreground mb-4">Only approved reporters can upload news</p>
-          <Button onClick={() => navigate("/auth?mode=register")}>Become a Reporter</Button>
+      <AppLayout headerTitle="Upload">
+        <div className="flex flex-col items-center justify-center h-[60vh] text-center px-6">
+          <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
+            <Video className="w-10 h-10 text-muted-foreground" />
+          </div>
+          <h2 className="text-lg font-bold mb-2">Become a Creator</h2>
+          <p className="text-sm text-muted-foreground mb-6 max-w-xs">Only approved reporters can upload news content. Register as a reporter to start creating.</p>
+          <Button onClick={() => navigate("/auth?mode=register")} className="rounded-full px-8">Get Started</Button>
         </div>
       </AppLayout>
     );
@@ -259,11 +278,13 @@ export default function UploadPage() {
 
   if (isPendingApproval) {
     return (
-      <AppLayout headerTitle="Upload News">
-        <div className="flex flex-col items-center justify-center h-[50vh] text-center px-4">
-          <AlertCircle className="w-12 h-12 text-yellow-500 mb-4" />
-          <h2 className="font-bold text-xl mb-2">Approval Pending</h2>
-          <p className="text-muted-foreground mb-4">Your reporter account is pending approval.</p>
+      <AppLayout headerTitle="Upload">
+        <div className="flex flex-col items-center justify-center h-[60vh] text-center px-6">
+          <div className="w-20 h-20 rounded-full bg-yellow-500/10 flex items-center justify-center mb-4">
+            <AlertCircle className="w-10 h-10 text-yellow-500" />
+          </div>
+          <h2 className="text-lg font-bold mb-2">Approval Pending</h2>
+          <p className="text-sm text-muted-foreground">Your reporter account is under review. You'll be notified once approved.</p>
         </div>
       </AppLayout>
     );
@@ -274,234 +295,261 @@ export default function UploadPage() {
     (postType === "image" && imageFiles.length === 0) ||
     (postType === "reel" && !videoFile);
 
-  return (
-    <AppLayout headerTitle="Upload News">
-      <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
-        {/* Fixed Profile Info */}
-        <Card className="mb-4 border-primary/20 bg-primary/5">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Lock className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium text-primary">Your Assigned Beat & Location</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 text-xs">
-              <div><p className="text-muted-foreground">Category</p><p className="font-medium capitalize">{category || "Not set"}</p></div>
-              <div><p className="text-muted-foreground">State</p><p className="font-medium">{state || "Not set"}</p></div>
-              <div><p className="text-muted-foreground">District</p><p className="font-medium">{district || "Not set"}</p></div>
-            </div>
-          </CardContent>
-        </Card>
+  const hasContent = videoFile || imageFiles.length > 0;
 
-        {/* Post Type Selector - Video, Image & Reel */}
-        <div className="flex gap-2 mb-6">
+  return (
+    <AppLayout headerTitle="Create" showSearch={false}>
+      <form onSubmit={handleSubmit} className="max-w-2xl mx-auto">
+        {/* Upload Progress */}
+        {uploading && (
+          <div className="px-4 pt-3">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span className="text-xs font-medium">Uploading... {uploadProgress}%</span>
+            </div>
+            <Progress value={uploadProgress} className="h-1.5" />
+          </div>
+        )}
+
+        {/* Post Type Selector — YouTube Studio style */}
+        <div className="flex border-b border-border">
           {([
             { type: "video" as PostType, icon: Video, label: "Video" },
-            { type: "image" as PostType, icon: Image, label: "Image" },
-            { type: "reel" as PostType, icon: Film, label: "Reel" },
+            { type: "image" as PostType, icon: Image, label: "Photos" },
+            { type: "reel" as PostType, icon: Film, label: "Short" },
           ]).map(({ type, icon: Icon, label }) => (
             <button
               key={type}
               type="button"
               onClick={() => setPostType(type)}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border-2 transition-all font-medium text-sm ${
-                postType === type
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:border-primary/50"
+              className={`flex-1 flex items-center justify-center gap-2 py-3.5 text-sm font-medium transition-all relative ${
+                postType === type ? "text-foreground" : "text-muted-foreground"
               }`}
             >
               <Icon className="w-4 h-4" /> {label}
+              {postType === type && (
+                <motion.div layoutId="upload-tab" className="absolute bottom-0 inset-x-4 h-0.5 bg-primary rounded-t-full" />
+              )}
             </button>
           ))}
         </div>
 
-        {/* Video Upload Area */}
-        {postType === "video" && (
-          <Card className="mb-6">
-            <CardContent className="p-4">
+        <div className="p-4 space-y-5">
+          {/* Media Upload Area */}
+          {(postType === "video" || postType === "reel") && (
+            <div>
               {!videoPreview ? (
                 <motion.div
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
+                  whileHover={{ scale: 1.005 }}
+                  whileTap={{ scale: 0.995 }}
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                  className="border-2 border-dashed border-border rounded-2xl p-10 text-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all"
                 >
-                  <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="font-medium mb-1">Upload Video</p>
-                  <p className="text-sm text-muted-foreground">MP4, WebM • No time limit • Max 100MB</p>
+                  <div className="w-16 h-16 rounded-full bg-muted mx-auto mb-4 flex items-center justify-center">
+                    <Upload className="w-8 h-8 text-muted-foreground" />
+                  </div>
+                  <p className="font-semibold text-base mb-1">
+                    {postType === "reel" ? "Upload Short Video" : "Upload Video"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {postType === "reel" ? "Vertical video recommended • Max 500MB" : "MP4, WebM • No time limit • Max 500MB"}
+                  </p>
+                  <Button type="button" variant="outline" size="sm" className="mt-4 rounded-full">
+                    Select File
+                  </Button>
                 </motion.div>
               ) : (
-                <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black">
+                <div className={`relative rounded-2xl overflow-hidden bg-black ${postType === "reel" ? "aspect-[9/16] max-h-[320px] mx-auto max-w-[180px]" : "aspect-video"}`}>
                   <video src={videoPreview} className="w-full h-full object-contain" controls muted />
-                  <button type="button" onClick={handleRemoveVideo} className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors">
+                  <button type="button" onClick={handleRemoveVideo}
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/60 hover:bg-black/80 transition-colors">
                     <X className="w-4 h-4 text-white" />
                   </button>
+                  <div className="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/60 text-white text-[10px]">
+                    {videoFile && `${(videoFile.size / (1024 * 1024)).toFixed(1)} MB`}
+                  </div>
                 </div>
               )}
               <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" />
-            </CardContent>
-          </Card>
-        )}
+            </div>
+          )}
 
-        {/* Reel Upload Area */}
-        {postType === "reel" && (
-          <Card className="mb-6">
-            <CardContent className="p-4">
-              {!videoPreview ? (
-                <motion.div
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
-                >
-                  <Film className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="font-medium mb-1">Upload Reel Video</p>
-                  <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
-                </motion.div>
-              ) : (
-                <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black mx-auto">
-                  <video src={videoPreview} className="w-full h-full object-contain" controls muted />
-                  <button type="button" onClick={handleRemoveVideo} className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors">
-                    <X className="w-4 h-4 text-white" />
-                  </button>
-                </div>
-              )}
-              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" />
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Image Upload - show first image large */}
-        {postType === "image" && (
-          <Card className="mb-6">
-            <CardContent className="p-4">
+          {postType === "image" && (
+            <div>
               {imagePreviews.length > 0 && (
-                <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-3">
+                <div className="relative aspect-video rounded-2xl overflow-hidden bg-muted mb-3">
                   <img src={imagePreviews[0]} alt="" className="w-full h-full object-cover" />
                   <button type="button" onClick={() => removeImage(0)}
-                    className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
+                    className="absolute top-2 right-2 p-2 rounded-full bg-black/60 hover:bg-black/80">
                     <X className="w-4 h-4 text-white" />
                   </button>
                 </div>
               )}
               <div className="grid grid-cols-4 gap-2 mb-3">
                 {imagePreviews.slice(1).map((src, i) => (
-                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                  <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted">
                     <img src={src} alt="" className="w-full h-full object-cover" />
                     <button type="button" onClick={() => removeImage(i + 1)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-black/50 hover:bg-black/70">
+                      className="absolute top-1 right-1 p-1 rounded-full bg-black/60">
                       <X className="w-3 h-3 text-white" />
                     </button>
                   </div>
                 ))}
                 {imageFiles.length < 10 && (
-                  <label className="aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
-                    <Upload className="w-6 h-6 text-muted-foreground" />
+                  <label className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors gap-1">
+                    <Upload className="w-5 h-5 text-muted-foreground" />
+                    <span className="text-[10px] text-muted-foreground">Add</span>
                     <input type="file" accept="image/*" multiple onChange={handleImageSelect} className="hidden" />
                   </label>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">{imageFiles.length}/10 images • Max 10MB each</p>
-            </CardContent>
-          </Card>
-        )}
+              {imageFiles.length > 0 && (
+                <p className="text-xs text-muted-foreground">{imageFiles.length}/10 photos</p>
+              )}
+            </div>
+          )}
 
-        {/* Thumbnail Upload */}
-        <Card className="mb-6">
-          <CardContent className="p-4">
-            <Label className="text-sm font-medium mb-2 block">Thumbnail (optional)</Label>
+          {/* Title / Caption */}
+          <div>
+            <Label htmlFor="caption" className="text-sm font-medium mb-1.5 block">Title (required)</Label>
+            <Input
+              id="caption"
+              placeholder="Add a title that describes your content"
+              value={caption}
+              onChange={e => setCaption(e.target.value)}
+              maxLength={280}
+              className="text-base h-12"
+            />
+            <p className="text-[10px] text-muted-foreground text-right mt-1">{caption.length}/280</p>
+          </div>
+
+          {/* Description */}
+          <div>
+            <Label htmlFor="description" className="text-sm font-medium mb-1.5 block">Description</Label>
+            <Textarea
+              id="description"
+              placeholder="Tell viewers about your content"
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              rows={3}
+              maxLength={5000}
+              className="resize-none"
+            />
+            <p className="text-[10px] text-muted-foreground text-right mt-1">{description.length}/5,000</p>
+          </div>
+
+          {/* Thumbnail */}
+          <div>
+            <Label className="text-sm font-medium mb-1.5 block">Thumbnail</Label>
             {!thumbnailPreview ? (
               <div
                 onClick={() => thumbnailInputRef.current?.click()}
-                className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                className="border-2 border-dashed border-border rounded-xl p-4 text-center cursor-pointer hover:border-primary/50 transition-colors flex items-center gap-3"
               >
-                <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Upload custom thumbnail • Max 5MB</p>
+                <div className="w-24 h-14 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                  <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                </div>
+                <div className="text-left">
+                  <p className="text-sm font-medium">Upload thumbnail</p>
+                  <p className="text-[10px] text-muted-foreground">Set a custom thumbnail for better engagement</p>
+                </div>
               </div>
             ) : (
-              <div className="relative aspect-video max-h-[160px] rounded-xl overflow-hidden bg-muted">
+              <div className="relative w-40 aspect-video rounded-xl overflow-hidden bg-muted">
                 <img src={thumbnailPreview} alt="Thumbnail" className="w-full h-full object-cover" />
                 <button type="button" onClick={() => { setThumbnailFile(null); if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview); setThumbnailPreview(null); }}
-                  className="absolute top-2 right-2 p-2 rounded-full bg-black/50 hover:bg-black/70">
-                  <X className="w-4 h-4 text-white" />
+                  className="absolute top-1 right-1 p-1.5 rounded-full bg-black/60">
+                  <X className="w-3 h-3 text-white" />
                 </button>
               </div>
             )}
             <input ref={thumbnailInputRef} type="file" accept="image/*" onChange={handleThumbnailSelect} className="hidden" />
-          </CardContent>
-        </Card>
-
-        {/* Caption */}
-        <div className="space-y-2 mb-4">
-          <Label htmlFor="caption">Caption / Headline *</Label>
-          <Textarea id="caption" placeholder="Write a compelling headline for your news..." value={caption} onChange={e => setCaption(e.target.value)} rows={3} maxLength={280} required />
-          <p className="text-xs text-muted-foreground text-right">{caption.length}/280</p>
-        </div>
-
-        {/* Description */}
-        <div className="space-y-2 mb-4">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" placeholder="Add more details about your news..." value={description} onChange={e => setDescription(e.target.value)} rows={4} maxLength={5000} />
-          <p className="text-xs text-muted-foreground text-right">{description.length}/5000</p>
-        </div>
-
-        {/* Tags */}
-        <div className="space-y-2 mb-6">
-          <Label htmlFor="tags">Tags</Label>
-          <div className="relative">
-            <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input id="tags" placeholder="breaking, exclusive, update (comma separated)" className="pl-10" value={tags} onChange={e => setTags(e.target.value)} />
           </div>
-        </div>
 
-        {/* Ad Boost Option - only for video */}
-        {postType === "video" && (
-          <Card className="mb-6">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2"><Megaphone className="w-4 h-4" /> Promotion</CardTitle>
-              <CardDescription>Boost your news for more visibility</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <RadioGroup value={withAd} onValueChange={v => setWithAd(v as typeof withAd)} className="space-y-3">
-                <Label className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${withAd === "without" ? "border-primary bg-primary/10" : "border-border"}`}>
-                  <div className="flex items-center gap-2"><RadioGroupItem value="without" /><span>Standard Upload</span></div>
-                  <span className="text-sm text-muted-foreground">Free</span>
-                </Label>
-                <Label className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${withAd === "with" ? "border-primary bg-primary/10" : "border-border"}`}>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="with" />
-                    <div>
-                      <span className="font-medium">Boosted</span>
-                      <p className="text-xs text-muted-foreground">Priority placement + Featured badge</p>
-                      {getAdBoostInfo() && <p className="text-[10px] text-primary mt-0.5">{getAdBoostInfo()}</p>}
+          {/* More Details Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowDetails(!showDetails)}
+            className="flex items-center gap-2 text-sm text-primary font-medium w-full"
+          >
+            <ChevronDown className={`w-4 h-4 transition-transform ${showDetails ? "rotate-180" : ""}`} />
+            {showDetails ? "Less options" : "More options"}
+          </button>
+
+          {showDetails && (
+            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              {/* Beat & Location Info */}
+              <div className="p-3 rounded-xl bg-muted/50 border border-border">
+                <div className="flex items-center gap-2 mb-2">
+                  <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+                  <span className="text-xs font-medium">Your Beat & Location</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[10px]">
+                  <div><p className="text-muted-foreground">Category</p><p className="font-medium capitalize">{category || "Not set"}</p></div>
+                  <div><p className="text-muted-foreground">State</p><p className="font-medium">{state || "Not set"}</p></div>
+                  <div><p className="text-muted-foreground">District</p><p className="font-medium">{district || "Not set"}</p></div>
+                </div>
+              </div>
+
+              {/* Tags */}
+              <div>
+                <Label htmlFor="tags" className="text-sm font-medium mb-1.5 block">Tags</Label>
+                <div className="relative">
+                  <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input id="tags" placeholder="breaking, exclusive (comma separated)" className="pl-10" value={tags} onChange={e => setTags(e.target.value)} />
+                </div>
+              </div>
+
+              {/* Ad Boost - only for video */}
+              {postType === "video" && (
+                <div className="rounded-xl border border-border overflow-hidden">
+                  <div className="p-3 bg-muted/30 border-b border-border">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-primary" />
+                      <span className="text-sm font-medium">Promotion</span>
                     </div>
                   </div>
-                  <span className="text-sm font-bold text-primary">₹{AD_BOOST_PRICE}</span>
-                </Label>
-              </RadioGroup>
-            </CardContent>
-          </Card>
-        )}
-
-        <Alert className="mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>Your post will be reviewed by your district Bureau Chief before publishing.</AlertDescription>
-        </Alert>
-
-
-        {/* Submit Button - RED bg, WHITE text */}
-        <Button
-          type="submit"
-          className="w-full bg-[hsl(0,100%,50%)] hover:bg-[hsl(0,100%,42%)] text-white font-bold text-base py-6"
-          disabled={isSubmitDisabled}
-        >
-          {uploading || processing ? (
-            <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{processing ? "Processing Payment..." : "Uploading..."}</>
-          ) : withAd === "with" && postType === "video" ? (
-            `Continue to Payment (₹${AD_BOOST_PRICE})`
-          ) : (
-            "Submit for Review"
+                  <div className="p-3">
+                    <RadioGroup value={withAd} onValueChange={v => setWithAd(v as typeof withAd)} className="space-y-2">
+                      <Label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${withAd === "without" ? "border-primary bg-primary/5" : "border-border"}`}>
+                        <div className="flex items-center gap-2"><RadioGroupItem value="without" /><span className="text-sm">Standard</span></div>
+                        <span className="text-xs text-muted-foreground">Free</span>
+                      </Label>
+                      <Label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${withAd === "with" ? "border-primary bg-primary/5" : "border-border"}`}>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="with" />
+                          <div>
+                            <span className="text-sm font-medium">Boosted</span>
+                            <p className="text-[10px] text-muted-foreground">Priority + Featured badge</p>
+                            {getAdBoostInfo() && <p className="text-[10px] text-primary mt-0.5">{getAdBoostInfo()}</p>}
+                          </div>
+                        </div>
+                        <span className="text-sm font-bold text-primary">₹{AD_BOOST_PRICE}</span>
+                      </Label>
+                    </RadioGroup>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
-        </Button>
+
+          {/* Submit */}
+          <div className="pt-2 pb-4">
+            <Button
+              type="submit"
+              className="w-full h-12 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base"
+              disabled={isSubmitDisabled}
+            >
+              {uploading || processing ? (
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{processing ? "Processing..." : "Publishing..."}</>
+              ) : withAd === "with" && postType === "video" ? (
+                `Publish & Pay ₹${AD_BOOST_PRICE}`
+              ) : (
+                "Publish"
+              )}
+            </Button>
+          </div>
+        </div>
       </form>
     </AppLayout>
   );
