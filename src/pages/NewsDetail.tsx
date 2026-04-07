@@ -636,43 +636,37 @@ export default function NewsDetailPage() {
 
         <Separator />
 
-        {/* Related News */}
+        {/* Related News — YouTube "Up next" */}
         {relatedNews.length > 0 && (
           <div className="px-4 py-4 pb-8">
-            <h2 className="font-headline text-xl mb-4">Related News</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <h2 className="text-sm font-bold mb-3 text-foreground">Up next</h2>
+            <div className="space-y-3">
               {relatedNews.map((item) => (
                 <motion.div
                   key={item.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="cursor-pointer"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="flex gap-3 cursor-pointer group"
                   onClick={() => navigate(`/news/${item.id}`)}
                 >
-                  <div className="flex gap-3 p-3 rounded-xl bg-card border border-border hover:border-primary/30 transition-colors">
-                    <div className="relative w-[100px] h-[70px] rounded-lg overflow-hidden shrink-0 bg-muted">
-                      <video
-                        src={item.video_url}
-                        poster={item.thumbnail_url || undefined}
-                        className="w-full h-full object-cover"
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                        <Play className="w-5 h-5 text-white" fill="white" />
-                      </div>
+                  <div className="relative w-[168px] aspect-video rounded-xl overflow-hidden shrink-0 bg-muted">
+                    {item.thumbnail_url ? (
+                      <img src={item.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                    ) : (
+                      <video src={item.video_url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+                    )}
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                      <Play className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" fill="white" />
                     </div>
-                    <div className="flex-1 min-w-0 py-0.5">
-                      <p className="text-xs font-semibold text-foreground line-clamp-2 leading-relaxed mb-1.5">
-                        {item.caption}
-                      </p>
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                        <span>{item.reporter.full_name}</span>
-                        <span>•</span>
-                        <span>{formatDistanceToNow(new Date(item.created_at), { addSuffix: false })}</span>
-                      </div>
-                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0 py-0.5">
+                    <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug mb-1">
+                      {item.caption.split("\n\n")[0]}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{item.reporter.full_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatCount(item.views)} views • {formatDistanceToNow(new Date(item.created_at), { addSuffix: false })}
+                    </p>
                   </div>
                 </motion.div>
               ))}
@@ -683,3 +677,4 @@ export default function NewsDetailPage() {
     </div>
   );
 }
+
