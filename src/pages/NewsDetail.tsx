@@ -378,29 +378,8 @@ export default function NewsDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      {/* Top Bar */}
-      <div className="sticky top-0 z-50 glass-header">
-        <div className="flex items-center justify-between px-3 py-2.5 max-w-4xl mx-auto">
-          <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-foreground hover:text-primary transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-            <span className="text-sm font-medium">Back</span>
-          </button>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleSave} disabled={savingBookmark}>
-              <Bookmark className={cn("w-5 h-5", isSaved && "fill-primary text-primary")} />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-9 w-9">
-              <Flag className="w-5 h-5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-9 w-9">
-              <MoreHorizontal className="w-5 h-5" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto">
-        {/* Full-screen Video Player */}
+      {/* YouTube-style Video Player — edge-to-edge on mobile */}
+      <div className="max-w-5xl mx-auto">
         <div className="relative bg-black aspect-video cursor-pointer group" onClick={handlePlayPause}>
           <video
             ref={videoRef}
@@ -428,32 +407,33 @@ export default function NewsDetailPage() {
                 exit={{ opacity: 0, scale: 0.8 }}
                 className="absolute inset-0 flex items-center justify-center z-20"
               >
-                <div className="w-16 h-16 rounded-full bg-primary/90 flex items-center justify-center shadow-glow backdrop-blur-sm">
-                  <Play className="w-8 h-8 text-primary-foreground ml-1" fill="currentColor" />
+                <div className="w-16 h-16 rounded-full bg-black/60 flex items-center justify-center backdrop-blur-sm">
+                  <Play className="w-8 h-8 text-white ml-1" fill="currentColor" />
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Controls Overlay */}
-          <div className="absolute bottom-0 inset-x-0 glass-nav p-4 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 border-t-0">
+          {/* Bottom Controls */}
+          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <button onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
                   {isMuted ? <VolumeX className="w-5 h-5 text-white" /> : <Volume2 className="w-5 h-5 text-white" />}
                 </button>
-                <div className="flex items-center gap-1.5 text-white/80">
-                  <Eye className="w-3.5 h-3.5" />
-                  <span className="text-xs font-medium">{formatCount(news.views)}</span>
-                </div>
               </div>
-              <button onClick={(e) => { e.stopPropagation(); handleFullscreen(); }}>
-                <Maximize className="w-5 h-5 text-white" />
-              </button>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1 text-white/80 text-xs">
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{formatCount(news.views)} views</span>
+                </div>
+                <button onClick={(e) => { e.stopPropagation(); handleFullscreen(); }}>
+                  <Maximize className="w-5 h-5 text-white" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Badges */}
           {news.is_featured && (
             <div className="absolute top-3 left-3 z-30">
               <LiveBadge variant="breaking" />
@@ -461,27 +441,21 @@ export default function NewsDetailPage() {
           )}
         </div>
 
-        {/* Content */}
-        <div className="px-4 pt-4">
-          {/* Category & Time */}
-          <div className="flex items-center gap-2 mb-3">
-            <CategoryBadge category={news.category} />
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock className="w-3 h-3" />
-              <span>{formatDistanceToNow(new Date(news.created_at), { addSuffix: true })}</span>
-            </div>
-            {location && (
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <MapPin className="w-3 h-3" />
-                <span>{location}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Title / Caption */}
-          <h1 className="font-headline text-2xl md:text-3xl text-foreground leading-tight mb-2">
+        {/* Content below video — YouTube layout */}
+        <div className="px-4 pt-3">
+          {/* Title */}
+          <h1 className="text-base sm:text-lg md:text-xl font-semibold text-foreground leading-snug mb-1">
             {news.caption.split("\n\n")[0]}
           </h1>
+
+          {/* Meta row */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mb-3">
+            <span>{formatCount(news.views)} views</span>
+            <span>•</span>
+            <span>{formatDistanceToNow(new Date(news.created_at), { addSuffix: true })}</span>
+            {location && (<><span>•</span><span className="flex items-center gap-0.5"><MapPin className="w-3 h-3" />{location}</span></>)}
+            <CategoryBadge category={news.category} />
+          </div>
 
           {/* Description (from caption after double newline) */}
           {news.caption.includes("\n\n") && (
@@ -516,56 +490,53 @@ export default function NewsDetailPage() {
             </div>
           )}
 
-          {/* Reporter Info */}
-          <div className="flex items-center justify-between py-3 border-y border-border mb-4">
-            <button
-              onClick={() => navigate(`/profile/${news.reporter.username}`)}
-              className="flex items-center gap-3"
-            >
-              <Avatar className="w-11 h-11 border-2 border-primary/20">
+          {/* Reporter channel row */}
+          <div className="flex items-center gap-3 mb-3">
+            <button onClick={() => navigate(`/profile/${news.reporter.username}`)} className="shrink-0">
+              <Avatar className="w-10 h-10">
                 <AvatarImage src={news.reporter.avatar_url || undefined} />
                 <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
                   {news.reporter.full_name.charAt(0)}
                 </AvatarFallback>
               </Avatar>
-              <div className="text-left">
-                <p className="font-semibold text-sm text-foreground">{news.reporter.full_name}</p>
-                <p className="text-xs text-muted-foreground">@{news.reporter.username}</p>
-              </div>
             </button>
+            <div className="flex-1 min-w-0">
+              <button onClick={() => navigate(`/profile/${news.reporter.username}`)} className="text-left">
+                <p className="text-sm font-medium text-foreground leading-none">{news.reporter.full_name}</p>
+              </button>
+            </div>
             {user?.id !== news.reporter.id && (
               <Button
                 size="sm"
-                className={cn("rounded-full px-5", isFollowing ? "bg-muted text-foreground hover:bg-muted/80" : "bg-primary text-primary-foreground hover:bg-primary/90")}
+                className={cn("rounded-full px-5 h-9 text-sm font-medium", isFollowing ? "bg-muted text-foreground hover:bg-muted/80" : "bg-foreground text-background hover:bg-foreground/90")}
                 onClick={handleFollow}
                 disabled={followLoading}
               >
-                {isFollowing ? "Following" : "Follow"}
+                {isFollowing ? "Following" : "Subscribe"}
               </Button>
             )}
           </div>
 
-          {/* Action Bar */}
-          <div className="flex items-center justify-between py-3 mb-4">
-            <div className="flex items-center gap-5">
-              <button onClick={handleLike} className="flex items-center gap-1.5 group">
-                <Heart className={cn("w-6 h-6 transition-all", isLiked ? "text-primary fill-primary scale-110" : "text-muted-foreground group-hover:text-primary")} />
-                <span className={cn("text-sm font-semibold", isLiked ? "text-primary" : "text-muted-foreground")}>{formatCount(news.likes)}</span>
+          {/* Action pills — YouTube style */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
+            <div className="flex items-center rounded-full bg-muted overflow-hidden shrink-0">
+              <button onClick={handleLike} className={cn("flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors", isLiked ? "text-primary" : "text-foreground hover:bg-muted-foreground/10")}>
+                <Heart className={cn("w-5 h-5", isLiked && "fill-primary text-primary")} />
+                {formatCount(news.likes)}
               </button>
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <MessageCircle className="w-6 h-6" />
-                <span className="text-sm font-semibold">{comments.length}</span>
-              </div>
-              <button onClick={handleWhatsAppShare} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors">
-                <Share2 className="w-6 h-6" />
+              <div className="w-px h-6 bg-border" />
+              <button className="px-3 py-2 text-foreground hover:bg-muted-foreground/10 transition-colors">
+                <Heart className="w-5 h-5 rotate-180" />
               </button>
             </div>
-
-            <button onClick={handleWhatsAppShare} className="whatsapp-btn text-xs">
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
-                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-              </svg>
-              शेयर करें
+            <button onClick={handleWhatsAppShare} className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted text-sm font-medium text-foreground hover:bg-muted-foreground/10 shrink-0 transition-colors">
+              <Share2 className="w-5 h-5" /> Share
+            </button>
+            <button onClick={handleSave} disabled={savingBookmark} className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted text-sm font-medium text-foreground hover:bg-muted-foreground/10 shrink-0 transition-colors">
+              <Bookmark className={cn("w-5 h-5", isSaved && "fill-primary text-primary")} /> {isSaved ? "Saved" : "Save"}
+            </button>
+            <button className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted text-sm font-medium text-foreground hover:bg-muted-foreground/10 shrink-0 transition-colors">
+              <Flag className="w-5 h-5" /> Report
             </button>
           </div>
         </div>
