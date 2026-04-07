@@ -905,7 +905,7 @@ export default function AdminPanel() {
                 <p className="text-sm font-bold tracking-wide">MSS Studio</p>
                 <p className="text-[10px] text-[hsl(0,0%,50%)]">Admin Panel</p>
               </div>
-              <button className="ml-auto md:hidden text-[hsl(0,0%,60%)]" onClick={() => setSidebarOpen(false)}>
+              <button className="ml-auto text-[hsl(0,0%,60%)]" onClick={() => setSidebarOpen(false)}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -914,7 +914,7 @@ export default function AdminPanel() {
             <ScrollArea className="flex-1 px-2 py-3">
               <div className="space-y-0.5">
                 {sidebarItems.map(item => (
-                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => { setActiveTab(item.value); setSidebarOpen(false); }} />
+                  <SidebarItem key={item.value} {...item} active={activeTab === item.value} onClick={() => { setActiveTab(item.value); if (window.innerWidth < 768) setSidebarOpen(false); }} />
                 ))}
               </div>
             </ScrollArea>
@@ -932,17 +932,17 @@ export default function AdminPanel() {
       {/* ===== Main Content ===== */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
-        <header className="h-14 flex items-center gap-3 px-4 bg-[hsl(0,0%,8%)] border-b border-[hsl(0,0%,16%)] shrink-0">
-          <Button variant="ghost" size="icon" className="text-[hsl(0,0%,60%)] hover:text-white" onClick={() => setSidebarOpen(!sidebarOpen)}>
+        <header className="h-14 flex items-center gap-2 px-3 md:px-4 bg-[hsl(0,0%,8%)] border-b border-[hsl(0,0%,16%)] shrink-0">
+          <Button variant="ghost" size="icon" className="text-[hsl(0,0%,60%)] hover:text-white shrink-0" onClick={() => setSidebarOpen(!sidebarOpen)}>
             <Menu className="w-5 h-5" />
           </Button>
-          <h1 className="text-base font-bold capitalize">{sidebarItems.find(s => s.value === activeTab)?.label || "Dashboard"}</h1>
+          <h1 className="text-sm md:text-base font-bold capitalize truncate">{sidebarItems.find(s => s.value === activeTab)?.label || "Dashboard"}</h1>
           <div className="flex-1" />
-          <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] hover:text-white text-xs gap-1.5" onClick={checkExpiringSubscriptions}>
-            <Bell className="w-4 h-4" /> Sub Reminders
+          <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] hover:text-white text-xs gap-1 hidden sm:flex" onClick={checkExpiringSubscriptions}>
+            <Bell className="w-4 h-4" /> <span className="hidden md:inline">Sub Reminders</span>
           </Button>
-          <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] hover:text-white text-xs gap-1.5" onClick={() => { fetchStats(); fetchUsers(); fetchNews(); fetchPayments(); fetchReferrals(); fetchAllComments(); fetchChannelPosts(); toast.success("Refreshed"); }}>
-            <RefreshCw className="w-4 h-4" /> Refresh
+          <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] hover:text-white text-xs gap-1" onClick={() => { fetchStats(); fetchUsers(); fetchNews(); fetchPayments(); fetchReferrals(); fetchAllComments(); fetchChannelPosts(); toast.success("Refreshed"); }}>
+            <RefreshCw className="w-4 h-4" />
           </Button>
         </header>
 
