@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, ThumbsUp, ThumbsDown, MessageCircle, Share2, Send, MapPin, Eye, Clock,
-  Play, Bookmark, Flag, ChevronDown, ChevronUp
+  Play, Bookmark, Flag, ChevronDown, ChevronUp, X, Pause
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
 import { LiveBadge } from "@/components/ui/LiveBadge";
-import { VideoPlayer } from "@/components/video/VideoPlayer";
+import { VideoPlayer, VideoPlayerHandle } from "@/components/video/VideoPlayer";
 import { VideoThumbnail } from "@/components/video/VideoThumbnail";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
@@ -73,8 +73,34 @@ export default function NewsDetailPage() {
   const [subscriberCount, setSubscriberCount] = useState(0);
   const [autoplayCountdown, setAutoplayCountdown] = useState<number | null>(null);
 
+  // Mini-player state
+  const [showMiniPlayer, setShowMiniPlayer] = useState(false);
+  const [videoIsPlaying, setVideoIsPlaying] = useState(false);
+  const playerRef = useRef<VideoPlayerHandle>(null);
+  const videoContainerRef = useRef<HTMLDivElement>(null);
   const viewedPostRef = useRef<string | null>(null);
   const autoplayTimer = useRef<ReturnType<typeof setInterval>>();
+
+  // IntersectionObserver for mini-player
+  useEffect(() => {
+    const container = videoContainerRef.current;
+    if (!container) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        // Show mini-player when video scrolls out of view AND is playing
+        if (!entry.isIntersecting && videoIsPlaying) {
+          setShowMiniPlayer(true);
+        } else {
+          setShowMiniPlayer(false);
+        }
+      },
+      { threshold: 0.3 }
+    );
+
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [videoIsPlaying]);
 
   useEffect(() => {
     if (!id) return;
@@ -132,7 +158,6 @@ export default function NewsDetailPage() {
     checkFollow();
   }, [user, news]);
 
-  // Also fetch subscriber count for non-logged-in users
   useEffect(() => {
     if (user || !news) return;
     supabase.from("follows").select("id", { count: "exact", head: true }).eq("following_id", news.reporter.id)
@@ -275,6 +300,16 @@ export default function NewsDetailPage() {
     return count.toString();
   };
 
+  const scrollToVideo = () => {
+    videoContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setShowMiniPlayer(false);
+  };
+
+  const closeMiniPlayer = () => {
+    playerRef.current?.pause();
+    setShowMiniPlayer(false);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
@@ -312,12 +347,14 @@ export default function NewsDetailPage() {
         {/* Main Column */}
         <div className="flex-1 min-w-0">
           {/* YouTube-style Video Player */}
-          <div className="relative">
+          <div ref={videoContainerRef} className="relative">
             <VideoPlayer
+              ref={playerRef}
               src={news.video_url}
               poster={news.thumbnail_url || undefined}
               overlayFrame={news.is_featured ? breakingFrame : undefined}
               onEnded={handleVideoEnded}
+              onPlayingChange={setVideoIsPlaying}
               className="lg:rounded-xl overflow-hidden"
             />
 
@@ -411,7 +448,7 @@ export default function NewsDetailPage() {
               )}
             </div>
 
-            {/* Action pills — YouTube style with ThumbsUp/Down */}
+            {/* Action pills */}
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
               <div className="flex items-center rounded-full bg-muted overflow-hidden shrink-0">
                 <button onClick={handleLike} className={cn("flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors", isLiked ? "text-primary" : "text-foreground hover:bg-muted-foreground/10")}>
@@ -555,6 +592,45 @@ export default function NewsDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Mini-Player */}
+      <AnimatePresence>
+        {showMiniPlayer && news && (
+          <motion.div
+            initial={{ y: 100, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 100, opacity: 0 }}
+            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            className="fixed bottom-16 sm:bottom-4 right-2 sm:right-4 z-50 w-[calc(100%-1rem)] sm:w-[320px] bg-card border border-border rounded-xl shadow-2xl overflow-hidden cursor-pointer"
+            onClick={scrollToVideo}
+          >
+            <div className="flex items-center gap-3 p-2">
+              <div className="w-[120px] shrink-0 aspect-video rounded-lg overflow-hidden bg-black relative">
+                <video
+                  src={news.video_url}
+                  className="w-full h-full object-cover"
+                  muted
+                  playsInline
+                  poster={news.thumbnail_url || undefined}
+                />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                  <Play className="w-6 h-6 text-white" fill="white" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-foreground line-clamp-2 leading-snug">{titleLine}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">{news.reporter.full_name}</p>
+              </div>
+              <button
+                onClick={(e) => { e.stopPropagation(); closeMiniPlayer(); }}
+                className="p-1.5 rounded-full hover:bg-muted transition-colors shrink-0"
+              >
+                <X className="w-4 h-4 text-muted-foreground" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

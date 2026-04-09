@@ -236,7 +236,7 @@ export default function ChannelUploadPage() {
                 >
                   <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                   <p className="font-medium mb-1">Upload Video</p>
-                  <p className="text-sm text-muted-foreground">MP4, WebM • Max 100MB</p>
+                  <p className="text-sm text-muted-foreground">MP4, WebM • Max 500MB</p>
                 </motion.div>
               ) : (
                 <div className="relative aspect-video max-h-[300px] rounded-xl overflow-hidden bg-black">
