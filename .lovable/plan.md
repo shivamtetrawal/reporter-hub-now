@@ -1,66 +1,74 @@
 
 
-# Plan: Enhance Profile & Video Player to YouTube-Level Quality
+# Plan: Mini-Player, 500MB Upload, and Complete UI/UX Enhancement
 
-## Current State
-- **Profile**: Has banner, avatar, tabs (Home/Videos/Reels/About), and a "More" slide-out menu. Decent but missing several YouTube polish details.
-- **Video Player**: Has basic play/pause, mute, fullscreen, action pills (like/share/save), comments, and "Up next" sidebar. Missing progress bar, timestamp, speed controls, and mini-player.
+## Summary
+Add a persistent mini-player, increase upload limit to 500MB, and polish the entire app's UI/UX with a consistent, clean color system inspired by YouTube's design language — without cloning it.
 
 ---
 
 ## Changes
 
-### 1. Video Player Enhancements (NewsDetail.tsx)
+### 1. Mini-Player on Scroll (NewsDetail.tsx + VideoPlayer.tsx)
+- Use `IntersectionObserver` on the main video container in `NewsDetail.tsx`
+- When the video scrolls out of view and is playing, render a fixed mini-player at the bottom-right (above bottom nav on mobile)
+- Mini-player shows: small video (280px wide on desktop, full-width strip on mobile), play/pause, close button, video title
+- Clicking the mini-player scrolls back to the main video
+- Close button stops playback and dismisses
 
-**Progress bar & seek**: Add a custom progress bar below the video with buffered/played indicators, time display (current / duration), and click-to-seek. YouTube's signature red progress bar.
+### 2. Video Upload Size to 500MB (Upload.tsx + ChannelUpload.tsx)
+- Update the file size validation check in both upload pages from current limit to 500MB (`500 * 1024 * 1024`)
+- Storage bucket already configured for 500MiB in `supabase/config.toml`
 
-**Playback speed**: Add a speed selector (0.5x, 1x, 1.25x, 1.5x, 2x) in the controls overlay.
+### 3. Unified Color & Design System Cleanup (index.css + tailwind.config.ts)
+- Reduce the number of accent colors — keep primary red, one neutral grey scale, and one accent blue
+- Remove unused legacy tokens (`news-purple`, `news-orange`, `news-gold`) from active use
+- Standardize card backgrounds, hover states, and border colors to a single consistent palette
+- Clean up glass effects to be subtle and not overwhelming
 
-**Double-tap seek**: Forward/backward 10 seconds on double-tap left/right side of the video (mobile UX).
+### 4. Home Feed Polish (Home.tsx + NewsCard.tsx)
+- Clean up the breaking news ticker — simpler, less flashy
+- Standardize card spacing, font sizes, and thumbnail aspect ratios
+- Remove visual clutter from NewsCard (simplify the action row, reduce icon count)
+- Make the category chips cleaner with less color variation
 
-**Mini-player on scroll**: When scrolling past the video, show a sticky mini-player at the bottom-right corner that keeps playing.
+### 5. Header & Navigation Cleanup (Header.tsx + BottomNav.tsx)
+- Reduce logo size from `w-14 h-14` to `w-10 h-10` for cleaner header
+- Tighten header padding and make the search bar more prominent
+- Bottom nav: clean icon sizing, consistent active state indicator
 
-**Autoplay next**: After video ends, auto-navigate to the first "Up next" video with a 5-second countdown overlay.
+### 6. Video Detail Page Polish (NewsDetail.tsx)
+- Tighter spacing between video, title, channel row, and action pills
+- Cleaner comment section with better input styling
+- Consistent font weights and sizes throughout
 
-**Like/Dislike split button**: Replace the flipped heart with a proper ThumbsUp/ThumbsDown icon pair in the action pills.
+### 7. Profile Page Polish (Profile.tsx)
+- Cleaner tab styling with subtle underline indicators
+- Consistent card shadows and spacing
+- Better empty states for tabs with no content
 
-**Subscriber count in channel row**: Show follower count next to reporter name, like "1.2K subscribers".
-
-**Collapsible description box**: YouTube-style rounded card for description that expands on click, showing full caption + tags + metadata.
-
-### 2. Profile Page Enhancements (Profile.tsx)
-
-**Larger banner with parallax**: Increase banner height, add subtle parallax on scroll.
-
-**Channel handle display**: Show "@username" more prominently with a verified badge and subscriber count in YouTube's exact layout.
-
-**Horizontal scrolling shelf**: On "Home" tab, show "Recent uploads" and "Popular uploads" as horizontal scrollable shelves with video thumbnails (like YouTube channel home).
-
-**Playlists section**: Add a "Playlists" tab stub (even if empty) to match YouTube's channel layout.
-
-**Customization dialog**: Allow editing channel description/bio directly from the About tab with an inline edit button.
-
-**Video grid improvements**: Show duration badge on thumbnails, consistent 16:9 aspect ratio, hover overlay with timestamp.
-
-### 3. Shared Component: VideoThumbnail
-
-Create a reusable `VideoThumbnail` component used across Profile, Home feed, and Up Next sidebar:
-- 16:9 aspect ratio
-- Duration badge (bottom-right)
-- Hover play icon overlay
-- Progress bar if partially watched (from watch_history)
+### 8. Reels Page Polish (Reels.tsx)
+- Cleaner overlay gradients
+- Better touch interaction feedback
+- Consistent action button styling with the rest of the app
 
 ---
 
-## Files to Create/Edit
+## Files to Edit
 
-| File | Action |
+| File | Changes |
 |---|---|
-| `src/components/video/VideoPlayer.tsx` | **Create** — Extracted YouTube-style player with progress bar, speed, seek, mini-player |
-| `src/components/video/VideoThumbnail.tsx` | **Create** — Reusable thumbnail with duration badge |
-| `src/pages/NewsDetail.tsx` | **Edit** — Use new VideoPlayer, add autoplay, ThumbsUp/Down, description card, subscriber count |
-| `src/pages/Profile.tsx` | **Edit** — Horizontal shelves, larger banner, playlists tab, inline bio edit |
-| `src/index.css` | **Edit** — Add progress bar styles, mini-player animation |
+| `src/components/video/VideoPlayer.tsx` | Expose `videoRef` via `forwardRef`, add `isPlaying` state callback |
+| `src/pages/NewsDetail.tsx` | Add `IntersectionObserver` + fixed mini-player component |
+| `src/pages/Upload.tsx` | Update file size limit to 500MB |
+| `src/pages/ChannelUpload.tsx` | Update file size limit to 500MB |
+| `src/index.css` | Consolidate color tokens, clean up glass effects, add mini-player styles |
+| `src/components/layout/Header.tsx` | Reduce logo size, tighten padding |
+| `src/components/layout/BottomNav.tsx` | Clean active states |
+| `src/components/news/NewsCard.tsx` | Simplify action row, cleaner layout |
+| `src/pages/Home.tsx` | Cleaner ticker, better section spacing |
+| `src/pages/Profile.tsx` | Cleaner tabs, consistent spacing |
+| `src/pages/Reels.tsx` | Polish overlay and action buttons |
 
-## No database changes required — all UI/UX enhancements.
+## No database changes required.
 
