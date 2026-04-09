@@ -38,23 +38,14 @@
 
     --radius: 0.5rem;
 
-    /* YouTube palette */
-    --yt-red: 0 100% 50%;
-    --yt-blue: 210 100% 40%;
-    --yt-dark: 0 0% 6%;
-    --yt-grey: 0 0% 38%;
-    --yt-light-grey: 0 0% 80%;
+    /* Chip tokens */
     --yt-chip: 0 0% 96%;
     --yt-chip-active: 0 0% 6%;
     --yt-hover: 0 0% 94%;
 
-    /* Legacy tokens */
-    --news-red: 0 100% 50%;
-    --news-blue: 210 100% 40%;
-    --news-purple: 265 70% 55%;
-    --news-orange: 25 95% 53%;
-    --news-gold: 43 96% 50%;
+    /* Semantic accent tokens */
     --news-green: 152 69% 42%;
+    --news-gold: 43 96% 50%;
 
     /* Glass tokens */
     --glass-bg: 0 0% 100% / 0.7;
@@ -243,10 +234,7 @@
 
   /* YouTube-style card */
   .news-card {
-    @apply relative overflow-hidden transition-all duration-200 ease-out;
-  }
-  .news-card:hover {
-    transform: none;
+    @apply relative overflow-hidden transition-colors duration-200 ease-out;
   }
 
   /* Breaking news banner */
