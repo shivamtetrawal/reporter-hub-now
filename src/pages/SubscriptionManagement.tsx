@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Crown, CreditCard, Calendar, CheckCircle, Clock, Shield } from "lucide-react";
+import { ArrowLeft, Crown, CreditCard, Calendar, CheckCircle, Clock, Shield, Newspaper, Tv, Zap, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { ROLE_LABELS } from "@/lib/constants";
+import { ROLE_LABELS, SUBSCRIPTION_PRICES } from "@/lib/constants";
 
 interface PaymentRecord {
   id: string;
@@ -21,12 +21,40 @@ interface PaymentRecord {
   razorpay_payment_id: string | null;
 }
 
+type SubscriptionPeriod = "monthly" | "yearly";
+
+const UPGRADE_PATHS: Record<string, { targets: { role: string; label: string; icon: any; desc: string; priceMonthly: number; priceYearly: number; paymentType: string; paymentTypeMonthly: string }[] }> = {
+  free: {
+    targets: [
+      { role: "paid", label: "Supporter", icon: Crown, desc: "Ad-free experience, support journalism", priceMonthly: 560, priceYearly: 560, paymentType: "subscription_paid", paymentTypeMonthly: "subscription_paid" },
+      { role: "reporter", label: "Reporter", icon: Newspaper, desc: "Upload news, earn from content", priceMonthly: SUBSCRIPTION_PRICES.reporter.monthly, priceYearly: SUBSCRIPTION_PRICES.reporter.yearly, paymentType: "subscription_reporter", paymentTypeMonthly: "subscription_reporter_monthly" },
+      { role: "channel", label: "Channel", icon: Tv, desc: "Create your own channel", priceMonthly: SUBSCRIPTION_PRICES.channel.monthly, priceYearly: SUBSCRIPTION_PRICES.channel.yearly, paymentType: "subscription_channel", paymentTypeMonthly: "subscription_channel_monthly" },
+    ],
+  },
+  paid: {
+    targets: [
+      { role: "reporter", label: "Reporter", icon: Newspaper, desc: "Upload news, earn from content", priceMonthly: SUBSCRIPTION_PRICES.reporter.monthly, priceYearly: SUBSCRIPTION_PRICES.reporter.yearly, paymentType: "subscription_reporter", paymentTypeMonthly: "subscription_reporter_monthly" },
+      { role: "channel", label: "Channel", icon: Tv, desc: "Create your own channel", priceMonthly: SUBSCRIPTION_PRICES.channel.monthly, priceYearly: SUBSCRIPTION_PRICES.channel.yearly, paymentType: "subscription_channel", paymentTypeMonthly: "subscription_channel_monthly" },
+    ],
+  },
+  reporter: {
+    targets: [
+      { role: "channel", label: "Channel", icon: Tv, desc: "Create your own channel", priceMonthly: SUBSCRIPTION_PRICES.channel.monthly, priceYearly: SUBSCRIPTION_PRICES.channel.yearly, paymentType: "subscription_channel", paymentTypeMonthly: "subscription_channel_monthly" },
+    ],
+  },
+  channel: { targets: [] },
+  bureau: { targets: [] },
+  state_bureau: { targets: [] },
+  admin: { targets: [] },
+};
+
 export default function SubscriptionManagement() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { initiatePayment, processing } = useRazorpay();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [upgradePeriod, setUpgradePeriod] = useState<SubscriptionPeriod>("yearly");
 
   useEffect(() => {
     if (!user) return;
@@ -56,6 +84,19 @@ export default function SubscriptionManagement() {
   const isSubscribed = profile.role !== "free";
   const expiresAt = (profile as any).subscription_expires_at;
   const isExpired = expiresAt ? new Date(expiresAt) < new Date() : false;
+  const upgradePaths = UPGRADE_PATHS[profile.role]?.targets || [];
+
+  const handleUpgrade = (target: typeof upgradePaths[0]) => {
+    const paymentType = upgradePeriod === "monthly" ? target.paymentTypeMonthly : target.paymentType;
+    initiatePayment({
+      payment_type: paymentType as any,
+      onSuccess: () => {
+        toast.success(`Upgraded to ${target.label}! 🎉`);
+        window.location.reload();
+      },
+      onFailure: () => toast.error("Payment failed. Please try again."),
+    });
+  };
 
   return (
     <AppLayout headerTitle="Subscription" showSearch={false}>
@@ -105,26 +146,12 @@ export default function SubscriptionManagement() {
               </div>
             )}
 
-            {profile.role === "free" && (
-              <Button
-                className="w-full mt-4 bg-gradient-breaking text-white"
-                onClick={() => initiatePayment({
-                  payment_type: "subscription_paid",
-                  onSuccess: () => toast.success("Welcome, Supporter! 🎉"),
-                })}
-                disabled={processing}
-              >
-                <Crown className="w-4 h-4 mr-2" />
-                {processing ? "Processing..." : "Upgrade to Supporter (₹560/year)"}
-              </Button>
-            )}
-
             {isExpired && profile.role !== "free" && (
               <Button
                 className="w-full mt-4 bg-gradient-breaking text-white"
                 onClick={() => initiatePayment({
                   payment_type: profile.role === "reporter" ? "subscription_reporter" : "subscription_paid",
-                  onSuccess: () => toast.success("Subscription renewed! 🎉"),
+                  onSuccess: () => { toast.success("Subscription renewed! 🎉"); window.location.reload(); },
                 })}
                 disabled={processing}
               >
@@ -133,6 +160,75 @@ export default function SubscriptionManagement() {
             )}
           </CardContent>
         </Card>
+
+        {/* Upgrade Options */}
+        {upgradePaths.length > 0 && (
+          <div className="mb-6">
+            <h2 className="font-headline text-xl text-foreground mb-4 flex items-center gap-2">
+              <Zap className="w-5 h-5 text-primary" />
+              Upgrade Your Plan
+            </h2>
+
+            {/* Billing toggle */}
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <button
+                onClick={() => setUpgradePeriod("monthly")}
+                className={cn("px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                  upgradePeriod === "monthly" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                )}
+              >
+                Monthly
+              </button>
+              <button
+                onClick={() => setUpgradePeriod("yearly")}
+                className={cn("px-4 py-2 rounded-lg text-sm font-medium transition-all relative",
+                  upgradePeriod === "yearly" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                )}
+              >
+                Yearly
+                <span className="absolute -top-2 -right-2 text-[8px] bg-green-600 text-white px-1.5 py-0.5 rounded-full font-bold">Save</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {upgradePaths.map((target) => {
+                const Icon = target.icon;
+                const price = upgradePeriod === "monthly" ? target.priceMonthly : target.priceYearly;
+                const period = target.role === "paid" ? "/year" : upgradePeriod === "monthly" ? "/month" : "/year";
+                return (
+                  <Card key={target.role} className="border-border hover:border-primary/30 transition-all">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                          <Icon className="w-6 h-6 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-base">{target.label}</p>
+                          <p className="text-xs text-muted-foreground">{target.desc}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-lg font-bold text-primary">₹{price}</p>
+                          <p className="text-[10px] text-muted-foreground">{period}</p>
+                        </div>
+                      </div>
+                      <Button
+                        className="w-full mt-3"
+                        onClick={() => handleUpgrade(target)}
+                        disabled={processing}
+                      >
+                        {processing ? "Processing..." : (
+                          <span className="flex items-center gap-2">
+                            Upgrade to {target.label} <ArrowRight className="w-4 h-4" />
+                          </span>
+                        )}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Payment History */}
         <h2 className="font-headline text-xl text-foreground mb-4 flex items-center gap-2">

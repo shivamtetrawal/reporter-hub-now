@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHand
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize,
-  SkipForward, SkipBack, Settings2
+  SkipForward, SkipBack, Settings2, PictureInPicture2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +41,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     const [speed, setSpeed] = useState(1);
     const [seekIndicator, setSeekIndicator] = useState<"left" | "right" | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isPiP, setIsPiP] = useState(false);
 
     useImperativeHandle(ref, () => ({
       videoElement: videoRef.current,
@@ -77,6 +78,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       const onPlay = () => { setIsPlaying(true); onPlayingChange?.(true); };
       const onPause = () => { setIsPlaying(false); setShowControls(true); onPlayingChange?.(false); };
       const onEnd = () => { setIsPlaying(false); setShowControls(true); onPlayingChange?.(false); onEnded?.(); };
+      const onEnterPiP = () => setIsPiP(true);
+      const onLeavePiP = () => setIsPiP(false);
 
       v.addEventListener("timeupdate", onTime);
       v.addEventListener("loadedmetadata", onMeta);
@@ -84,6 +87,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       v.addEventListener("play", onPlay);
       v.addEventListener("pause", onPause);
       v.addEventListener("ended", onEnd);
+      v.addEventListener("enterpictureinpicture", onEnterPiP);
+      v.addEventListener("leavepictureinpicture", onLeavePiP);
 
       return () => {
         v.removeEventListener("timeupdate", onTime);
@@ -92,6 +97,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         v.removeEventListener("play", onPlay);
         v.removeEventListener("pause", onPause);
         v.removeEventListener("ended", onEnd);
+        v.removeEventListener("enterpictureinpicture", onEnterPiP);
+        v.removeEventListener("leavepictureinpicture", onLeavePiP);
       };
     }, [onEnded, onPlayingChange]);
 
@@ -149,6 +156,22 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       if (document.fullscreenElement) document.exitFullscreen();
       else containerRef.current?.requestFullscreen();
     };
+
+    const togglePiP = async () => {
+      const v = videoRef.current;
+      if (!v) return;
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+          await v.requestPictureInPicture();
+        }
+      } catch (err) {
+        console.error("PiP error:", err);
+      }
+    };
+
+    const pipSupported = typeof document !== "undefined" && document.pictureInPictureEnabled;
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
     const bufferedPct = duration > 0 ? (buffered / duration) * 100 : 0;
@@ -283,6 +306,15 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                     </div>
                   )}
                 </div>
+                {pipSupported && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); togglePiP(); }}
+                    className={cn("p-1 rounded hover:bg-white/10 transition-colors", isPiP && "text-primary")}
+                    title="Picture-in-Picture"
+                  >
+                    <PictureInPicture2 className="w-4 h-4 text-white" />
+                  </button>
+                )}
                 <button onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }} className="p-1">
                   {isFullscreen ? <Minimize className="w-5 h-5 text-white" /> : <Maximize className="w-5 h-5 text-white" />}
                 </button>
