@@ -871,6 +871,7 @@ export default function AdminPanel() {
     { icon: MegaphoneIcon, label: "Ad Manager", value: "ads" },
     { icon: MessageSquare, label: "Comments", value: "comments" },
     { icon: DollarSign, label: "Payments", value: "payments" },
+    { icon: Crown, label: "Upgrade Users", value: "upgrades" },
     { icon: Gift, label: "Referrals", value: "referrals" },
     { icon: Wallet, label: "Payouts", value: "payouts" },
     { icon: Send, label: "Broadcast", value: "broadcast" },
