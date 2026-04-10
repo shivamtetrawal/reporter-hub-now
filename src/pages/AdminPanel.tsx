@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Users, Video, DollarSign, Search, CheckCircle, XCircle, Shield, UserPlus,
+  Users, Video, DollarSign, Search, CheckCircle, XCircle, Shield, UserPlus, Crown,
   Download, Clock, BarChart3, Bell, Send, Trash2, Ban, Eye, RefreshCw,
   TrendingUp, Activity, MessageSquare, Star, AlertTriangle, FileText, Heart,
   Gift, Megaphone, Wallet, ChevronLeft, Play, Calendar, MapPin, Phone,
