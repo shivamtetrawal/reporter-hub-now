@@ -1448,6 +1448,80 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* ===== UPGRADE USERS ===== */}
+            {activeTab === "upgrades" && (
+              <div className="space-y-4">
+                <p className="text-sm text-[hsl(0,0%,60%)]">Users who upgraded their plan via Razorpay payments. Shows successful subscription upgrades.</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[
+                    { label: "Supporters", value: payments.filter(p => p.payment_type === "subscription_paid" && (p.status === "paid" || p.status === "completed")).length },
+                    { label: "Reporters", value: payments.filter(p => p.payment_type === "subscription_reporter" && (p.status === "paid" || p.status === "completed")).length },
+                    { label: "Ad Boosts", value: payments.filter(p => p.payment_type === "ad_boost" && (p.status === "paid" || p.status === "completed")).length },
+                    { label: "Total Upgrades", value: payments.filter(p => (p.status === "paid" || p.status === "completed")).length },
+                  ].map(s => (
+                    <div key={s.label} className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-3 text-center">
+                      <p className="text-xl font-bold">{s.value}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] overflow-auto bg-[hsl(0,0%,8%)]">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)]">
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">User</TableHead>
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">Current Role</TableHead>
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">Payment Type</TableHead>
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">Amount</TableHead>
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">Status</TableHead>
+                        <TableHead className="text-xs text-[hsl(0,0%,60%)]">Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {payments
+                        .filter(p => ["subscription_paid", "subscription_reporter", "ad_boost"].includes(p.payment_type))
+                        .map(p => {
+                          const userProfile = users.find(u => u.id === p.user_id);
+                          return (
+                            <TableRow key={p.id} className="border-[hsl(0,0%,14%)] hover:bg-[hsl(0,0%,12%)]">
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  <Avatar className="w-7 h-7">
+                                    <AvatarImage src={userProfile?.avatar_url || undefined} />
+                                    <AvatarFallback className="text-[8px]">{p.user?.full_name?.[0] || "?"}</AvatarFallback>
+                                  </Avatar>
+                                  <div>
+                                    <p className="text-sm text-white">{p.user?.full_name || "Unknown"}</p>
+                                    <p className="text-[10px] text-[hsl(0,0%,50%)]">@{p.user?.username || "?"}</p>
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <span className={cn("text-[10px] px-2 py-0.5 rounded-full", roleBadge(userProfile?.role || "free"))}>
+                                  {ROLE_LABELS[userProfile?.role || "free"] || userProfile?.role || "Free"}
+                                </span>
+                              </TableCell>
+                              <TableCell>
+                                <span className="text-[10px] capitalize px-2 py-0.5 rounded-full bg-[hsl(var(--yt-red))]/20 text-[hsl(var(--yt-red))]">
+                                  {p.payment_type.replace(/_/g, " ")}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-sm font-bold text-green-400">₹{Number(p.amount).toLocaleString()}</TableCell>
+                              <TableCell>
+                                <span className={cn("text-[10px] capitalize px-2 py-0.5 rounded-full",
+                                  (p.status === "completed" || p.status === "paid") ? "bg-green-500/20 text-green-400" : p.status === "created" ? "bg-yellow-500/20 text-yellow-400" : "bg-red-500/20 text-red-400"
+                                )}>{p.status}</span>
+                              </TableCell>
+                              <TableCell className="text-xs text-[hsl(0,0%,50%)]">{new Date(p.created_at).toLocaleDateString()}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
             {/* ===== REFERRALS ===== */}
             {activeTab === "referrals" && (
               <div className="space-y-4">
