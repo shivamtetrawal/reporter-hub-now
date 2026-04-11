@@ -109,52 +109,49 @@ export default function ChannelsPage() {
               <FeedAdBanner placement="channels" variant="banner" />
             </div>
             {filteredPosts.map((post, i) => (
-              <motion.div
-                key={post.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03, duration: 0.3 }}
-              >
-                <div className="group cursor-pointer" onClick={() => navigate(`/channel-post/${post.id}`)}>
-                  {/* Thumbnail */}
-                  <div className="rounded-xl overflow-hidden card-hover-lift">
-                    {post.post_type === "video" && post.video_url ? (
-                      <VideoThumbnail src={post.video_url} thumbnailUrl={post.thumbnail_url} className="aspect-video" />
-                    ) : post.post_type === "image" && post.image_urls?.[0] ? (
-                      <div className="aspect-video bg-muted overflow-hidden relative">
-                        <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <React.Fragment key={post.id}>
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03, duration: 0.3 }}
+                >
+                  <div className="group cursor-pointer" onClick={() => navigate(`/channel-post/${post.id}`)}>
+                    <div className="rounded-xl overflow-hidden card-hover-lift">
+                      {post.post_type === "video" && post.video_url ? (
+                        <VideoThumbnail src={post.video_url} thumbnailUrl={post.thumbnail_url} className="aspect-video" />
+                      ) : post.post_type === "image" && post.image_urls?.[0] ? (
+                        <div className="aspect-video bg-muted overflow-hidden relative">
+                          <img src={post.image_urls[0]} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        </div>
+                      ) : (
+                        <div className="aspect-video bg-muted flex items-center justify-center rounded-xl">
+                          <FileText className="w-10 h-10 text-muted-foreground" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-3 mt-3">
+                      <Avatar className="w-9 h-9 shrink-0 cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}>
+                        <AvatarImage src={post.channel.avatar_url || ""} />
+                        <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-bold">{post.channel.full_name[0]}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-sm font-medium line-clamp-2 leading-5 group-hover:text-primary/80 transition-colors">{post.title}</h3>
+                        <p className="text-xs text-muted-foreground mt-1 cursor-pointer hover:text-foreground transition-colors" onClick={e => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}>
+                          {post.channel.full_name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatCount(post.views)} views • {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                        </p>
                       </div>
-                    ) : (
-                      <div className="aspect-video bg-muted flex items-center justify-center rounded-xl">
-                        <FileText className="w-10 h-10 text-muted-foreground" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Meta */}
-                  <div className="flex gap-3 mt-3">
-                    <Avatar className="w-9 h-9 shrink-0 cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}>
-                      <AvatarImage src={post.channel.avatar_url || ""} />
-                      <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-bold">{post.channel.full_name[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-sm font-medium line-clamp-2 leading-5 group-hover:text-primary/80 transition-colors">{post.title}</h3>
-                      <p className="text-xs text-muted-foreground mt-1 cursor-pointer hover:text-foreground transition-colors" onClick={e => { e.stopPropagation(); navigate(`/channel/${post.channel.username}`); }}>
-                        {post.channel.full_name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatCount(post.views)} views • {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                      </p>
                     </div>
                   </div>
-                </div>
-              </motion.div>
-              {/* Inject ad every 6 items */}
-              {(i + 1) % 6 === 0 && (
-                <div className="col-span-full">
-                  <FeedAdBanner placement="channels" variant="banner" />
-                </div>
-              )}
+                </motion.div>
+                {(i + 1) % 6 === 0 && (
+                  <div className="col-span-full">
+                    <FeedAdBanner placement="channels" variant="banner" />
+                  </div>
+                )}
+              </React.Fragment>
             ))}
           </div>
         )}
