@@ -7,6 +7,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { ActivityTracker } from "@/components/ActivityTracker";
 import { SupportChat } from "@/components/SupportChat";
+import { RouteInterstitialAd } from "@/components/ads/RouteInterstitialAd";
 import { lazy, Suspense } from "react";
 
 // Lazy load all pages for code splitting
@@ -60,6 +61,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <SupportChat />
+          <RouteInterstitialAd />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Home />} />
