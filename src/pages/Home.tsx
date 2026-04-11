@@ -44,7 +44,7 @@ interface ReelPreview {
 export default function HomePage() {
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const showAds = !profile || profile.role === "free";
+  const showAds = !profile || profile.role === "free" || !profile.role;
   const [activeTab, setActiveTab] = useState("for_you");
 
   const [selectedState, setSelectedState] = useState(profile?.state || "");
