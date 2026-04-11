@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 
 export default function ChannelPostDetail() {
   const { postId } = useParams<{ postId: string }>();
@@ -278,6 +279,9 @@ export default function ChannelPostDetail() {
 
             <Separator className="my-4" />
 
+            {/* Ad after actions */}
+            <FeedAdBanner placement="detail" variant="banner" className="my-3" />
+
             {/* Channel info */}
             {channel && (
               <div className="flex items-center gap-3">
@@ -328,6 +332,7 @@ export default function ChannelPostDetail() {
           {/* Sidebar - related posts */}
           <div className="lg:w-80 xl:w-96 shrink-0">
             <h3 className="font-headline text-sm mb-3 text-foreground">More from this channel</h3>
+            <FeedAdBanner placement="sidebar" variant="compact" className="mb-3" />
             {relatedPosts.length === 0 ? (
               <p className="text-xs text-muted-foreground">No other posts yet</p>
             ) : (
