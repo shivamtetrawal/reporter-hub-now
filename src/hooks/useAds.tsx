@@ -17,7 +17,7 @@ export function useAds(placement: string = "feed") {
   const { profile } = useAuth();
   const [ads, setAds] = useState<Ad[]>([]);
 
-  const shouldShowAds = !profile || profile.role === "free";
+  const shouldShowAds = !profile || profile.role === "free" || !profile.role;
 
   useEffect(() => {
     if (!shouldShowAds) return;
