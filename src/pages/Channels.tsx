@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 
 interface ChannelPost {
   id: string; channel_id: string; post_type: string; title: string; description: string | null;
@@ -103,6 +104,10 @@ export default function ChannelsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-6 p-4">
+            {/* Top banner ad */}
+            <div className="col-span-full">
+              <FeedAdBanner placement="channels" variant="banner" />
+            </div>
             {filteredPosts.map((post, i) => (
               <motion.div
                 key={post.id}
@@ -144,6 +149,12 @@ export default function ChannelsPage() {
                   </div>
                 </div>
               </motion.div>
+              {/* Inject ad every 6 items */}
+              {(i + 1) % 6 === 0 && (
+                <div className="col-span-full">
+                  <FeedAdBanner placement="channels" variant="banner" />
+                </div>
+              )}
             ))}
           </div>
         )}
