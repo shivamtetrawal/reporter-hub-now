@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 import { useNavigate } from "react-router-dom";
 import { Search, X, ChevronRight, Filter, Users, Sparkles } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -180,6 +181,7 @@ export default function ExplorePage() {
       )}
 
       {/* State Tabs */}
+      <FeedAdBanner placement="explore" variant="banner" className="mx-4 my-2" />
       <div className="bg-card border-b border-border/50">
         <CategoryTabs
           tabs={STATE_TABS}

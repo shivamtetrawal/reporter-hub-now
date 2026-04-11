@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import breakingFrame from "@/assets/news-frame-breaking.png";
+import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 
 interface NewsItem {
   id: string;
@@ -472,7 +473,12 @@ export default function NewsDetailPage() {
             </div>
           </div>
 
-          <Separator />
+            {/* Ad after actions */}
+            {(!profile || profile.role === "free") && (
+              <FeedAdBanner placement="detail" variant="banner" className="my-3" />
+            )}
+
+            <Separator />
 
           {/* Comments Section */}
           <div className="px-4 lg:px-0 py-4">
@@ -546,6 +552,10 @@ export default function NewsDetailPage() {
           {relatedNews.length > 0 && (
             <>
               <h2 className="text-sm font-bold mb-3">Up next</h2>
+              {/* Sidebar ad */}
+              {(!profile || profile.role === "free") && (
+                <FeedAdBanner placement="sidebar" variant="compact" className="mb-3" />
+              )}
               <div className="space-y-2">
                 {relatedNews.map(item => (
                   <div key={item.id} className="flex gap-2 cursor-pointer group" onClick={() => navigate(`/news/${item.id}`)}>
