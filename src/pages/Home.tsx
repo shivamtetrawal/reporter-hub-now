@@ -6,6 +6,7 @@ import { CategoryTabs, HOME_TABS } from "@/components/news/CategoryTabs";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBadge } from "@/components/ui/LiveBadge";
 import { MapPin, ChevronDown, Zap, Play, Image, FileText, Heart, Eye, Tv, Film, TrendingUp, ChevronRight } from "lucide-react";
+import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -252,6 +253,9 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* Ad between sections */}
+      {showAds && <FeedAdBanner placement="feed" variant="banner" className="mx-4 my-2" />}
+
       {/* Channel Posts Shelf */}
       {activeTab === "for_you" && channelPosts.length > 0 && (
         <div className="px-4 pt-4 pb-2 border-b border-border">
@@ -312,6 +316,9 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      {/* Ad before news feed */}
+      {showAds && <FeedAdBanner placement="feed" variant="banner" className="mx-4 my-2" />}
 
       {/* News Feed */}
       <NewsFeed
