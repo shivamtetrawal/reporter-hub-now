@@ -5,7 +5,7 @@ import { AdCard } from "./AdCard";
 import { AnimatePresence, motion } from "framer-motion";
 
 interface InterstitialAdProps {
-  trigger: number; // increment to show
+  trigger: number;
 }
 
 export function InterstitialAd({ trigger }: InterstitialAdProps) {
@@ -19,11 +19,14 @@ export function InterstitialAd({ trigger }: InterstitialAdProps) {
     setLastTrigger(trigger);
     setAdIndex(prev => (prev + 1) % ads.length);
     setVisible(true);
-    const timer = setTimeout(() => setVisible(false), 8000);
+    const timer = setTimeout(() => setVisible(false), 10000);
     return () => clearTimeout(timer);
   }, [trigger, shouldShowAds, ads.length, lastTrigger]);
 
   if (!shouldShowAds || ads.length === 0) return null;
+
+  const currentAd = ads[adIndex];
+  const format = (currentAd as any)?.ad_format || "landscape";
 
   return (
     <AnimatePresence>
@@ -32,26 +35,26 @@ export function InterstitialAd({ trigger }: InterstitialAdProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4"
           onClick={() => setVisible(false)}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="relative w-full max-w-md"
+            className={`relative w-full ${format === "portrait" || format === "full_page" ? "max-w-sm" : "max-w-lg"}`}
             onClick={e => e.stopPropagation()}
           >
             <button
               onClick={() => setVisible(false)}
-              className="absolute -top-10 right-0 p-2 rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors z-10"
+              className="absolute -top-12 right-0 p-2.5 rounded-full bg-white/20 text-white hover:bg-white/40 transition-colors z-10 backdrop-blur-sm"
             >
               <X className="w-5 h-5" />
             </button>
             <div className="bg-card rounded-2xl overflow-hidden shadow-2xl">
-              <AdCard ad={ads[adIndex]} variant="feed" />
+              <AdCard ad={currentAd} variant="feed" onClose={() => setVisible(false)} showClose={false} />
             </div>
-            <p className="text-center text-white/40 text-[10px] mt-2">Ad closes automatically</p>
+            <p className="text-center text-white/40 text-[10px] mt-2">Ad closes automatically • Tap outside to dismiss</p>
           </motion.div>
         </motion.div>
       )}
