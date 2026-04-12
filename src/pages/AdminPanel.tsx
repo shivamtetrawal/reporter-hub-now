@@ -709,8 +709,10 @@ export default function AdminPanel() {
     setAdsLoading(false);
   };
 
+  const defaultAdForm = { title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" };
+
   const saveAd = async () => {
-    if (!adForm.title || !adForm.image_url || !adForm.target_url) { toast.error("Fill required fields"); return; }
+    if (!adForm.title || (!adForm.image_url && !adForm.video_url) || !adForm.target_url) { toast.error("Fill required fields (title, image/video, URL)"); return; }
     const payload = { ...adForm, created_by: profile?.id } as any;
     if (adEditId) {
       await supabase.from("ads").update(payload).eq("id", adEditId) as any;
@@ -719,7 +721,7 @@ export default function AdminPanel() {
       await supabase.from("ads").insert(payload) as any;
       toast.success("Ad created");
     }
-    setAdForm({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true });
+    setAdForm(defaultAdForm);
     setAdEditId(null);
     fetchAds();
   };
@@ -746,6 +748,30 @@ export default function AdminPanel() {
     setAdForm(prev => ({ ...prev, image_url: publicUrl }));
     setAdImageUploading(false);
     toast.success("Image uploaded");
+  };
+
+  const uploadAdVideo = async (file: File) => {
+    if (file.size > 100 * 1024 * 1024) { toast.error("Video must be under 100MB"); return; }
+    setAdVideoUploading(true);
+    const ext = file.name.split('.').pop();
+    const path = `ad_video_${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("ad-images").upload(path, file, { upsert: true });
+    if (error) { toast.error("Upload failed"); setAdVideoUploading(false); return; }
+    const { data: { publicUrl } } = supabase.storage.from("ad-images").getPublicUrl(path);
+    setAdForm(prev => ({ ...prev, video_url: publicUrl }));
+    setAdVideoUploading(false);
+    toast.success("Video uploaded");
+  };
+
+  const saveInterstitialFrequency = async (val: string) => {
+    setInterstitialFrequency(val);
+    await supabase.from("app_settings").update({ value: val } as any).eq("key", "interstitial_frequency");
+    toast.success(`Interstitial frequency set to every ${val} pages`);
+  };
+
+  const fetchInterstitialFrequency = async () => {
+    const { data } = await supabase.from("app_settings").select("value").eq("key", "interstitial_frequency").maybeSingle() as any;
+    if (data?.value) setInterstitialFrequency(data.value);
   };
 
   useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); } }, [isAdmin]);
