@@ -325,9 +325,11 @@ export default function AdminPanel() {
   // Ads management
   const [adsList, setAdsList] = useState<any[]>([]);
   const [adsLoading, setAdsLoading] = useState(true);
-  const [adForm, setAdForm] = useState({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true });
+  const [adForm, setAdForm] = useState({ title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" });
   const [adEditId, setAdEditId] = useState<string | null>(null);
   const [adImageUploading, setAdImageUploading] = useState(false);
+  const [adVideoUploading, setAdVideoUploading] = useState(false);
+  const [interstitialFrequency, setInterstitialFrequency] = useState("3");
 
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
