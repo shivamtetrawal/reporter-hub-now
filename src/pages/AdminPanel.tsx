@@ -774,7 +774,7 @@ export default function AdminPanel() {
     if (data?.value) setInterstitialFrequency(data.value);
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); } }, [isAdmin]);
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); fetchInterstitialFrequency(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
