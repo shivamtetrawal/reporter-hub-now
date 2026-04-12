@@ -325,9 +325,11 @@ export default function AdminPanel() {
   // Ads management
   const [adsList, setAdsList] = useState<any[]>([]);
   const [adsLoading, setAdsLoading] = useState(true);
-  const [adForm, setAdForm] = useState({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true });
+  const [adForm, setAdForm] = useState({ title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" });
   const [adEditId, setAdEditId] = useState<string | null>(null);
   const [adImageUploading, setAdImageUploading] = useState(false);
+  const [adVideoUploading, setAdVideoUploading] = useState(false);
+  const [interstitialFrequency, setInterstitialFrequency] = useState("3");
 
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
@@ -707,8 +709,10 @@ export default function AdminPanel() {
     setAdsLoading(false);
   };
 
+  const defaultAdForm = { title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" };
+
   const saveAd = async () => {
-    if (!adForm.title || !adForm.image_url || !adForm.target_url) { toast.error("Fill required fields"); return; }
+    if (!adForm.title || (!adForm.image_url && !adForm.video_url) || !adForm.target_url) { toast.error("Fill required fields (title, image/video, URL)"); return; }
     const payload = { ...adForm, created_by: profile?.id } as any;
     if (adEditId) {
       await supabase.from("ads").update(payload).eq("id", adEditId) as any;
@@ -717,7 +721,7 @@ export default function AdminPanel() {
       await supabase.from("ads").insert(payload) as any;
       toast.success("Ad created");
     }
-    setAdForm({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true });
+    setAdForm(defaultAdForm);
     setAdEditId(null);
     fetchAds();
   };
@@ -746,7 +750,31 @@ export default function AdminPanel() {
     toast.success("Image uploaded");
   };
 
-  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); } }, [isAdmin]);
+  const uploadAdVideo = async (file: File) => {
+    if (file.size > 100 * 1024 * 1024) { toast.error("Video must be under 100MB"); return; }
+    setAdVideoUploading(true);
+    const ext = file.name.split('.').pop();
+    const path = `ad_video_${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("ad-images").upload(path, file, { upsert: true });
+    if (error) { toast.error("Upload failed"); setAdVideoUploading(false); return; }
+    const { data: { publicUrl } } = supabase.storage.from("ad-images").getPublicUrl(path);
+    setAdForm(prev => ({ ...prev, video_url: publicUrl }));
+    setAdVideoUploading(false);
+    toast.success("Video uploaded");
+  };
+
+  const saveInterstitialFrequency = async (val: string) => {
+    setInterstitialFrequency(val);
+    await supabase.from("app_settings").update({ value: val } as any).eq("key", "interstitial_frequency");
+    toast.success(`Interstitial frequency set to every ${val} pages`);
+  };
+
+  const fetchInterstitialFrequency = async () => {
+    const { data } = await supabase.from("app_settings").select("value").eq("key", "interstitial_frequency").maybeSingle() as any;
+    if (data?.value) setInterstitialFrequency(data.value);
+  };
+
+  useEffect(() => { if (isAdmin) { fetchStats(); fetchPayments(); fetchTopReporters(); fetchReferrals(); fetchBroadcastHistory(); fetchUserActivity(); fetchChannelPosts(); fetchAllComments(); fetchChatUsers(); fetchAuditLogs(); fetchReels(); fetchAds(); fetchInterstitialFrequency(); } }, [isAdmin]);
 
   // Realtime for support chat
   useEffect(() => {
@@ -1932,6 +1960,22 @@ export default function AdminPanel() {
             {/* ===== ADS MANAGER ===== */}
             {activeTab === "ads" && (
               <div className="space-y-6">
+                {/* Interstitial Frequency Setting */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold flex items-center gap-2"><Settings className="w-4 h-4 text-yellow-400" /> Interstitial Ad Frequency</h3>
+                      <p className="text-[11px] text-[hsl(0,0%,50%)] mt-1">Show full-screen interstitial ad every N page navigations</p>
+                    </div>
+                    <Select value={interstitialFrequency} onValueChange={saveInterstitialFrequency}>
+                      <SelectTrigger className="w-32 bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
+                      <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
+                        {["2", "3", "4", "5", "7", "10"].map(v => <SelectItem key={v} value={v}>Every {v} pages</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 {/* Ad Form */}
                 <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-6">
                   <h3 className="text-lg font-bold mb-4">{adEditId ? "Edit Ad" : "Create New Ad"}</h3>
@@ -1948,8 +1992,10 @@ export default function AdminPanel() {
                       <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Description</label>
                       <Textarea className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white" rows={2} value={adForm.description} onChange={e => setAdForm(p => ({ ...p, description: e.target.value }))} placeholder="Short ad description" />
                     </div>
+
+                    {/* Image Upload */}
                     <div>
-                      <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ad Image *</label>
+                      <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ad Image {!adForm.video_url ? "*" : "(optional poster)"}</label>
                       {adForm.image_url ? (
                         <div className="relative rounded-lg overflow-hidden border border-[hsl(0,0%,20%)]">
                           <img src={adForm.image_url} alt="Ad preview" className="w-full h-32 object-cover" />
@@ -1957,19 +2003,70 @@ export default function AdminPanel() {
                         </div>
                       ) : (
                         <label className={cn("flex flex-col items-center justify-center h-32 rounded-lg border-2 border-dashed border-[hsl(0,0%,20%)] cursor-pointer hover:border-[hsl(var(--yt-red))] transition-colors", adImageUploading && "opacity-50 pointer-events-none")}>
-                          <Upload className="w-6 h-6 text-[hsl(0,0%,50%)] mb-1" />
+                          <ImageIcon className="w-6 h-6 text-[hsl(0,0%,50%)] mb-1" />
                           <span className="text-xs text-[hsl(0,0%,50%)]">{adImageUploading ? "Uploading..." : "Upload Image"}</span>
                           <input type="file" accept="image/*" className="hidden" onChange={e => { if (e.target.files?.[0]) uploadAdImage(e.target.files[0]); }} />
                         </label>
                       )}
                     </div>
+
+                    {/* Video Upload */}
+                    <div>
+                      <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ad Video (optional, max 100MB)</label>
+                      {adForm.video_url ? (
+                        <div className="relative rounded-lg overflow-hidden border border-[hsl(0,0%,20%)]">
+                          <video src={adForm.video_url} className="w-full h-32 object-cover" controls muted />
+                          <button onClick={() => setAdForm(p => ({ ...p, video_url: "" }))} className="absolute top-1 right-1 p-1 rounded-full bg-black/60 text-white"><X className="w-3 h-3" /></button>
+                        </div>
+                      ) : (
+                        <label className={cn("flex flex-col items-center justify-center h-32 rounded-lg border-2 border-dashed border-[hsl(0,0%,20%)] cursor-pointer hover:border-blue-500 transition-colors", adVideoUploading && "opacity-50 pointer-events-none")}>
+                          <Film className="w-6 h-6 text-[hsl(0,0%,50%)] mb-1" />
+                          <span className="text-xs text-[hsl(0,0%,50%)]">{adVideoUploading ? "Uploading..." : "Upload Video"}</span>
+                          <input type="file" accept="video/*" className="hidden" onChange={e => { if (e.target.files?.[0]) uploadAdVideo(e.target.files[0]); }} />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Ad Format */}
+                    <div>
+                      <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Ad Format / Style</label>
+                      <Select value={adForm.ad_format} onValueChange={v => setAdForm(p => ({ ...p, ad_format: v }))}>
+                        <SelectTrigger className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
+                        <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
+                          <SelectItem value="landscape">🖼 Landscape (16:9)</SelectItem>
+                          <SelectItem value="portrait">📱 Portrait (9:16)</SelectItem>
+                          <SelectItem value="square">⬜ Square (1:1)</SelectItem>
+                          <SelectItem value="full_page">📄 Full Page</SelectItem>
+                          <SelectItem value="banner">🔖 Banner Strip</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Placement */}
+                    <div>
+                      <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">Placement</label>
+                      <div className="flex flex-wrap gap-2">
+                        {["feed", "interstitial", "detail", "channels", "reels", "all"].map(p => (
+                          <button key={p} onClick={() => {
+                            setAdForm(prev => ({
+                              ...prev,
+                              placement: prev.placement.includes(p) ? prev.placement.filter(x => x !== p) : [...prev.placement, p]
+                            }));
+                          }} className={cn("text-[11px] px-2.5 py-1 rounded-full border transition-colors", adForm.placement.includes(p) ? "bg-[hsl(var(--yt-red))] border-[hsl(var(--yt-red))] text-white" : "border-[hsl(0,0%,25%)] text-[hsl(0,0%,60%)] hover:border-[hsl(0,0%,40%)]")}>
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* CTA & Toggles */}
                     <div className="space-y-3">
                       <div>
                         <label className="text-xs text-[hsl(0,0%,60%)] mb-1 block">CTA Label</label>
                         <Select value={adForm.cta_label} onValueChange={v => setAdForm(p => ({ ...p, cta_label: v }))}>
                           <SelectTrigger className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
                           <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
-                            {["Learn More", "Shop Now", "Visit", "Download", "Subscribe", "Apply Now", "Get Started"].map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+                            {["Learn More", "Shop Now", "Visit", "Download", "Subscribe", "Apply Now", "Get Started", "Watch Now", "Install"].map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </div>
@@ -1989,7 +2086,7 @@ export default function AdminPanel() {
                   </div>
                   <div className="flex gap-2 mt-4">
                     <Button className="bg-[hsl(var(--yt-red))] text-white hover:bg-[hsl(var(--yt-red))]/90" onClick={saveAd}>{adEditId ? "Update Ad" : "Create Ad"}</Button>
-                    {adEditId && <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { setAdEditId(null); setAdForm({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true }); }}>Cancel</Button>}
+                    {adEditId && <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { setAdEditId(null); setAdForm(defaultAdForm); }}>Cancel</Button>}
                   </div>
                 </div>
 
@@ -2008,26 +2105,32 @@ export default function AdminPanel() {
                       {adsList.map(ad => (
                         <div key={ad.id} className="flex items-center gap-4 p-4 hover:bg-[hsl(0,0%,12%)] transition-colors">
                           <div className="w-24 h-14 rounded-lg overflow-hidden bg-[hsl(0,0%,15%)] shrink-0">
-                            <img src={ad.image_url} alt="" className="w-full h-full object-cover" />
+                            {ad.video_url ? (
+                              <video src={ad.video_url} className="w-full h-full object-cover" muted preload="metadata" />
+                            ) : (
+                              <img src={ad.image_url} alt="" className="w-full h-full object-cover" />
+                            )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <p className="font-medium text-white truncate">{ad.title}</p>
                               <span className={cn("text-[10px] px-2 py-0.5 rounded-full", ad.active ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400")}>{ad.active ? "Active" : "Inactive"}</span>
+                              {ad.video_url && <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">Video</span>}
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">{ad.ad_format || "landscape"}</span>
                               {ad.is_free_users_only && <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400">Free Only</span>}
                             </div>
                             <p className="text-[11px] text-[hsl(0,0%,50%)] truncate">{ad.target_url}</p>
                             <div className="flex items-center gap-3 mt-1 text-[10px] text-[hsl(0,0%,50%)]">
                               <span><Eye className="w-3 h-3 inline mr-0.5" />{ad.impressions || 0} views</span>
                               <span><ExternalLink className="w-3 h-3 inline mr-0.5" />{ad.clicks || 0} clicks</span>
-                              <span>{ad.cta_label}</span>
+                              <span>{(ad.placement || []).join(", ")}</span>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] h-8 w-8 p-0" onClick={() => toggleAdActive(ad.id, ad.active)}>
                               {ad.active ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-blue-400 h-8 w-8 p-0" onClick={() => { setAdEditId(ad.id); setAdForm({ title: ad.title, description: ad.description || "", image_url: ad.image_url, target_url: ad.target_url, cta_label: ad.cta_label || "Learn More", placement: ad.placement || ["feed"], audience_type: ad.audience_type || "free_only", is_free_users_only: ad.is_free_users_only ?? true, active: ad.active }); }}>
+                            <Button size="sm" variant="ghost" className="text-blue-400 h-8 w-8 p-0" onClick={() => { setAdEditId(ad.id); setAdForm({ title: ad.title, description: ad.description || "", image_url: ad.image_url, video_url: ad.video_url || "", target_url: ad.target_url, cta_label: ad.cta_label || "Learn More", placement: ad.placement || ["feed"], audience_type: ad.audience_type || "free_only", is_free_users_only: ad.is_free_users_only ?? true, active: ad.active, ad_format: ad.ad_format || "landscape" }); }}>
                               <ImageIcon className="w-3.5 h-3.5" />
                             </Button>
                             <Button size="sm" variant="ghost" className="text-red-400 h-8 w-8 p-0" onClick={() => { if (window.confirm("Delete this ad?")) deleteAd(ad.id); }}>
