@@ -75,6 +75,7 @@ export type Database = {
       ads: {
         Row: {
           active: boolean | null
+          ad_format: string | null
           audience_type: string | null
           clicks: number | null
           created_at: string
@@ -91,9 +92,11 @@ export type Database = {
           target_url: string
           title: string
           updated_at: string
+          video_url: string | null
         }
         Insert: {
           active?: boolean | null
+          ad_format?: string | null
           audience_type?: string | null
           clicks?: number | null
           created_at?: string
@@ -110,9 +113,11 @@ export type Database = {
           target_url: string
           title: string
           updated_at?: string
+          video_url?: string | null
         }
         Update: {
           active?: boolean | null
+          ad_format?: string | null
           audience_type?: string | null
           clicks?: number | null
           created_at?: string
@@ -129,6 +134,28 @@ export type Database = {
           target_url?: string
           title?: string
           updated_at?: string
+          video_url?: string | null
+        }
+        Relationships: []
+      }
+      app_settings: {
+        Row: {
+          id: string
+          key: string
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          id?: string
+          key: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          id?: string
+          key?: string
+          updated_at?: string
+          value?: string
         }
         Relationships: []
       }
