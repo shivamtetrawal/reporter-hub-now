@@ -2017,7 +2017,7 @@ export default function AdminPanel() {
                   </div>
                   <div className="flex gap-2 mt-4">
                     <Button className="bg-[hsl(var(--yt-red))] text-white hover:bg-[hsl(var(--yt-red))]/90" onClick={saveAd}>{adEditId ? "Update Ad" : "Create Ad"}</Button>
-                    {adEditId && <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { setAdEditId(null); setAdForm({ title: "", description: "", image_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true }); }}>Cancel</Button>}
+                    {adEditId && <Button variant="outline" className="border-[hsl(0,0%,20%)] text-[hsl(0,0%,60%)]" onClick={() => { setAdEditId(null); setAdForm(defaultAdForm); }}>Cancel</Button>}
                   </div>
                 </div>
 
@@ -2055,7 +2055,7 @@ export default function AdminPanel() {
                             <Button size="sm" variant="ghost" className="text-[hsl(0,0%,60%)] h-8 w-8 p-0" onClick={() => toggleAdActive(ad.id, ad.active)}>
                               {ad.active ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-blue-400 h-8 w-8 p-0" onClick={() => { setAdEditId(ad.id); setAdForm({ title: ad.title, description: ad.description || "", image_url: ad.image_url, target_url: ad.target_url, cta_label: ad.cta_label || "Learn More", placement: ad.placement || ["feed"], audience_type: ad.audience_type || "free_only", is_free_users_only: ad.is_free_users_only ?? true, active: ad.active }); }}>
+                            <Button size="sm" variant="ghost" className="text-blue-400 h-8 w-8 p-0" onClick={() => { setAdEditId(ad.id); setAdForm({ title: ad.title, description: ad.description || "", image_url: ad.image_url, video_url: ad.video_url || "", target_url: ad.target_url, cta_label: ad.cta_label || "Learn More", placement: ad.placement || ["feed"], audience_type: ad.audience_type || "free_only", is_free_users_only: ad.is_free_users_only ?? true, active: ad.active, ad_format: ad.ad_format || "landscape" }); }}>
                               <ImageIcon className="w-3.5 h-3.5" />
                             </Button>
                             <Button size="sm" variant="ghost" className="text-red-400 h-8 w-8 p-0" onClick={() => { if (window.confirm("Delete this ad?")) deleteAd(ad.id); }}>
