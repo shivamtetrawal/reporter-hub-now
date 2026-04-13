@@ -48,15 +48,14 @@ Deno.serve(async (req) => {
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims) {
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const userId = claimsData.claims.sub as string;
+    const userId = user.id;
 
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = await req.json();
 
@@ -127,7 +126,6 @@ Deno.serve(async (req) => {
     switch (payment.payment_type) {
       case "subscription_paid": {
         if (isChannelSub) {
-          // Channel subscription
           await serviceClient
             .from("profiles")
             .update({
@@ -140,7 +138,6 @@ Deno.serve(async (req) => {
             })
             .eq("id", userId);
         } else {
-          // Supporter subscription
           await serviceClient
             .from("profiles")
             .update({
@@ -154,7 +151,6 @@ Deno.serve(async (req) => {
             .eq("id", userId);
         }
 
-        // Process supporter/channel referral
         if (userProfile?.referred_by) {
           const { data: referrer } = await serviceClient
             .from("profiles")
@@ -186,7 +182,6 @@ Deno.serve(async (req) => {
           })
           .eq("id", userId);
 
-        // Process reporter referral commissions
         if (userProfile?.referred_by) {
           const { data: referrer } = await serviceClient
             .from("profiles")
@@ -271,7 +266,6 @@ Deno.serve(async (req) => {
             .eq("id", newsId);
         }
 
-        // Process ad boost commissions
         if (userProfile) {
           const role = userProfile.role;
           if (role === "reporter" || role === "bureau") {
