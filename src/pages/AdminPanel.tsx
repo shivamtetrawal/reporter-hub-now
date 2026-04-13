@@ -331,6 +331,9 @@ export default function AdminPanel() {
   const [adVideoUploading, setAdVideoUploading] = useState(false);
   const [interstitialFrequency, setInterstitialFrequency] = useState("3");
 
+  // Ad analytics
+  const [adAnalytics, setAdAnalytics] = useState<{ ad_title: string; impressions: number; clicks: number; ctr: number }[]>([]);
+
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
@@ -707,6 +710,22 @@ export default function AdminPanel() {
     const { data } = await supabase.from("ads").select("*").order("created_at", { ascending: false }) as any;
     setAdsList(data || []);
     setAdsLoading(false);
+
+    // Fetch ad analytics
+    const [impressionsRes, clicksRes] = await Promise.all([
+      supabase.from("ad_impressions").select("ad_id"),
+      supabase.from("ad_clicks").select("ad_id"),
+    ]);
+    const impMap = new Map<string, number>();
+    const clickMap = new Map<string, number>();
+    (impressionsRes.data || []).forEach((i: any) => impMap.set(i.ad_id, (impMap.get(i.ad_id) || 0) + 1));
+    (clicksRes.data || []).forEach((c: any) => clickMap.set(c.ad_id, (clickMap.get(c.ad_id) || 0) + 1));
+    const analytics = (data || []).map((ad: any) => {
+      const impressions = impMap.get(ad.id) || 0;
+      const clicks = clickMap.get(ad.id) || 0;
+      return { ad_title: ad.title.length > 20 ? ad.title.slice(0, 20) + "…" : ad.title, impressions, clicks, ctr: impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : 0 };
+    });
+    setAdAnalytics(analytics);
   };
 
   const defaultAdForm = { title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" };
