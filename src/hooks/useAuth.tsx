@@ -6,9 +6,9 @@ import { toast } from "sonner";
 
 const getSupabaseEnvHint = () => {
   const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
+  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
-    return "Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY. Restart the dev server after updating .env.";
+    return "Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY. Restart the dev server after updating .env.";
   }
   return "Check your internet connection, Supabase project status, and restart the dev server so env vars are reloaded.";
 };
