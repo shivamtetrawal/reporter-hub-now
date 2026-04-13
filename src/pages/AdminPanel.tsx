@@ -331,6 +331,9 @@ export default function AdminPanel() {
   const [adVideoUploading, setAdVideoUploading] = useState(false);
   const [interstitialFrequency, setInterstitialFrequency] = useState("3");
 
+  // Ad analytics
+  const [adAnalytics, setAdAnalytics] = useState<{ ad_title: string; impressions: number; clicks: number; ctr: number }[]>([]);
+
   // Support chat
   const [chatUsers, setChatUsers] = useState<any[]>([]);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
@@ -707,6 +710,22 @@ export default function AdminPanel() {
     const { data } = await supabase.from("ads").select("*").order("created_at", { ascending: false }) as any;
     setAdsList(data || []);
     setAdsLoading(false);
+
+    // Fetch ad analytics
+    const [impressionsRes, clicksRes] = await Promise.all([
+      supabase.from("ad_impressions").select("ad_id"),
+      supabase.from("ad_clicks").select("ad_id"),
+    ]);
+    const impMap = new Map<string, number>();
+    const clickMap = new Map<string, number>();
+    (impressionsRes.data || []).forEach((i: any) => impMap.set(i.ad_id, (impMap.get(i.ad_id) || 0) + 1));
+    (clicksRes.data || []).forEach((c: any) => clickMap.set(c.ad_id, (clickMap.get(c.ad_id) || 0) + 1));
+    const analytics = (data || []).map((ad: any) => {
+      const impressions = impMap.get(ad.id) || 0;
+      const clicks = clickMap.get(ad.id) || 0;
+      return { ad_title: ad.title.length > 20 ? ad.title.slice(0, 20) + "…" : ad.title, impressions, clicks, ctr: impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : 0 };
+    });
+    setAdAnalytics(analytics);
   };
 
   const defaultAdForm = { title: "", description: "", image_url: "", video_url: "", target_url: "", cta_label: "Learn More", placement: ["feed"], audience_type: "free_only", is_free_users_only: true, active: true, ad_format: "landscape" };
@@ -1048,7 +1067,48 @@ export default function AdminPanel() {
                   ) : <div className="h-[200px] flex items-center justify-center text-[hsl(0,0%,40%)] text-sm">No data</div>}
                 </div>
 
-                {/* Quick Actions */}
+                {/* Ad Performance Analytics */}
+                <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-4">
+                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><Megaphone className="w-4 h-4 text-yellow-400" /> Ad Performance (Impressions, Clicks, CTR)</h3>
+                  {adAnalytics.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <ResponsiveContainer width="100%" height={220}>
+                        <BarChart data={adAnalytics} margin={{ left: 10, right: 20, bottom: 30 }}>
+                          <XAxis dataKey="ad_title" tick={{ fill: "hsl(0,0%,50%)", fontSize: 9 }} angle={-35} textAnchor="end" />
+                          <YAxis tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} />
+                          <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", borderRadius: 8, color: "#fff" }} />
+                          <Legend />
+                          <Bar dataKey="impressions" name="Impressions" fill="hsl(210,70%,50%)" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="clicks" name="Clicks" fill="hsl(142,71%,45%)" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                      <ResponsiveContainer width="100%" height={220}>
+                        <BarChart data={adAnalytics} margin={{ left: 10, right: 20, bottom: 30 }}>
+                          <XAxis dataKey="ad_title" tick={{ fill: "hsl(0,0%,50%)", fontSize: 9 }} angle={-35} textAnchor="end" />
+                          <YAxis tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} unit="%" />
+                          <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", borderRadius: 8, color: "#fff" }} formatter={(v: number) => `${v}%`} />
+                          <Bar dataKey="ctr" name="CTR %" fill="hsl(45,93%,47%)" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : <div className="h-[100px] flex items-center justify-center text-[hsl(0,0%,40%)] text-sm">No ad data yet</div>}
+                  <div className="grid grid-cols-3 gap-3 mt-4">
+                    <div className="rounded-lg bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-lg font-bold text-blue-400">{adAnalytics.reduce((s, a) => s + a.impressions, 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Total Impressions</p>
+                    </div>
+                    <div className="rounded-lg bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-lg font-bold text-green-400">{adAnalytics.reduce((s, a) => s + a.clicks, 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Total Clicks</p>
+                    </div>
+                    <div className="rounded-lg bg-[hsl(0,0%,12%)] p-3 text-center">
+                      <p className="text-lg font-bold text-yellow-400">{(() => { const ti = adAnalytics.reduce((s, a) => s + a.impressions, 0); const tc = adAnalytics.reduce((s, a) => s + a.clicks, 0); return ti > 0 ? ((tc / ti) * 100).toFixed(2) : "0"; })()}%</p>
+                      <p className="text-[10px] text-[hsl(0,0%,50%)]">Avg CTR</p>
+                    </div>
+                  </div>
+                </div>
+
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {[
                     { label: `Review Pending (${stats.pendingNews})`, icon: AlertTriangle, color: "text-yellow-400", action: () => { setNewsStatus("pending"); setActiveTab("news"); } },

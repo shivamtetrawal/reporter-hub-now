@@ -35,7 +35,7 @@ export default function UploadReelPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) { toast.error("Please select a video file"); return; }
-    if (file.size > 100 * 1024 * 1024) { toast.error("Reel must be under 100MB"); return; }
+    if (file.size > 500 * 1024 * 1024) { toast.error("Reel must be under 500MB"); return; }
     setVideoFile(file);
     setVideoPreview(URL.createObjectURL(file));
   };
@@ -118,7 +118,7 @@ export default function UploadReelPage() {
               >
                 <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <p className="font-medium mb-1">Upload Reel Video</p>
-                <p className="text-sm text-muted-foreground">Short vertical video • Max 100MB</p>
+                <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
               </div>
             ) : (
               <div className="relative aspect-[9/16] max-h-[400px] rounded-xl overflow-hidden bg-black mx-auto">
