@@ -36,6 +36,7 @@ const Reels = lazy(() => import("./pages/Reels"));
 const UploadReel = lazy(() => import("./pages/UploadReel"));
 const Library = lazy(() => import("./pages/Library"));
 const ReferralDashboard = lazy(() => import("./pages/ReferralDashboard"));
+const CompleteProfile = lazy(() => import("./pages/CompleteProfile"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -66,6 +67,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/complete-profile" element={<CompleteProfile />} />
               <Route path="/explore" element={<Explore />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/profile" element={<Profile />} />
