@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { chunkedUpload } from "@/lib/chunkedUpload";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -128,11 +129,10 @@ export default function UploadPage() {
       setUploadProgress(20);
       try {
         const vExt = videoFile.name.split(".").pop();
-        const vName = `${user.id}/${Date.now()}.${vExt}`;
-        const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
-        if (vErr) throw vErr;
-        setUploadProgress(60);
-        const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
+      const vName = `${user.id}/${Date.now()}.${vExt}`;
+      const videoPublicUrl = await chunkedUpload("reels", vName, videoFile, (p) => setUploadProgress(Math.round(p * 0.6)));
+      setUploadProgress(60);
+      const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
 
         let thumbnailUrl: string | null = null;
         if (thumbnailFile) {
@@ -187,8 +187,7 @@ export default function UploadPage() {
       if (postType === "video") {
         const fileExt = videoFile!.name.split(".").pop();
         const fileName = `${user.id}/${Date.now()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from("news-videos").upload(fileName, videoFile!, { cacheControl: "3600", upsert: false });
-        if (uploadError) throw uploadError;
+        const videoPublicUrl = await chunkedUpload("news-videos", fileName, videoFile!, (p) => setUploadProgress(30 + Math.round(p * 0.4)));
         setUploadProgress(70);
         const { data: urlData } = supabase.storage.from("news-videos").getPublicUrl(fileName);
 

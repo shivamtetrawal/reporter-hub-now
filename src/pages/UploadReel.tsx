@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { chunkedUpload } from "@/lib/chunkedUpload";
 import { useNavigate } from "react-router-dom";
 import { Upload, X, Tag, Loader2, AlertCircle, ImageIcon, Film } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -58,9 +59,8 @@ export default function UploadReelPage() {
       // Upload video
       const vExt = videoFile.name.split(".").pop();
       const vName = `${user.id}/${Date.now()}.${vExt}`;
-      const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
-      if (vErr) throw vErr;
-      const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
+      const videoPublicUrl = await chunkedUpload("reels", vName, videoFile);
+      const vUrl = { publicUrl: videoPublicUrl };
 
       // Upload thumbnail
       let thumbnailUrl: string | null = null;
