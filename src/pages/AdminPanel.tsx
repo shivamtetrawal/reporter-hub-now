@@ -2093,6 +2093,7 @@ export default function AdminPanel() {
                       <Select value={adForm.ad_format} onValueChange={v => setAdForm(p => ({ ...p, ad_format: v }))}>
                         <SelectTrigger className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)] text-white"><SelectValue /></SelectTrigger>
                         <SelectContent className="bg-[hsl(0,0%,12%)] border-[hsl(0,0%,20%)]">
+                          <SelectItem value="auto">🤖 Auto (detect from media)</SelectItem>
                           <SelectItem value="landscape">🖼 Landscape (16:9)</SelectItem>
                           <SelectItem value="portrait">📱 Portrait (9:16)</SelectItem>
                           <SelectItem value="square">⬜ Square (1:1)</SelectItem>
@@ -2202,6 +2203,114 @@ export default function AdminPanel() {
                     </div>
                   )}
                 </div>
+
+                {/* Ad Analytics Section */}
+                {adAnalytics.length > 0 && (
+                  <div className="rounded-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,10%)] p-6 space-y-4">
+                    <h3 className="text-lg font-bold flex items-center gap-2"><BarChart3 className="w-5 h-5 text-green-400" /> Ad Analytics & Insights</h3>
+                    
+                    {/* Summary stats */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      {[
+                        { label: "Total Impressions", value: adAnalytics.reduce((s, a) => s + a.impressions, 0).toLocaleString(), color: "text-blue-400" },
+                        { label: "Total Clicks", value: adAnalytics.reduce((s, a) => s + a.clicks, 0).toLocaleString(), color: "text-green-400" },
+                        { label: "Avg CTR", value: (adAnalytics.reduce((s, a) => s + a.ctr, 0) / Math.max(adAnalytics.length, 1)).toFixed(2) + "%", color: "text-yellow-400" },
+                        { label: "Active Ads", value: adsList.filter(a => a.active).length.toString(), color: "text-cyan-400" },
+                      ].map(s => (
+                        <div key={s.label} className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-3 text-center">
+                          <p className={cn("text-xl font-bold", s.color)}>{s.value}</p>
+                          <p className="text-[10px] text-[hsl(0,0%,50%)]">{s.label}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Charts */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-4">
+                        <p className="text-xs font-medium text-[hsl(0,0%,60%)] mb-3">Impressions vs Clicks</p>
+                        <ResponsiveContainer width="100%" height={200}>
+                          <BarChart data={adAnalytics.slice(0, 8)}>
+                            <XAxis dataKey="ad_title" tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} />
+                            <YAxis tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} />
+                            <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", color: "#fff", fontSize: 12 }} />
+                            <Bar dataKey="impressions" fill="hsl(210,70%,50%)" name="Impressions" radius={[4,4,0,0]} />
+                            <Bar dataKey="clicks" fill="hsl(142,71%,45%)" name="Clicks" radius={[4,4,0,0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-4">
+                        <p className="text-xs font-medium text-[hsl(0,0%,60%)] mb-3">CTR % by Ad</p>
+                        <ResponsiveContainer width="100%" height={200}>
+                          <BarChart data={adAnalytics.slice(0, 8)}>
+                            <XAxis dataKey="ad_title" tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} />
+                            <YAxis tick={{ fill: "hsl(0,0%,50%)", fontSize: 10 }} unit="%" />
+                            <Tooltip contentStyle={{ background: "hsl(0,0%,12%)", border: "1px solid hsl(0,0%,20%)", color: "#fff", fontSize: 12 }} />
+                            <Bar dataKey="ctr" fill="hsl(45,93%,47%)" name="CTR %" radius={[4,4,0,0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* AI Suggestions */}
+                    <div className="rounded-lg border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,12%)] p-4">
+                      <p className="text-sm font-bold mb-3 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-yellow-400" /> Optimization Suggestions</p>
+                      <div className="space-y-2">
+                        {(() => {
+                          const suggestions: string[] = [];
+                          const avgCtr = adAnalytics.reduce((s, a) => s + a.ctr, 0) / Math.max(adAnalytics.length, 1);
+                          const lowPerformers = adAnalytics.filter(a => a.ctr < avgCtr * 0.5 && a.impressions > 10);
+                          const highPerformers = adAnalytics.filter(a => a.ctr > avgCtr * 1.5 && a.impressions > 10);
+                          const noClicks = adAnalytics.filter(a => a.clicks === 0 && a.impressions > 20);
+                          
+                          if (avgCtr < 1) suggestions.push("📊 Average CTR is below 1%. Consider using more engaging visuals and stronger CTAs.");
+                          if (lowPerformers.length > 0) suggestions.push(`⚠️ ${lowPerformers.length} ad(s) perform below average. Review: ${lowPerformers.map(a => a.ad_title).join(", ")}`);
+                          if (highPerformers.length > 0) suggestions.push(`🌟 Top performers: ${highPerformers.map(a => a.ad_title).join(", ")} — consider increasing their placement coverage.`);
+                          if (noClicks.length > 0) suggestions.push(`❌ ${noClicks.length} ad(s) have impressions but zero clicks. Update creative or targeting.`);
+                          if (adsList.filter(a => a.video_url).length === 0) suggestions.push("🎬 No video ads detected. Video ads typically get 2-3x higher engagement.");
+                          if (adsList.filter(a => a.ad_format === "portrait").length === 0) suggestions.push("📱 Add portrait (9:16) format ads for better mobile performance.");
+                          if (suggestions.length === 0) suggestions.push("✅ Your ads are performing well! Keep monitoring and testing new creatives.");
+                          
+                          return suggestions.map((s, i) => (
+                            <div key={i} className="flex items-start gap-2 p-2 rounded-lg bg-[hsl(0,0%,14%)]">
+                              <span className="text-xs text-[hsl(0,0%,80%)]">{s}</span>
+                            </div>
+                          ));
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Per-ad performance table */}
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="border-[hsl(0,0%,16%)]">
+                            <TableHead className="text-[hsl(0,0%,60%)]">Ad</TableHead>
+                            <TableHead className="text-[hsl(0,0%,60%)]">Impressions</TableHead>
+                            <TableHead className="text-[hsl(0,0%,60%)]">Clicks</TableHead>
+                            <TableHead className="text-[hsl(0,0%,60%)]">CTR</TableHead>
+                            <TableHead className="text-[hsl(0,0%,60%)]">Performance</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {adAnalytics.map((a, i) => {
+                            const avgCtr = adAnalytics.reduce((s, x) => s + x.ctr, 0) / Math.max(adAnalytics.length, 1);
+                            const perf = a.ctr > avgCtr * 1.5 ? "Excellent" : a.ctr > avgCtr * 0.8 ? "Good" : a.ctr > 0 ? "Below Avg" : "No clicks";
+                            const perfColor = perf === "Excellent" ? "text-green-400" : perf === "Good" ? "text-blue-400" : perf === "Below Avg" ? "text-yellow-400" : "text-red-400";
+                            return (
+                              <TableRow key={i} className="border-[hsl(0,0%,14%)]">
+                                <TableCell className="text-xs text-white">{a.ad_title}</TableCell>
+                                <TableCell className="text-xs text-[hsl(0,0%,70%)]">{a.impressions.toLocaleString()}</TableCell>
+                                <TableCell className="text-xs text-[hsl(0,0%,70%)]">{a.clicks.toLocaleString()}</TableCell>
+                                <TableCell className="text-xs font-bold text-yellow-400">{a.ctr}%</TableCell>
+                                <TableCell className={cn("text-xs font-medium", perfColor)}>{perf}</TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
