@@ -69,14 +69,14 @@ export default function UploadPage() {
     return () => { isMounted = false; };
   }, [state]);
 
-  const canUpload = profile && ["reporter", "bureau", "state_bureau", "admin"].includes(profile.role);
+  const canUpload = !!profile;
   const isPendingApproval = profile?.approval_status === "pending";
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) { toast.error("Please select a video file"); return; }
-    if (file.size > 500 * 1024 * 1024) { toast.error("Video must be less than 500MB"); return; }
+    if (file.size > 5 * 1024 * 1024 * 1024) { toast.error("Video must be less than 5GB"); return; }
     setVideoFile(file);
     setVideoPreview(URL.createObjectURL(file));
   };
