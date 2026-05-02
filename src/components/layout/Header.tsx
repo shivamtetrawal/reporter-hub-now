@@ -46,7 +46,7 @@ export function Header({ showSearch = true, title }: HeaderProps) {
             className="hidden sm:flex items-center flex-1 max-w-md mx-6 h-10 border border-border rounded-full overflow-hidden hover:border-primary/30 transition-all duration-300 hover:shadow-sm group"
           >
             <div className="flex-1 px-4 text-sm text-muted-foreground group-hover:text-foreground/60 transition-colors">
-              Search news, reporters...
+              Search videos, channels, categories…
             </div>
             <div className="h-full px-5 bg-secondary flex items-center justify-center border-l border-border group-hover:bg-primary/5 transition-colors">
               <Search className="w-4 h-4 text-foreground" />
