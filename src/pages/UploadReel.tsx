@@ -36,7 +36,7 @@ export default function UploadReelPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) { toast.error("Please select a video file"); return; }
-    if (file.size > 500 * 1024 * 1024) { toast.error("Reel must be under 500MB"); return; }
+    if (file.size > 5 * 1024 * 1024 * 1024) { toast.error("Reel must be under 5GB"); return; }
     setVideoFile(file);
     setVideoPreview(URL.createObjectURL(file));
   };
