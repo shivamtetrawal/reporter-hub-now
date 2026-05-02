@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 
 export function BottomNav() {
   const location = useLocation();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
 
   // YouTube-style: every signed-in user can upload. Guests are sent to sign in.
   const uploadPath = user ? "/upload-video" : "/auth";
