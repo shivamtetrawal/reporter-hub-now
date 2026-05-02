@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { ActivityTracker } from "@/components/ActivityTracker";
 import { SupportChat } from "@/components/SupportChat";
 import { RouteInterstitialAd } from "@/components/ads/RouteInterstitialAd";
+import { ComingSoonModal } from "@/components/ComingSoonModal";
 import { lazy, Suspense } from "react";
 
 // Lazy load all pages for code splitting
@@ -18,6 +19,7 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const Profile = lazy(() => import("./pages/Profile"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
 const Upload = lazy(() => import("./pages/Upload"));
+const UploadVideo = lazy(() => import("./pages/UploadVideo"));
 const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 const BureauPanel = lazy(() => import("./pages/BureauPanel"));
 const StateBureauPanel = lazy(() => import("./pages/StateBureauPanel"));
@@ -63,6 +65,7 @@ const App = () => (
         <BrowserRouter>
           <SupportChat />
           <RouteInterstitialAd />
+          <ComingSoonModal />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Home />} />
@@ -73,6 +76,7 @@ const App = () => (
               <Route path="/profile" element={<Profile />} />
               <Route path="/profile/:username" element={<PublicProfile />} />
               <Route path="/upload" element={<Upload />} />
+              <Route path="/upload-video" element={<UploadVideo />} />
               <Route path="/channels" element={<Channels />} />
               <Route path="/channel-upload" element={<ChannelUpload />} />
               <Route path="/channel/:username" element={<ChannelProfile />} />

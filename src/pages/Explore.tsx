@@ -43,7 +43,6 @@ export default function ExplorePage() {
         .from("profiles")
         .select("id, full_name, username, avatar_url, role")
         .or(`full_name.ilike.%${query}%,username.ilike.%${query}%`)
-        .in("role", ["reporter", "bureau", "state_bureau", "admin"])
         .limit(10);
       setSearchResults(data || []);
     } catch {

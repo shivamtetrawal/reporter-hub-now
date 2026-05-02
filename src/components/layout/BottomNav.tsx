@@ -6,32 +6,18 @@ import { motion } from "framer-motion";
 
 export function BottomNav() {
   const location = useLocation();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
 
-  const getUploadPath = (): string | null => {
-    if (!user || !profile) return null;
-    if (profile.role === "channel") return "/channel-upload";
-    if (["reporter", "bureau", "state_bureau", "admin"].includes(profile.role)) return "/upload";
-    if (profile.role === "paid") return "/upload-reel";
-    return null;
-  };
+  // YouTube-style: every signed-in user can upload. Guests are sent to sign in.
+  const uploadPath = user ? "/upload-video" : "/auth";
 
-  const uploadPath = getUploadPath();
-
-  const items = uploadPath
-    ? [
-        { icon: Home, label: "होम", path: "/" },
-        { icon: Film, label: "रील्स", path: "/reels" },
-        { icon: PlusCircle, label: "बनाएं", path: uploadPath },
-        { icon: Tv, label: "चैनल", path: "/channels" },
-        { icon: User, label: "प्रोफ़ाइल", path: "/profile" },
-      ]
-    : [
-        { icon: Home, label: "होम", path: "/" },
-        { icon: Film, label: "रील्स", path: "/reels" },
-        { icon: Tv, label: "चैनल", path: "/channels" },
-        { icon: User, label: "प्रोफ़ाइल", path: user ? "/profile" : "/auth" },
-      ];
+  const items = [
+    { icon: Home, label: "Home", path: "/" },
+    { icon: Film, label: "Shorts", path: "/reels" },
+    { icon: PlusCircle, label: "Create", path: uploadPath },
+    { icon: Tv, label: "Subscriptions", path: "/channels" },
+    { icon: User, label: "You", path: user ? "/profile" : "/auth" },
+  ];
 
   return (
     <nav className="bottom-nav glass-nav safe-bottom">

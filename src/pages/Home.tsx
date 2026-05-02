@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { CategoryTabs, HOME_TABS } from "@/components/news/CategoryTabs";
 import { useAuth } from "@/hooks/useAuth";
-import { LiveBadge } from "@/components/ui/LiveBadge";
-import { Zap, Play, Eye, Heart, Film, ChevronRight, RefreshCw } from "lucide-react";
+import { Play, Eye, Heart, Film, ChevronRight, RefreshCw } from "lucide-react";
 import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -187,22 +186,6 @@ export default function HomePage() {
 
   return (
     <AppLayout>
-      {/* Breaking News Ticker */}
-      <div className="bg-gradient-to-r from-primary via-primary to-primary/90 overflow-hidden relative">
-        <div className="flex items-center py-2 px-4 gap-3">
-          <LiveBadge variant="breaking" className="shrink-0 z-10" />
-          <div className="overflow-hidden flex-1 relative">
-            <div className="ticker-scroll flex gap-20 whitespace-nowrap">
-              <span className="text-xs text-primary-foreground font-medium flex items-center gap-1.5">
-                <Zap className="w-3 h-3" /> BREAKING: Latest updates from across India
-              </span>
-              <span className="text-xs text-primary-foreground font-medium">📰 Stay informed with MSS Newz</span>
-              <span className="text-xs text-primary-foreground font-medium">🔴 Real-time coverage</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* YouTube-style Category Chips */}
       <div className="sticky top-[52px] z-30 glass-header">
         <CategoryTabs tabs={HOME_TABS} activeTab={activeTab} onTabChange={setActiveTab} />
