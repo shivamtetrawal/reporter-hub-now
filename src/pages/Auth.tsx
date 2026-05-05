@@ -1,23 +1,21 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Newspaper, Gift, Upload, Calendar, GraduationCap, CreditCard, Tv, Crown, Zap } from "lucide-react";
+import { Eye, EyeOff, Tv, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/hooks/useAuth";
 import { useRazorpay } from "@/hooks/useRazorpay";
-import { INDIAN_STATES, DISTRICTS_BY_STATE, NEWS_CATEGORIES, USER_ROLES, SUBSCRIPTION_PRICES } from "@/lib/constants";
+import { INDIAN_STATES, DISTRICTS_BY_STATE, SUBSCRIPTION_PRICES } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import appLogo from "@/assets/logo.png";
 
 type AuthMode = "login" | "register";
-type SubscriptionPeriod = "monthly" | "yearly";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -32,20 +30,10 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"free" | "paid" | "reporter" | "channel">("free");
+  const [selectedRole, setSelectedRole] = useState<"free" | "channel">("free");
   const [state, setState] = useState("");
   const [district, setDistrict] = useState("");
-  const [category, setCategory] = useState("");
   const [referralCode, setReferralCode] = useState("");
-  const [subscriptionPeriod, setSubscriptionPeriod] = useState<SubscriptionPeriod>("yearly");
-  
-  const [aadharNumber, setAadharNumber] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [qualification, setQualification] = useState("");
-  const [aadharFront, setAadharFront] = useState<File | null>(null);
-  const [aadharBack, setAadharBack] = useState<File | null>(null);
-  const aadharFrontRef = useRef<HTMLInputElement>(null);
-  const aadharBackRef = useRef<HTMLInputElement>(null);
 
   const [districts, setDistricts] = useState<string[]>([]);
 
@@ -70,29 +58,7 @@ export default function AuthPage() {
     return () => { isMounted = false; };
   }, [state]);
 
-  const uploadAadharDoc = async (userId: string, file: File, side: "front" | "back") => {
-    const ext = file.name.split(".").pop();
-    const fileName = `${userId}/aadhar-${side}.${ext}`;
-    const { error } = await supabase.storage.from("aadhar-documents").upload(fileName, file, { upsert: true });
-    if (error) throw error;
-    const { data: urlData } = supabase.storage.from("aadhar-documents").getPublicUrl(fileName);
-    return urlData.publicUrl;
-  };
-
-  const getPrice = () => {
-    if (selectedRole === "free") return 0;
-    if (selectedRole === "paid") return 560;
-    if (selectedRole === "reporter") return subscriptionPeriod === "monthly" ? SUBSCRIPTION_PRICES.reporter.monthly : SUBSCRIPTION_PRICES.reporter.yearly;
-    if (selectedRole === "channel") return subscriptionPeriod === "monthly" ? SUBSCRIPTION_PRICES.channel.monthly : SUBSCRIPTION_PRICES.channel.yearly;
-    return 0;
-  };
-
-  const getPaymentType = (): string => {
-    if (selectedRole === "paid") return "subscription_paid";
-    if (selectedRole === "reporter") return subscriptionPeriod === "monthly" ? "subscription_reporter_monthly" : "subscription_reporter";
-    if (selectedRole === "channel") return subscriptionPeriod === "monthly" ? "subscription_channel_monthly" : "subscription_channel";
-    return "subscription_paid";
-  };
+  const getPrice = () => selectedRole === "channel" ? SUBSCRIPTION_PRICES.channel.yearly : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,67 +67,39 @@ export default function AuthPage() {
         await signIn(email, password);
         navigate("/");
       } else {
-        if (!fullName || !username) { toast.error("Please fill in all required fields"); return; }
+        if (!fullName || !username) { toast.error("Full name and username are required"); return; }
+        if (!phone || phone.replace(/\D/g, "").length < 10) { toast.error("Valid phone number is required"); return; }
         if (!state || !district) { toast.error("Please select your state and district"); return; }
-        if (selectedRole === "reporter" && !category) { toast.error("Reporters must select a news category"); return; }
-        if (selectedRole === "reporter") {
-          if (!aadharNumber || aadharNumber.replace(/\s/g, "").length !== 12) { toast.error("Please enter a valid 12-digit Aadhar number"); return; }
-          if (!dateOfBirth) { toast.error("Please enter your date of birth"); return; }
-          if (!qualification) { toast.error("Please enter your qualification"); return; }
-          if (!aadharFront || !aadharBack) { toast.error("Please upload both Aadhar front and back images"); return; }
-        }
 
-        const result = await signUp({ email, password, fullName, username, phone, role: selectedRole, state, district, category, referralCode });
+        await signUp({ email, password, fullName, username, phone, role: selectedRole, state, district, category: "", referralCode });
 
-        if (selectedRole === "reporter") {
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const userId = session?.user?.id;
-            if (userId && aadharFront && aadharBack) {
-              const [frontUrl, backUrl] = await Promise.all([
-                uploadAadharDoc(userId, aadharFront, "front"),
-                uploadAadharDoc(userId, aadharBack, "back"),
-              ]);
-              await supabase.from("profiles").update({
-                aadhar_number: aadharNumber.replace(/\s/g, ""),
-                date_of_birth: dateOfBirth,
-                qualification,
-                aadhar_front_url: frontUrl,
-                aadhar_back_url: backUrl,
-                subscription_type: subscriptionPeriod,
-              } as any).eq("id", userId);
-            }
-          } catch (err) { console.error("Aadhar upload error:", err); }
-        }
-
-        if (selectedRole === "channel") {
+        if (referralCode) {
           try {
             const { data: { session } } = await supabase.auth.getSession();
             const userId = session?.user?.id;
             if (userId) {
-              await supabase.from("profiles").update({ subscription_type: subscriptionPeriod } as any).eq("id", userId);
+              const { data: ref } = await supabase.from("profiles").select("id").eq("referral_code", referralCode).maybeSingle();
+              if (ref) await supabase.from("profiles").update({ referred_by: ref.id }).eq("id", userId);
             }
-          } catch (err) { console.error("Update subscription type error:", err); }
+          } catch {}
         }
 
         if (selectedRole === "free") {
           navigate("/");
-        } else if (selectedRole === "paid") {
-          initiatePayment({ payment_type: "subscription_paid", onSuccess: () => navigate("/"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
-        } else if (selectedRole === "reporter") {
-          initiatePayment({ payment_type: getPaymentType() as any, onSuccess: () => navigate("/"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
-        } else if (selectedRole === "channel") {
-          initiatePayment({ payment_type: getPaymentType() as any, onSuccess: () => navigate("/channels"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
+        } else {
+          initiatePayment({
+            payment_type: "subscription_channel",
+            onSuccess: () => navigate("/"),
+            onFailure: () => toast.error("Payment failed. You can retry from your profile."),
+          });
         }
       }
     } catch (error) {}
   };
 
   const roleConfig = [
-    { value: "free", label: "Free", icon: Zap, desc: "Watch & browse news", price: "Free" },
-    { value: "paid", label: "Supporter", icon: Crown, desc: "Ad-free experience", price: "₹560/yr" },
-    { value: "reporter", label: "Reporter", icon: Newspaper, desc: "Upload & earn", price: `₹${SUBSCRIPTION_PRICES.reporter.monthly}/mo` },
-    { value: "channel", label: "Channel", icon: Tv, desc: "Create your channel", price: `₹${SUBSCRIPTION_PRICES.channel.monthly}/mo` },
+    { value: "free" as const, label: "Free User", icon: Zap, desc: "Watch & browse videos", price: "Free" },
+    { value: "channel" as const, label: "Channel", icon: Tv, desc: "Create & upload videos", price: `₹${SUBSCRIPTION_PRICES.channel.yearly}/yr` },
   ];
 
   return (
