@@ -1,23 +1,21 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Newspaper, Gift, Upload, Calendar, GraduationCap, CreditCard, Tv, Crown, Zap } from "lucide-react";
+import { Eye, EyeOff, Tv, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/hooks/useAuth";
 import { useRazorpay } from "@/hooks/useRazorpay";
-import { INDIAN_STATES, DISTRICTS_BY_STATE, NEWS_CATEGORIES, USER_ROLES, SUBSCRIPTION_PRICES } from "@/lib/constants";
+import { INDIAN_STATES, DISTRICTS_BY_STATE, SUBSCRIPTION_PRICES } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import appLogo from "@/assets/logo.png";
 
 type AuthMode = "login" | "register";
-type SubscriptionPeriod = "monthly" | "yearly";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -32,20 +30,10 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"free" | "paid" | "reporter" | "channel">("free");
+  const [selectedRole, setSelectedRole] = useState<"free" | "channel">("free");
   const [state, setState] = useState("");
   const [district, setDistrict] = useState("");
-  const [category, setCategory] = useState("");
   const [referralCode, setReferralCode] = useState("");
-  const [subscriptionPeriod, setSubscriptionPeriod] = useState<SubscriptionPeriod>("yearly");
-  
-  const [aadharNumber, setAadharNumber] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [qualification, setQualification] = useState("");
-  const [aadharFront, setAadharFront] = useState<File | null>(null);
-  const [aadharBack, setAadharBack] = useState<File | null>(null);
-  const aadharFrontRef = useRef<HTMLInputElement>(null);
-  const aadharBackRef = useRef<HTMLInputElement>(null);
 
   const [districts, setDistricts] = useState<string[]>([]);
 
@@ -70,29 +58,7 @@ export default function AuthPage() {
     return () => { isMounted = false; };
   }, [state]);
 
-  const uploadAadharDoc = async (userId: string, file: File, side: "front" | "back") => {
-    const ext = file.name.split(".").pop();
-    const fileName = `${userId}/aadhar-${side}.${ext}`;
-    const { error } = await supabase.storage.from("aadhar-documents").upload(fileName, file, { upsert: true });
-    if (error) throw error;
-    const { data: urlData } = supabase.storage.from("aadhar-documents").getPublicUrl(fileName);
-    return urlData.publicUrl;
-  };
-
-  const getPrice = () => {
-    if (selectedRole === "free") return 0;
-    if (selectedRole === "paid") return 560;
-    if (selectedRole === "reporter") return subscriptionPeriod === "monthly" ? SUBSCRIPTION_PRICES.reporter.monthly : SUBSCRIPTION_PRICES.reporter.yearly;
-    if (selectedRole === "channel") return subscriptionPeriod === "monthly" ? SUBSCRIPTION_PRICES.channel.monthly : SUBSCRIPTION_PRICES.channel.yearly;
-    return 0;
-  };
-
-  const getPaymentType = (): string => {
-    if (selectedRole === "paid") return "subscription_paid";
-    if (selectedRole === "reporter") return subscriptionPeriod === "monthly" ? "subscription_reporter_monthly" : "subscription_reporter";
-    if (selectedRole === "channel") return subscriptionPeriod === "monthly" ? "subscription_channel_monthly" : "subscription_channel";
-    return "subscription_paid";
-  };
+  const getPrice = () => selectedRole === "channel" ? SUBSCRIPTION_PRICES.channel.yearly : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,67 +67,39 @@ export default function AuthPage() {
         await signIn(email, password);
         navigate("/");
       } else {
-        if (!fullName || !username) { toast.error("Please fill in all required fields"); return; }
+        if (!fullName || !username) { toast.error("Full name and username are required"); return; }
+        if (!phone || phone.replace(/\D/g, "").length < 10) { toast.error("Valid phone number is required"); return; }
         if (!state || !district) { toast.error("Please select your state and district"); return; }
-        if (selectedRole === "reporter" && !category) { toast.error("Reporters must select a news category"); return; }
-        if (selectedRole === "reporter") {
-          if (!aadharNumber || aadharNumber.replace(/\s/g, "").length !== 12) { toast.error("Please enter a valid 12-digit Aadhar number"); return; }
-          if (!dateOfBirth) { toast.error("Please enter your date of birth"); return; }
-          if (!qualification) { toast.error("Please enter your qualification"); return; }
-          if (!aadharFront || !aadharBack) { toast.error("Please upload both Aadhar front and back images"); return; }
-        }
 
-        const result = await signUp({ email, password, fullName, username, phone, role: selectedRole, state, district, category, referralCode });
+        await signUp({ email, password, fullName, username, phone, role: selectedRole, state, district, category: "", referralCode });
 
-        if (selectedRole === "reporter") {
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const userId = session?.user?.id;
-            if (userId && aadharFront && aadharBack) {
-              const [frontUrl, backUrl] = await Promise.all([
-                uploadAadharDoc(userId, aadharFront, "front"),
-                uploadAadharDoc(userId, aadharBack, "back"),
-              ]);
-              await supabase.from("profiles").update({
-                aadhar_number: aadharNumber.replace(/\s/g, ""),
-                date_of_birth: dateOfBirth,
-                qualification,
-                aadhar_front_url: frontUrl,
-                aadhar_back_url: backUrl,
-                subscription_type: subscriptionPeriod,
-              } as any).eq("id", userId);
-            }
-          } catch (err) { console.error("Aadhar upload error:", err); }
-        }
-
-        if (selectedRole === "channel") {
+        if (referralCode) {
           try {
             const { data: { session } } = await supabase.auth.getSession();
             const userId = session?.user?.id;
             if (userId) {
-              await supabase.from("profiles").update({ subscription_type: subscriptionPeriod } as any).eq("id", userId);
+              const { data: ref } = await supabase.from("profiles").select("id").eq("referral_code", referralCode).maybeSingle();
+              if (ref) await supabase.from("profiles").update({ referred_by: ref.id }).eq("id", userId);
             }
-          } catch (err) { console.error("Update subscription type error:", err); }
+          } catch {}
         }
 
         if (selectedRole === "free") {
           navigate("/");
-        } else if (selectedRole === "paid") {
-          initiatePayment({ payment_type: "subscription_paid", onSuccess: () => navigate("/"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
-        } else if (selectedRole === "reporter") {
-          initiatePayment({ payment_type: getPaymentType() as any, onSuccess: () => navigate("/"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
-        } else if (selectedRole === "channel") {
-          initiatePayment({ payment_type: getPaymentType() as any, onSuccess: () => navigate("/channels"), onFailure: () => toast.error("Payment failed. You can retry from your profile.") });
+        } else {
+          initiatePayment({
+            payment_type: "subscription_channel",
+            onSuccess: () => navigate("/"),
+            onFailure: () => toast.error("Payment failed. You can retry from your profile."),
+          });
         }
       }
     } catch (error) {}
   };
 
   const roleConfig = [
-    { value: "free", label: "Free", icon: Zap, desc: "Watch & browse news", price: "Free" },
-    { value: "paid", label: "Supporter", icon: Crown, desc: "Ad-free experience", price: "₹560/yr" },
-    { value: "reporter", label: "Reporter", icon: Newspaper, desc: "Upload & earn", price: `₹${SUBSCRIPTION_PRICES.reporter.monthly}/mo` },
-    { value: "channel", label: "Channel", icon: Tv, desc: "Create your channel", price: `₹${SUBSCRIPTION_PRICES.channel.monthly}/mo` },
+    { value: "free" as const, label: "Free User", icon: Zap, desc: "Watch & browse videos", price: "Free" },
+    { value: "channel" as const, label: "Channel", icon: Tv, desc: "Create & upload videos", price: `₹${SUBSCRIPTION_PRICES.channel.yearly}/yr` },
   ];
 
   return (
@@ -258,27 +196,6 @@ export default function AuthPage() {
                 </svg>
                 Continue with Google
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full h-11 font-medium"
-                onClick={async () => {
-                  const result = await lovable.auth.signInWithOAuth("apple", {
-                    redirect_uri: window.location.origin,
-                  });
-                  if (result.error) {
-                    toast.error("Apple sign-in failed. Please try again.");
-                    return;
-                  }
-                  if (result.redirected) return;
-                  navigate("/complete-profile");
-                }}
-              >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
-                </svg>
-                Continue with Apple
-              </Button>
             </div>
 
             <div className="relative mb-4">
@@ -318,38 +235,6 @@ export default function AuthPage() {
                     </div>
                   </div>
 
-                  {/* Billing Period for reporter/channel */}
-                  {(selectedRole === "reporter" || selectedRole === "channel") && (
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">Billing period</Label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSubscriptionPeriod("monthly")}
-                          className={`p-3 rounded-lg border-2 text-center transition-all ${subscriptionPeriod === "monthly" ? "border-primary bg-primary/5" : "border-border"}`}
-                        >
-                          <p className="text-sm font-medium">Monthly</p>
-                          <p className="text-lg font-bold text-primary mt-0.5">
-                            ₹{selectedRole === "reporter" ? SUBSCRIPTION_PRICES.reporter.monthly : SUBSCRIPTION_PRICES.channel.monthly}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">per month</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSubscriptionPeriod("yearly")}
-                          className={`relative p-3 rounded-lg border-2 text-center transition-all ${subscriptionPeriod === "yearly" ? "border-primary bg-primary/5" : "border-border"}`}
-                        >
-                          <span className="absolute -top-2 right-2 text-[9px] bg-green-600 text-white px-2 py-0.5 rounded-full font-bold">Save 17%</span>
-                          <p className="text-sm font-medium">Yearly</p>
-                          <p className="text-lg font-bold text-primary mt-0.5">
-                            ₹{selectedRole === "reporter" ? SUBSCRIPTION_PRICES.reporter.yearly : SUBSCRIPTION_PRICES.channel.yearly}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">per year</p>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Name & Username */}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -364,8 +249,8 @@ export default function AuthPage() {
 
                   {/* Phone */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="phone" className="text-xs">Phone (Optional)</Label>
-                    <Input id="phone" type="tel" placeholder="+91 98765 43210" className="h-10" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    <Label htmlFor="phone" className="text-xs">Phone *</Label>
+                    <Input id="phone" type="tel" placeholder="+91 98765 43210" className="h-10" value={phone} onChange={(e) => setPhone(e.target.value)} required />
                   </div>
 
                   {/* State & District */}
@@ -390,67 +275,11 @@ export default function AuthPage() {
                     </div>
                   </div>
 
-                  {/* Category (reporters) */}
-                  {selectedRole === "reporter" && (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">News Category *</Label>
-                      <Select value={category} onValueChange={setCategory}>
-                        <SelectTrigger className="h-10"><SelectValue placeholder="Select your beat" /></SelectTrigger>
-                        <SelectContent>
-                          {NEWS_CATEGORIES.map((cat) => <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* Reporter verification */}
-                  {selectedRole === "reporter" && (
-                    <div className="space-y-3 p-4 rounded-lg border border-border bg-secondary/30">
-                      <p className="text-sm font-medium flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-primary" /> Reporter Verification
-                      </p>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="aadhar" className="text-xs">Aadhar Number *</Label>
-                        <Input id="aadhar" placeholder="XXXX XXXX XXXX" value={aadharNumber} className="h-10"
-                          onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 12); setAadharNumber(v.replace(/(\d{4})/g, "$1 ").trim()); }}
-                          maxLength={14} required />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="dob" className="text-xs">Date of Birth *</Label>
-                          <Input id="dob" type="date" className="h-10" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="qualification" className="text-xs">Qualification *</Label>
-                          <Input id="qualification" placeholder="B.A., M.A." className="h-10" value={qualification} onChange={(e) => setQualification(e.target.value)} required />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Aadhar Front *</Label>
-                          <div onClick={() => aadharFrontRef.current?.click()} className="border-2 border-dashed border-border rounded-lg p-3 text-center cursor-pointer hover:border-primary/50">
-                            {aadharFront ? <p className="text-xs text-primary truncate">{aadharFront.name}</p> : <><Upload className="w-5 h-5 mx-auto text-muted-foreground mb-1" /><p className="text-[10px] text-muted-foreground">Upload front</p></>}
-                          </div>
-                          <input ref={aadharFrontRef} type="file" accept="image/*" className="hidden" onChange={(e) => setAadharFront(e.target.files?.[0] || null)} />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Aadhar Back *</Label>
-                          <div onClick={() => aadharBackRef.current?.click()} className="border-2 border-dashed border-border rounded-lg p-3 text-center cursor-pointer hover:border-primary/50">
-                            {aadharBack ? <p className="text-xs text-primary truncate">{aadharBack.name}</p> : <><Upload className="w-5 h-5 mx-auto text-muted-foreground mb-1" /><p className="text-[10px] text-muted-foreground">Upload back</p></>}
-                          </div>
-                          <input ref={aadharBackRef} type="file" accept="image/*" className="hidden" onChange={(e) => setAadharBack(e.target.files?.[0] || null)} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Referral Code */}
-                  {(selectedRole === "reporter" || selectedRole === "paid" || selectedRole === "channel") && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="referral" className="text-xs">Referral Code (Optional)</Label>
-                      <Input id="referral" placeholder="MSS12345678" className="h-10" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} />
-                    </div>
-                  )}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="referral" className="text-xs">Referral Code (Optional)</Label>
+                    <Input id="referral" placeholder="MSS12345678" className="h-10" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} />
+                  </div>
                 </div>
               )}
 

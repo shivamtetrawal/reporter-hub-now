@@ -34,15 +34,17 @@ interface NewsFeedProps {
   category?: string;
   state?: string;
   district?: string;
+  city?: string;
   reporterId?: string;
   showAds?: boolean;
   variant?: "feed" | "grid" | "compact";
   limit?: number;
   layout?: "vertical" | "horizontal";
   districtOnly?: boolean;
+  sortBy?: "newest" | "most_liked";
 }
 
-export function NewsFeed({ category, state, district, reporterId, showAds = false, variant = "feed", limit, layout = "vertical", districtOnly = false }: NewsFeedProps) {
+export function NewsFeed({ category, state, district, city, reporterId, showAds = false, variant = "feed", limit, layout = "vertical", districtOnly = false, sortBy = "newest" }: NewsFeedProps) {
   const { user, profile } = useAuth();
   const { getAdForIndex, shouldShowAds } = useAds("feed");
   const isMobile = useIsMobile();
@@ -74,11 +76,12 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
         .from("news")
         .select(`id, video_url, thumbnail_url, caption, category, city, state, likes, views, created_at, is_featured, reporter:profiles!news_reporter_id_fkey (id, full_name, username, avatar_url)`)
         .eq("status", "approved")
-        .order("created_at", { ascending: false })
+        .order(sortBy === "most_liked" ? "likes" : "created_at", { ascending: false })
         .range(pageNum * ITEMS_PER_PAGE, (pageNum + 1) * ITEMS_PER_PAGE - 1);
 
       if (category) query = query.eq("category", category as any);
       if (state) query = query.eq("state", state);
+      if (city) query = query.ilike("city", `%${city}%`);
       if (reporterId) query = query.eq("reporter_id", reporterId);
       if (districtOnly && district) query = query.eq("city", district);
 
@@ -89,9 +92,11 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
         ...item,
         reporter: Array.isArray(item.reporter) ? item.reporter[0] : item.reporter,
       })) as NewsItem[];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      if (sortBy === "newest" && !category && !reporterId) {
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
       }
 
       if (refresh || pageNum === 0) {
@@ -106,7 +111,7 @@ export function NewsFeed({ category, state, district, reporterId, showAds = fals
     } finally {
       setLoading(false);
     }
-  }, [category, state, district, reporterId, ITEMS_PER_PAGE, limit, districtOnly]);
+  }, [category, state, district, city, reporterId, ITEMS_PER_PAGE, limit, districtOnly, sortBy]);
 
   useEffect(() => { fetchNews(0); }, [fetchNews]);
 

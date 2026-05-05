@@ -27,6 +27,7 @@ export default function ChannelPostDetail() {
   const [relatedPosts, setRelatedPosts] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState("");
+  const [postingComment, setPostingComment] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const viewedRef = useRef<string | null>(null);
@@ -110,6 +111,57 @@ export default function ChannelPostDetail() {
     };
     fetchPost();
   }, [postId, user]);
+
+  // Load comments + realtime
+  useEffect(() => {
+    if (!postId) return;
+    const load = async () => {
+      const { data } = await supabase
+        .from("post_comments" as any)
+        .select("id, content, created_at, user_id, profiles:profiles!post_comments_user_id_fkey(full_name, username, avatar_url)")
+        .eq("content_id", postId).eq("content_type", "channel_post")
+        .order("created_at", { ascending: false }).limit(100);
+      setComments(data || []);
+    };
+    load();
+
+    const ch = supabase.channel(`comments-${postId}`)
+      .on("postgres_changes",
+        { event: "INSERT", schema: "public", table: "post_comments", filter: `content_id=eq.${postId}` },
+        async (payload: any) => {
+          const { data: prof } = await supabase.from("profiles").select("full_name, username, avatar_url").eq("id", payload.new.user_id).maybeSingle();
+          setComments((prev) => [{ ...payload.new, profiles: prof }, ...prev.filter(c => c.id !== payload.new.id)]);
+        })
+      .on("postgres_changes",
+        { event: "DELETE", schema: "public", table: "post_comments", filter: `content_id=eq.${postId}` },
+        (payload: any) => setComments((prev) => prev.filter(c => c.id !== payload.old.id)))
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "channel_post_likes", filter: `post_id=eq.${postId}` },
+        async () => {
+          const { data } = await supabase.from("channel_posts").select("likes").eq("id", postId).maybeSingle();
+          if (data) setPost((prev: any) => prev ? { ...prev, likes: data.likes } : prev);
+        })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [postId]);
+
+  const submitComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) { toast.error("Please sign in to comment"); return; }
+    const text = newComment.trim();
+    if (!text || !postId) return;
+    setPostingComment(true);
+    const { error } = await supabase.from("post_comments" as any).insert({
+      content_id: postId, content_type: "channel_post", user_id: user.id, content: text,
+    });
+    setPostingComment(false);
+    if (error) { toast.error(error.message); return; }
+    setNewComment("");
+  };
+
+  const deleteComment = async (id: string) => {
+    await supabase.from("post_comments" as any).delete().eq("id", id);
+  };
 
   const toggleLike = async () => {
     if (!user || !post) { toast.error("Please sign in"); return; }
@@ -327,6 +379,46 @@ export default function ChannelPostDetail() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Comments */}
+            <Card className="mt-4 border-border">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <MessageSquare className="w-4 h-4 text-primary" />
+                  <h3 className="font-semibold text-sm">{comments.length} Comments</h3>
+                </div>
+                <form onSubmit={submitComment} className="flex gap-2 mb-4">
+                  <Input value={newComment} onChange={(e) => setNewComment(e.target.value)}
+                    placeholder={user ? "Add a comment…" : "Sign in to comment"} disabled={!user || postingComment} maxLength={2000} />
+                  <Button type="submit" size="icon" disabled={!user || postingComment || !newComment.trim()}>
+                    {postingComment ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  </Button>
+                </form>
+                <div className="space-y-3">
+                  {comments.length === 0 && <p className="text-xs text-muted-foreground">Be the first to comment.</p>}
+                  {comments.map((c) => (
+                    <div key={c.id} className="flex gap-2 group">
+                      <Avatar className="w-8 h-8 shrink-0">
+                        <AvatarImage src={c.profiles?.avatar_url || ""} />
+                        <AvatarFallback className="text-xs">{c.profiles?.full_name?.[0] || "?"}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2">
+                          <p className="text-xs font-semibold">{c.profiles?.full_name || "User"}</p>
+                          <p className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</p>
+                        </div>
+                        <p className="text-sm text-foreground whitespace-pre-wrap break-words">{c.content}</p>
+                      </div>
+                      {user?.id === c.user_id && (
+                        <button onClick={() => deleteComment(c.id)} className="opacity-0 group-hover:opacity-100 text-[10px] text-muted-foreground hover:text-destructive">
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Sidebar - related posts */}
