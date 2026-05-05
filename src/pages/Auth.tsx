@@ -196,27 +196,6 @@ export default function AuthPage() {
                 </svg>
                 Continue with Google
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full h-11 font-medium"
-                onClick={async () => {
-                  const result = await lovable.auth.signInWithOAuth("apple", {
-                    redirect_uri: window.location.origin,
-                  });
-                  if (result.error) {
-                    toast.error("Apple sign-in failed. Please try again.");
-                    return;
-                  }
-                  if (result.redirected) return;
-                  navigate("/complete-profile");
-                }}
-              >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
-                </svg>
-                Continue with Apple
-              </Button>
             </div>
 
             <div className="relative mb-4">
@@ -256,38 +235,6 @@ export default function AuthPage() {
                     </div>
                   </div>
 
-                  {/* Billing Period for reporter/channel */}
-                  {(selectedRole === "reporter" || selectedRole === "channel") && (
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">Billing period</Label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSubscriptionPeriod("monthly")}
-                          className={`p-3 rounded-lg border-2 text-center transition-all ${subscriptionPeriod === "monthly" ? "border-primary bg-primary/5" : "border-border"}`}
-                        >
-                          <p className="text-sm font-medium">Monthly</p>
-                          <p className="text-lg font-bold text-primary mt-0.5">
-                            ₹{selectedRole === "reporter" ? SUBSCRIPTION_PRICES.reporter.monthly : SUBSCRIPTION_PRICES.channel.monthly}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">per month</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSubscriptionPeriod("yearly")}
-                          className={`relative p-3 rounded-lg border-2 text-center transition-all ${subscriptionPeriod === "yearly" ? "border-primary bg-primary/5" : "border-border"}`}
-                        >
-                          <span className="absolute -top-2 right-2 text-[9px] bg-green-600 text-white px-2 py-0.5 rounded-full font-bold">Save 17%</span>
-                          <p className="text-sm font-medium">Yearly</p>
-                          <p className="text-lg font-bold text-primary mt-0.5">
-                            ₹{selectedRole === "reporter" ? SUBSCRIPTION_PRICES.reporter.yearly : SUBSCRIPTION_PRICES.channel.yearly}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">per year</p>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Name & Username */}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -302,8 +249,8 @@ export default function AuthPage() {
 
                   {/* Phone */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="phone" className="text-xs">Phone (Optional)</Label>
-                    <Input id="phone" type="tel" placeholder="+91 98765 43210" className="h-10" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    <Label htmlFor="phone" className="text-xs">Phone *</Label>
+                    <Input id="phone" type="tel" placeholder="+91 98765 43210" className="h-10" value={phone} onChange={(e) => setPhone(e.target.value)} required />
                   </div>
 
                   {/* State & District */}
@@ -328,67 +275,11 @@ export default function AuthPage() {
                     </div>
                   </div>
 
-                  {/* Category (reporters) */}
-                  {selectedRole === "reporter" && (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">News Category *</Label>
-                      <Select value={category} onValueChange={setCategory}>
-                        <SelectTrigger className="h-10"><SelectValue placeholder="Select your beat" /></SelectTrigger>
-                        <SelectContent>
-                          {NEWS_CATEGORIES.map((cat) => <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* Reporter verification */}
-                  {selectedRole === "reporter" && (
-                    <div className="space-y-3 p-4 rounded-lg border border-border bg-secondary/30">
-                      <p className="text-sm font-medium flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-primary" /> Reporter Verification
-                      </p>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="aadhar" className="text-xs">Aadhar Number *</Label>
-                        <Input id="aadhar" placeholder="XXXX XXXX XXXX" value={aadharNumber} className="h-10"
-                          onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 12); setAadharNumber(v.replace(/(\d{4})/g, "$1 ").trim()); }}
-                          maxLength={14} required />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="dob" className="text-xs">Date of Birth *</Label>
-                          <Input id="dob" type="date" className="h-10" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="qualification" className="text-xs">Qualification *</Label>
-                          <Input id="qualification" placeholder="B.A., M.A." className="h-10" value={qualification} onChange={(e) => setQualification(e.target.value)} required />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Aadhar Front *</Label>
-                          <div onClick={() => aadharFrontRef.current?.click()} className="border-2 border-dashed border-border rounded-lg p-3 text-center cursor-pointer hover:border-primary/50">
-                            {aadharFront ? <p className="text-xs text-primary truncate">{aadharFront.name}</p> : <><Upload className="w-5 h-5 mx-auto text-muted-foreground mb-1" /><p className="text-[10px] text-muted-foreground">Upload front</p></>}
-                          </div>
-                          <input ref={aadharFrontRef} type="file" accept="image/*" className="hidden" onChange={(e) => setAadharFront(e.target.files?.[0] || null)} />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Aadhar Back *</Label>
-                          <div onClick={() => aadharBackRef.current?.click()} className="border-2 border-dashed border-border rounded-lg p-3 text-center cursor-pointer hover:border-primary/50">
-                            {aadharBack ? <p className="text-xs text-primary truncate">{aadharBack.name}</p> : <><Upload className="w-5 h-5 mx-auto text-muted-foreground mb-1" /><p className="text-[10px] text-muted-foreground">Upload back</p></>}
-                          </div>
-                          <input ref={aadharBackRef} type="file" accept="image/*" className="hidden" onChange={(e) => setAadharBack(e.target.files?.[0] || null)} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Referral Code */}
-                  {(selectedRole === "reporter" || selectedRole === "paid" || selectedRole === "channel") && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="referral" className="text-xs">Referral Code (Optional)</Label>
-                      <Input id="referral" placeholder="MSS12345678" className="h-10" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} />
-                    </div>
-                  )}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="referral" className="text-xs">Referral Code (Optional)</Label>
+                    <Input id="referral" placeholder="MSS12345678" className="h-10" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} />
+                  </div>
                 </div>
               )}
 
