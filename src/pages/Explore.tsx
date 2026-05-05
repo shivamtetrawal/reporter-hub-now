@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FeedAdBanner } from "@/components/ads/FeedAdBanner";
 import { useNavigate } from "react-router-dom";
-import { Search, X, ChevronRight, Filter, Users, Sparkles } from "lucide-react";
+import { Search, X, ChevronRight, Filter, Users, Sparkles, ArrowDownWideNarrow } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Input } from "@/components/ui/input";
 import { CategoryTabs, STATE_TABS } from "@/components/news/CategoryTabs";
@@ -10,6 +10,7 @@ import { NEWS_CATEGORIES } from "@/lib/constants";
 import { CategoryBadge } from "@/components/ui/CategoryBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -29,6 +30,8 @@ export default function ExplorePage() {
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [sortBy, setSortBy] = useState<"newest" | "most_liked">("newest");
+  const [city, setCity] = useState("");
 
   const stateFilter = activeState === "all" ? undefined : activeState;
   const categoryFilter = activeCategory === "all" || !activeCategory ? undefined : activeCategory;
@@ -190,6 +193,20 @@ export default function ExplorePage() {
         />
       </div>
 
+      {/* Advanced filters */}
+      <div className="px-4 py-3 flex flex-wrap items-center gap-2 bg-card border-b border-border/50">
+        <div className="relative flex-1 min-w-[160px]">
+          <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Filter by city..." className="h-9 text-sm" />
+        </div>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+          <SelectTrigger className="h-9 w-[160px] text-sm"><ArrowDownWideNarrow className="w-3.5 h-3.5 mr-1" /><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest</SelectItem>
+            <SelectItem value="most_liked">Most liked</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Content */}
       <div className="py-3">
         {categoryFilter ? (
@@ -198,7 +215,7 @@ export default function ExplorePage() {
               <button onClick={() => setActiveCategory(null)} className="text-sm text-primary hover:underline font-medium">← Back</button>
               <h2 className="font-headline text-2xl text-foreground">{selectedCategoryLabel}</h2>
             </div>
-            <NewsFeed category={categoryFilter} state={stateFilter} variant="feed" />
+            <NewsFeed category={categoryFilter} state={stateFilter} city={city || undefined} sortBy={sortBy} variant="feed" />
           </div>
         ) : searchQuery.length < 2 ? (
           <div className="space-y-8">
@@ -215,7 +232,7 @@ export default function ExplorePage() {
         ) : (
           <div className="px-4">
             <h2 className="font-headline text-lg text-foreground mb-3">News results</h2>
-            <NewsFeed state={stateFilter} variant="feed" />
+            <NewsFeed state={stateFilter} city={city || undefined} sortBy={sortBy} variant="feed" />
           </div>
         )}
       </div>
