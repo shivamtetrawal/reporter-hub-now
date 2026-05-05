@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
         description = "Reporter Registration (₹300/month)";
         break;
       case "subscription_channel":
-        amount = 100000; // ₹1000 in paise
-        description = "Channel Registration (₹1000/year)";
+        amount = 110000; // ₹1100 in paise
+        description = "Channel Registration (₹1100/year)";
         break;
       case "subscription_channel_monthly":
         amount = 10000; // ₹100 in paise

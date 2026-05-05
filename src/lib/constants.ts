@@ -120,7 +120,7 @@ export const USER_ROLES = [
 
 export const SUBSCRIPTION_PRICES = {
   reporter: { monthly: 300, yearly: 3000 },
-  channel: { monthly: 100, yearly: 1000 },
+  channel: { monthly: 100, yearly: 1100 },
   paid: { monthly: 0, yearly: 560 },
 } as const;
 
