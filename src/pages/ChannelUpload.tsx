@@ -281,7 +281,7 @@ export default function ChannelUploadPage() {
                 >
                   <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                   <p className="font-medium mb-1">Upload Video</p>
-                  <p className="text-sm text-muted-foreground">MP4, WebM • Max 500MB</p>
+                  <p className="text-sm text-muted-foreground">MP4, WebM • Up to 5GB</p>
                 </motion.div>
               ) : (
                 <div className="relative aspect-video max-h-[300px] rounded-xl overflow-hidden bg-black">
@@ -309,7 +309,7 @@ export default function ChannelUploadPage() {
                 >
                   <Film className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                   <p className="font-medium mb-1">Upload Reel Video</p>
-                  <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
+                  <p className="text-sm text-muted-foreground">Short vertical video • Up to 5GB</p>
                 </motion.div>
               ) : (
                 <div className="relative aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black mx-auto">
