@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { chunkedUpload } from "@/lib/chunkedUpload";
 import { useNavigate } from "react-router-dom";
-import { Upload, X, Tag, Loader2, AlertCircle, ImageIcon, Film } from "lucide-react";
+import { Upload, X, Tag, Loader2, AlertCircle, ImageIcon, Film, RotateCcw } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -29,6 +30,10 @@ export default function UploadReelPage() {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [uploadSpeed, setUploadSpeed] = useState("");
+  const [uploadError, setUploadError] = useState("");
 
   const canUpload = profile && ALLOWED_ROLES.includes(profile.role);
 
@@ -55,11 +60,22 @@ export default function UploadReelPage() {
     if (!user || !profile || !videoFile) return;
 
     setUploading(true);
+    setUploadProgress(5);
+    setUploadMessage(videoFile.size >= 50 * 1024 * 1024 ? "Preparing resumable upload…" : "Preparing upload…");
+    setUploadSpeed("");
+    setUploadError("");
     try {
       // Upload video
       const vExt = videoFile.name.split(".").pop();
       const vName = `${user.id}/${Date.now()}.${vExt}`;
-      const videoPublicUrl = await chunkedUpload("reels", vName, videoFile);
+      const videoPublicUrl = await chunkedUpload("reels", vName, videoFile, {
+        onProgress: (p) => setUploadProgress(Math.max(5, Math.min(85, Math.round(p * 0.85)))),
+        onStatus: (status) => {
+          setUploadMessage(status.message);
+          if (status.speedBytesPerSecond) setUploadSpeed(`${(status.speedBytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`);
+        },
+      });
+      setUploadMessage("Saving reel details…");
       const vUrl = { publicUrl: videoPublicUrl };
 
       // Upload thumbnail
@@ -83,11 +99,15 @@ export default function UploadReelPage() {
       } as any) as any;
 
       if (insertErr) throw insertErr;
+      setUploadProgress(100);
       toast.success("Reel uploaded successfully!");
       navigate("/reels");
     } catch (err: any) {
       console.error("Reel upload error:", err);
-      toast.error(err.message || "Failed to upload reel");
+      const message = err.message || "Failed to upload reel. Check your internet connection and retry.";
+      setUploadError(message);
+      setUploadMessage("Upload paused or failed");
+      toast.error(message);
     } finally {
       setUploading(false);
     }
@@ -108,6 +128,17 @@ export default function UploadReelPage() {
   return (
     <AppLayout headerTitle="Upload Reel">
       <form onSubmit={handleSubmit} className="p-4 pb-24 max-w-lg mx-auto">
+        {(uploading || uploadError) && (
+          <div className="mb-4 rounded-lg border border-border bg-card p-3">
+            <div className="flex items-center gap-2 mb-2">
+              {uploadError ? <AlertCircle className="w-4 h-4 text-destructive" /> : uploadMessage.includes("Retrying") ? <RotateCcw className="w-4 h-4 animate-spin text-primary" /> : <Loader2 className="w-4 h-4 animate-spin text-primary" />}
+              <span className="text-xs font-medium">{uploadMessage || "Uploading…"} {uploadProgress}%</span>
+              {uploadSpeed && !uploadError && <span className="ml-auto text-[11px] text-muted-foreground">{uploadSpeed}</span>}
+            </div>
+            <Progress value={uploadProgress} className="h-1.5" />
+            {uploadError && <p className="mt-2 text-xs text-destructive">{uploadError} Select the same file and upload again to resume saved progress.</p>}
+          </div>
+        )}
         {/* Video Upload */}
         <Card className="mb-6 glass-card">
           <CardContent className="p-4">
