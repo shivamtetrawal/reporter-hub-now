@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload as UploadIcon, Video, X, Loader2, Image as ImageIcon, Film } from "lucide-react";
+import { Upload as UploadIcon, Video, X, Loader2, Image as ImageIcon, Film, RotateCcw, AlertCircle } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,9 @@ export default function UploadVideo() {
   const [tags, setTags] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [uploadSpeed, setUploadSpeed] = useState("");
+  const [uploadError, setUploadError] = useState("");
 
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbInputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +104,9 @@ export default function UploadVideo() {
 
     setUploading(true);
     setProgress(5);
+    setUploadMessage(videoFile.size >= 50 * 1024 * 1024 ? "Preparing resumable upload…" : "Preparing upload…");
+    setUploadSpeed("");
+    setUploadError("");
 
     try {
       await ensureCreatorRole();
@@ -109,10 +115,16 @@ export default function UploadVideo() {
       const ext = videoFile.name.split(".").pop() || "mp4";
       const path = `${user.id}/${Date.now()}.${ext}`;
 
-      const videoUrl = await chunkedUpload(bucket, path, videoFile, (p) =>
-        setProgress(Math.max(5, Math.min(80, Math.round(p * 0.8))))
-      );
+      const videoUrl = await chunkedUpload(bucket, path, videoFile, {
+        onProgress: (p) => setProgress(Math.max(5, Math.min(80, Math.round(p * 0.8)))),
+        onStatus: (status) => {
+          setUploadMessage(status.message);
+          if (status.phase === "retrying") setUploadError("");
+          if (status.speedBytesPerSecond) setUploadSpeed(`${(status.speedBytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`);
+        },
+      });
       setProgress(85);
+      setUploadMessage("Processing thumbnail and details…");
 
       let thumbnailUrl: string | null = null;
       if (thumbnailFile) {
@@ -157,23 +169,27 @@ export default function UploadVideo() {
       }
     } catch (err: any) {
       console.error("Upload error:", err);
-      toast.error(err.message || "Failed to upload");
+      const message = err.message || "Failed to upload. Check your internet connection and retry.";
+      setUploadError(message);
+      setUploadMessage("Upload paused or failed");
+      toast.error(message);
     } finally {
       setUploading(false);
-      setProgress(0);
     }
   };
 
   return (
     <AppLayout headerTitle="Create" showSearch={false}>
       <form onSubmit={handleSubmit} className="max-w-2xl mx-auto pb-24">
-        {uploading && (
+        {(uploading || uploadError) && (
           <div className="px-4 pt-3 sticky top-[52px] z-20 bg-background/90 backdrop-blur">
             <div className="flex items-center gap-2 mb-1.5">
-              <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              <span className="text-xs font-medium">Uploading… {progress}%</span>
+              {uploadError ? <AlertCircle className="w-4 h-4 text-destructive" /> : uploadMessage.includes("Retrying") ? <RotateCcw className="w-4 h-4 animate-spin text-primary" /> : <Loader2 className="w-4 h-4 animate-spin text-primary" />}
+              <span className="text-xs font-medium">{uploadMessage || "Uploading…"} {progress}%</span>
+              {uploadSpeed && !uploadError && <span className="ml-auto text-[11px] text-muted-foreground">{uploadSpeed}</span>}
             </div>
             <Progress value={progress} className="h-1.5" />
+            {uploadError && <p className="mt-2 text-xs text-destructive">{uploadError} Select the same file and press Publish again to resume saved progress.</p>}
           </div>
         )}
 
