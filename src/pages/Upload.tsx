@@ -380,7 +380,7 @@ export default function UploadPage() {
                     {postType === "reel" ? "Upload Short Video" : "Upload Video"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {postType === "reel" ? "Vertical video recommended • Max 500MB" : "MP4, WebM • No time limit • Max 500MB"}
+                    {postType === "reel" ? "Vertical video recommended • Up to 5GB" : "MP4, WebM • No time limit • Up to 5GB"}
                   </p>
                   <Button type="button" variant="outline" size="sm" className="mt-4 rounded-full">
                     Select File
