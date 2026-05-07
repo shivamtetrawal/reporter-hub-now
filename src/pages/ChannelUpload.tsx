@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon, Film } from "lucide-react";
+import { Upload, Video, Image, X, Tag, Loader2, AlertCircle, ImageIcon, Film, RotateCcw } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
+import { chunkedUpload } from "@/lib/chunkedUpload";
 import { toast } from "sonner";
 
 type PostType = "video" | "image" | "reel";
@@ -32,6 +34,10 @@ export default function ChannelUploadPage() {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [uploadSpeed, setUploadSpeed] = useState("");
+  const [uploadError, setUploadError] = useState("");
 
   const isChannel = profile?.role === "channel";
 
@@ -76,11 +82,21 @@ export default function ChannelUploadPage() {
     if (postType === "reel") {
       if (!videoFile) { toast.error("Please select a video"); return; }
       setUploading(true);
+      setUploadProgress(5);
+      setUploadMessage(videoFile.size >= 50 * 1024 * 1024 ? "Preparing resumable upload…" : "Preparing upload…");
+      setUploadSpeed("");
+      setUploadError("");
       try {
         const vExt = videoFile.name.split(".").pop();
         const vName = `${user.id}/${Date.now()}.${vExt}`;
-        const { error: vErr } = await supabase.storage.from("reels").upload(vName, videoFile, { cacheControl: "3600" });
-        if (vErr) throw vErr;
+        await chunkedUpload("reels", vName, videoFile, {
+          onProgress: (p) => setUploadProgress(Math.max(5, Math.min(80, Math.round(p * 0.8)))),
+          onStatus: (status) => {
+            setUploadMessage(status.message);
+            if (status.speedBytesPerSecond) setUploadSpeed(`${(status.speedBytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`);
+          },
+        });
+        setUploadMessage("Saving reel details…");
         const { data: vUrl } = supabase.storage.from("reels").getPublicUrl(vName);
 
         let thumbnailUrl: string | null = null;
@@ -102,10 +118,14 @@ export default function ChannelUploadPage() {
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
         } as any) as any;
         if (insertErr) throw insertErr;
+        setUploadProgress(100);
         toast.success("Reel uploaded successfully!");
         navigate("/reels");
       } catch (err: any) {
-        toast.error(err.message || "Failed to upload reel");
+        const message = err.message || "Failed to upload reel. Check your internet connection and retry.";
+        setUploadError(message);
+        setUploadMessage("Upload paused or failed");
+        toast.error(message);
       } finally {
         setUploading(false);
       }
@@ -113,6 +133,10 @@ export default function ChannelUploadPage() {
     }
 
     setUploading(true);
+    setUploadProgress(5);
+    setUploadMessage(videoFile && videoFile.size >= 50 * 1024 * 1024 ? "Preparing resumable upload…" : "Preparing upload…");
+    setUploadSpeed("");
+    setUploadError("");
     try {
       let videoUrl: string | null = null;
       let imageUrls: string[] = [];
@@ -131,8 +155,14 @@ export default function ChannelUploadPage() {
       if (postType === "video" && videoFile) {
         const ext = videoFile.name.split(".").pop();
         const fileName = `${user.id}/${Date.now()}.${ext}`;
-        const { error } = await supabase.storage.from("channel-content").upload(fileName, videoFile, { cacheControl: "3600" });
-        if (error) throw error;
+        await chunkedUpload("channel-content", fileName, videoFile, {
+          onProgress: (p) => setUploadProgress(Math.max(5, Math.min(80, Math.round(p * 0.8)))),
+          onStatus: (status) => {
+            setUploadMessage(status.message);
+            if (status.speedBytesPerSecond) setUploadSpeed(`${(status.speedBytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`);
+          },
+        });
+        setUploadMessage("Saving post details…");
         const { data: urlData } = supabase.storage.from("channel-content").getPublicUrl(fileName);
         videoUrl = urlData.publicUrl;
       }
@@ -164,11 +194,15 @@ export default function ChannelUploadPage() {
         } as any);
 
       if (insertError) throw insertError;
+      setUploadProgress(100);
       toast.success("Post uploaded successfully!");
       navigate("/channels");
     } catch (error: any) {
       console.error("Upload error:", error);
-      toast.error(error.message || "Failed to upload");
+      const message = error.message || "Failed to upload. Check your internet connection and retry.";
+      setUploadError(message);
+      setUploadMessage("Upload paused or failed");
+      toast.error(message);
     } finally {
       setUploading(false);
     }
@@ -189,6 +223,17 @@ export default function ChannelUploadPage() {
   return (
     <AppLayout headerTitle="Create Post">
       <form onSubmit={handleSubmit} className="p-4 pb-8 max-w-lg mx-auto">
+        {(uploading || uploadError) && (
+          <div className="mb-4 rounded-lg border border-border bg-card p-3">
+            <div className="flex items-center gap-2 mb-2">
+              {uploadError ? <AlertCircle className="w-4 h-4 text-destructive" /> : uploadMessage.includes("Retrying") ? <RotateCcw className="w-4 h-4 animate-spin text-primary" /> : <Loader2 className="w-4 h-4 animate-spin text-primary" />}
+              <span className="text-xs font-medium">{uploadMessage || "Uploading…"} {uploadProgress}%</span>
+              {uploadSpeed && !uploadError && <span className="ml-auto text-[11px] text-muted-foreground">{uploadSpeed}</span>}
+            </div>
+            <Progress value={uploadProgress} className="h-1.5" />
+            {uploadError && <p className="mt-2 text-xs text-destructive">{uploadError} Select the same file and upload again to resume saved progress.</p>}
+          </div>
+        )}
         {/* Post Type Selector - Video, Image & Reel */}
         <div className="flex gap-2 mb-6">
           {([
