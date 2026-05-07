@@ -73,9 +73,8 @@ export async function chunkedUpload(
 
   const projectId = getProjectId();
   const stateKey = storageKey(bucket, path);
-  let startedAt = Date.now();
   let lastUploaded = 0;
-  let lastTick = startedAt;
+  let lastTick = Date.now();
   let resumed = false;
 
   return new Promise<string>((resolve, reject) => {
@@ -157,8 +156,7 @@ export async function chunkedUpload(
           emit(options, { phase: "resuming", percent: 1, bytesUploaded: 0, bytesTotal: file.size, message: "Found saved upload. Resuming…" });
           upload.resumeFromPreviousUpload(savedUpload);
         }
-        startedAt = Date.now();
-        lastTick = startedAt;
+        lastTick = Date.now();
         upload.start();
       })
       .catch((error) => reject(error));
