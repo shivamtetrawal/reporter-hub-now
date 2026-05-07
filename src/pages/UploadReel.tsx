@@ -149,7 +149,7 @@ export default function UploadReelPage() {
               >
                 <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <p className="font-medium mb-1">Upload Reel Video</p>
-                <p className="text-sm text-muted-foreground">Short vertical video • Max 500MB</p>
+                <p className="text-sm text-muted-foreground">Short vertical video • Up to 5GB</p>
               </div>
             ) : (
               <div className="relative aspect-[9/16] max-h-[400px] rounded-xl overflow-hidden bg-black mx-auto">
